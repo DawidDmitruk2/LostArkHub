@@ -3,11 +3,11 @@ import { linkify } from "./linkify";
 
 /**
  * A tiny, safe subset of Markdown for notes, rendered straight to React elements (no HTML strings):
- *   ## Heading      - item / • item (dot list)      **bold**  *italic*  links
+ *   ## Heading      - item / • item (dot list)      **bold**  *italic*  ++bigger text++  links
  * Blank lines separate paragraphs; single newlines stay as line breaks.
  */
 
-const INLINE_RE = /\*\*(.+?)\*\*|\*(?!\s)(.+?)\*/g;
+const INLINE_RE = /\*\*(.+?)\*\*|\+\+(.+?)\+\+|\*(?!\s)(.+?)\*/g;
 
 function inline(text: string, key: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -17,7 +17,14 @@ function inline(text: string, key: string): ReactNode[] {
     const at = m.index ?? 0;
     if (at > last) out.push(...linkify(text.slice(last, at)));
     const k = `${key}-${i++}`;
-    out.push(m[1] !== undefined ? <strong key={k}>{inline(m[1], k)}</strong> : <em key={k}>{inline(m[2], k)}</em>);
+    if (m[1] !== undefined) out.push(<strong key={k}>{inline(m[1], k)}</strong>);
+    else if (m[2] !== undefined)
+      out.push(
+        <span key={k} className="md-big">
+          {inline(m[2], k)}
+        </span>,
+      );
+    else out.push(<em key={k}>{inline(m[3], k)}</em>);
     last = at + m[0].length;
   }
   if (last < text.length) out.push(...linkify(text.slice(last)));
