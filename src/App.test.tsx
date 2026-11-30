@@ -1,28 +1,71 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "./App";
-import { CLASSES } from "./data/classes";
-import { RAIDS } from "./data/raids";
+import { CLASSES, nexusUrl } from "./data/classes";
+import { RAID_GUIDES } from "./data/raids";
+import { normalize } from "./lib/router";
 
-describe("App", () => {
-  const html = renderToString(<App />);
+const render = (path: string) => renderToString(<App initialPath={path} />);
 
-  it("renders all three sections", () => {
-    for (const id of ["timers", "raids", "builds"]) expect(html).toContain(`id="${id}"`);
+describe("routing", () => {
+  it("normalizes paths", () => {
+    expect(normalize("/")).toBe("/");
+    expect(normalize("/Planner/")).toBe("/planner");
+    expect(normalize("")).toBe("/");
   });
 
-  it("renders every raid and class", () => {
-    for (const r of RAIDS) expect(html).toContain(r.name.replace(/&/g, "&amp;"));
-    for (const c of CLASSES) expect(html).toContain(c.name);
+  it("shows the five tabs on every page and marks the active one", () => {
+    const html = render("/raids/serca");
+    for (const label of ["Home", "Planner", "Raids", "Builds", "News"]) expect(html).toContain(`>${label}</a>`);
+    expect(html).toMatch(/aria-current="page"[^>]*>Raids</);
+  });
+
+  it("home shows only the reset timers", () => {
+    const html = render("/");
+    expect(html).toContain("Daily reset");
+    expect(html).toContain("Weekly reset");
+    expect(html).not.toContain("Gate 1");
+  });
+
+  it("planner lists the default raids", () => {
+    const html = render("/planner");
+    for (const name of ["Belgardin", "Serca", "Horizon Cathedral"]) expect(html).toContain(name);
+  });
+
+  it("renders a raid guide per slug and defaults to the first", () => {
+    for (const r of RAID_GUIDES) expect(render(`/raids/${r.slug}`)).toContain(r.gates[0].boss);
+    expect(render("/raids")).toContain(RAID_GUIDES[0].intro.slice(0, 30));
+  });
+
+  it("builds link every class to Lost Ark Nexus, with no Reddit/YouTube links", () => {
+    const html = render("/builds");
+    for (const c of CLASSES) expect(html).toContain(`href="${nexusUrl(c)}"`);
+    expect(html).not.toMatch(/reddit\.com|youtube\.com/);
+  });
+
+  it("news renders the bundled items before the live fetch", () => {
+    expect(render("/news")).toContain("playlostark.com/en-us/news/articles/");
+  });
+
+  it("unknown paths show a not-found page", () => {
+    expect(render("/nope")).toContain("Page not found");
   });
 });
 
 describe("data", () => {
-  it("has unique raid ids and sane item levels", () => {
-    expect(new Set(RAIDS.map((r) => r.id)).size).toBe(RAIDS.length);
-    for (const r of RAIDS) {
-      expect(r.gates.length).toBeGreaterThan(0);
-      if (r.ilvl.hard) expect(r.ilvl.hard).toBeGreaterThan(r.ilvl.normal);
+  it("covers exactly Belgardin, Cathedral and Serca, each with hard + nightmare content", () => {
+    expect(RAID_GUIDES.map((r) => r.slug).sort()).toEqual(["belgardin", "cathedral", "serca"]);
+    for (const r of RAID_GUIDES) {
+      expect(r.ilvl.nightmare).toBeGreaterThan(r.ilvl.hard);
+      expect(r.nightmareGeneral.length).toBeGreaterThan(0);
+      for (const g of r.gates) {
+        expect(g.hard.length).toBeGreaterThan(0);
+        expect(g.nightmare.length).toBeGreaterThan(0);
+      }
     }
+  });
+
+  it("has unique Nexus slugs", () => {
+    expect(new Set(CLASSES.map((c) => c.nexus)).size).toBe(CLASSES.length);
   });
 });

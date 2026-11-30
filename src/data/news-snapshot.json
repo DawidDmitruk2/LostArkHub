@@ -1,0 +1,78 @@
+{
+  "source": "https://www.playlostark.com/en-us/news",
+  "fetchedAt": "2026-11-30T17:02:48.694Z",
+  "items": [
+    {
+      "title": "Echoes of Thunder Release Notes",
+      "url": "https://www.playlostark.com/en-us/news/articles/echoes-of-thunder-release-notes",
+      "date": "2026-11-17",
+      "category": "General",
+      "summary": "Kazeros Raid Act 3 Extreme arrives in Normal and Hard difficulties, alongside the eight-week Vestiges of the End event.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/HFTan9H4sXsUUuOq3xJ8q/48e8eed4b2e4eb35b66358a9080008aa/LA_Echoes_Of_Thunder_MASTER_580x330_CT-000027908.jpg"
+    },
+    {
+      "title": "Arbiter of Death Release Notes",
+      "url": "https://www.playlostark.com/en-us/news/articles/arbiter-of-death-release-notes",
+      "date": "2026-10-20",
+      "category": "General",
+      "summary": "Belgardin, Arbiter of Death arrives as a new Shadow Raid, joined by the all-new Vambraces equipment slot and an expanded Tier 4 endgame.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/2W1WIw7mPEc6FRCcaFqZ9l/ca00ac300ba763ba89cca3feee54217e/LA_Arbiter_of_Death_LOGO_580x330_EN_CT-000027734.jpg"
+    },
+    {
+      "title": "Dimensions Unbound Release Notes",
+      "url": "https://www.playlostark.com/en-us/news/articles/dimensions-unbound-release-notes",
+      "date": "2026-09-16",
+      "category": "Release Notes",
+      "summary": "The Dimensionalist joins the roster alongside a major Tier 3 to Tier 4 gear progression overhaul, Advanced Honing improvements, and more.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/5wwspvfxrWlqUmrNmAusm/5178d6928d6f8038b4f252d4cddd5919/LA_Dimensionalist_Key_Art_LOGO_580x330_EN_CT-000027275.jpg"
+    },
+    {
+      "title": "Lost Ark 2026 Roadmap - Part 4",
+      "url": "https://www.playlostark.com/en-us/news/articles/lost-ark-2026-roadmap-part-4",
+      "date": "2026-09-16",
+      "category": "General",
+      "summary": "An early look at what's coming to Lost Ark from October through December 2026, including a new raid, Extreme difficulty challenges, and seasonal events.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/GZlf50HNALET81N7xrAWe/76a6c6f058b28a5f44ba375a32a7f6b1/LA_Roadmap_Oct-Dec_Part_4_Final_580x330_EN_CT-000022639.jpg"
+    },
+    {
+      "title": "Team Update - Server Merge Timing & Paradise Update",
+      "url": "https://www.playlostark.com/en-us/news/articles/team-update-server-merge-timing-paradise",
+      "date": "2026-08-31",
+      "category": "General",
+      "summary": "A quick team update on the new server merge date (September 9) and a note on recent Paradise activity.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/6p09MCpJ3shThp7AQLewQ6/abe756d2f320ba25ebe22dbcb7b20022/LA_Team_Update_Final_580x330_CT-000019266.jpg"
+    },
+    {
+      "title": "An Update on Lost Ark in the West",
+      "url": "https://www.playlostark.com/en-us/news/articles/lost-ark-in-the-west",
+      "date": "2026-08-12",
+      "category": "General",
+      "summary": "After nearly five years of shared adventures in Arkesia, we’re writing today with an update on the future of Lost Ark in the West.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/7ibH8ToPWSkVNaHBZHAxUW/b6c50e8a524270c26f41be2ef1fa9840/LA_Blog_SS_10_1920.jpg"
+    },
+    {
+      "title": "The Bitter Cold Release Notes",
+      "url": "https://www.playlostark.com/en-us/news/articles/the-bitter-cold-release-notes",
+      "date": "2026-08-11",
+      "category": "Release Notes",
+      "summary": "The August update brings the Kazeros Raid: Act 2 Extreme and the Panda World Avatar collection.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/24fv5KDSNUziiBVJWrjsdd/caa0ec51b635fa4b80ed083a22c5033f/LA_The_Bitter_Cold_Key_Art_LOGO_580x330_EN_CT-000027133.jpg"
+    },
+    {
+      "title": "2026 Emote Design Competition Winners",
+      "url": "https://www.playlostark.com/en-us/news/articles/2026-emote-contest-winners",
+      "date": "2026-08-06",
+      "category": "Events",
+      "summary": "The winners of the 2026 Emote Design Competition have been chosen by the community!",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/5yF7b6Q1Yk8tk0SEnZyScn/eb701a48ff099c60697380b6a7c71c87/LA_Contest_Winners-26_580x326.jpg"
+    },
+    {
+      "title": "2026 Server Merge Details",
+      "url": "https://www.playlostark.com/en-us/news/articles/2026-server-merge-details",
+      "date": "2026-08-03",
+      "category": "Updates",
+      "summary": "Servers across both regions will be consolidated in two phases beginning August 26. Find out which servers are merging, what happens to your data, and how to prepare.",
+      "image": "https://images.ctfassets.net/umhrp0op95v1/u3mjclPPO0SRdeDKPr6UP/ce9a2750bd53e7edb1e6251d6ef51df7/Yorn-Notes-Header-580.jpg"
+    }
+  ]
+}
