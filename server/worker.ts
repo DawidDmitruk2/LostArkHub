@@ -1,0 +1,50 @@
+/**
+ * Cloudflare Workers entry point. Static files in dist/ are served by the ASSETS binding;
+ * wrangler.jsonc sends /api/* here first (run_worker_first), everything else goes straight to assets.
+ */
+import { onRequestGet as news } from "../functions/api/news";
+import { onRequestGet as roster } from "../functions/api/roster";
+import { handleConfig, handleData, handleLogin, handleLogout, handleMe, type Env } from "./api";
+
+interface Fetcher {
+  fetch(request: Request): Promise<Response>;
+}
+
+interface ExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+export interface WorkerEnv extends Env {
+  ASSETS: Fetcher;
+}
+
+type Handler = (req: Request, env: WorkerEnv, ctx: ExecutionContext) => Response | Promise<Response>;
+
+/** path -> method -> handler ("*" matches any method). */
+const ROUTES: Record<string, Record<string, Handler>> = {
+  "/api/news": { GET: (request, _env, ctx) => news({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
+  "/api/roster": { GET: (request) => roster({ request }) },
+  "/api/auth/config": { GET: (_req, env) => handleConfig(env) },
+  "/api/auth/google": { POST: (req, env) => handleLogin(req, env) },
+  "/api/auth/logout": { POST: (req, env) => handleLogout(req, env) },
+  "/api/auth/me": { GET: (req, env) => handleMe(req, env) },
+  "/api/data": { "*": (req, env) => handleData(req, env) },
+};
+
+const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
+
+export default {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    const route = ROUTES[pathname.replace(/\/+$/, "")];
+    if (route) {
+      const method = request.method === "HEAD" ? "GET" : request.method;
+      const handler = route[method] ?? route["*"];
+      if (!handler) return json({ error: "Method not allowed" }, 405, { allow: Object.keys(route).join(", ") });
+      return handler(request, env, ctx);
+    }
+    if (pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
+    return env.ASSETS.fetch(request);
+  },
+};
