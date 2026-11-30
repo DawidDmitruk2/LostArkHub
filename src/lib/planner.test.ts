@@ -2,110 +2,150 @@ import { describe, expect, it } from "vitest";
 import {
   addActivity,
   addCharacter,
+  addRaid,
   defaultState,
   importCharacters,
-  renameCharacter,
-  isPlannerState,
+  loadPlanner,
+  newCharacter,
+  pickRaids,
   progressKey,
   removeActivity,
   removeCharacter,
+  removeRaid,
   rollover,
+  setRaid,
   toggleAll,
   toggleGate,
+  type PlannerState,
 } from "./planner";
 
 const P = { daily: 1, weekly: 1 };
+const withChar = (ilvl = 1730): PlannerState => addCharacter(defaultState(P), newCharacter("c1", "Main", { ilvl }));
+
+describe("pickRaids", () => {
+  it("picks the three newest raids the item level can enter, at the highest difficulty", () => {
+    expect(pickRaids(1730)).toEqual([
+      { raidId: "kazeros", mode: 1 },
+      { raidId: "cathedral", mode: 1 },
+      { raidId: "serca", mode: 1 },
+    ]);
+    expect(pickRaids(1780).map((r) => r.raidId)).toEqual(["cathedral", "serca", "belgardin"]);
+    expect(pickRaids(1680)).toEqual([{ raidId: "mordum", mode: 0 }]);
+    expect(pickRaids(undefined)).toEqual([]);
+  });
+
+  it("never auto-picks Extreme raids", () => {
+    expect(pickRaids(1800).some((r) => r.raidId.includes("extreme"))).toBe(false);
+  });
+});
 
 describe("planner", () => {
-  it("toggles single gates", () => {
-    let s = defaultState(P);
-    s = toggleGate(s, "main", "serca", 1);
-    s = toggleGate(s, "main", "serca", 0);
-    expect(s.done[progressKey("main", "serca")]).toEqual([0, 1]);
-    s = toggleGate(s, "main", "serca", 0);
-    expect(s.done[progressKey("main", "serca")]).toEqual([1]);
+  it("toggles single gates and whole items", () => {
+    let s = withChar();
+    s = toggleGate(s, "c1", "serca", 1);
+    s = toggleGate(s, "c1", "serca", 0);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([0, 1]);
+    s = toggleAll(s, "c1", "serca", 2);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([]);
+    s = toggleAll(s, "c1", "serca", 2);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([0, 1]);
   });
 
-  it("toggleAll completes then clears", () => {
-    let s = defaultState(P);
-    const act = s.activities[0];
-    s = toggleAll(s, "main", act);
-    expect(s.done[progressKey("main", act.id)]).toEqual([0, 1]);
-    s = toggleAll(s, "main", act);
-    expect(s.done[progressKey("main", act.id)]).toEqual([]);
+  it("activities have optional gates", () => {
+    let s = addActivity(withChar(), "c1", { name: " Chaos ", reset: "daily" }, "a1");
+    s = addActivity(s, "c1", { name: "Guardian", gates: 3, reset: "weekly" }, "a2");
+    expect(s.characters[0].extras).toEqual([
+      { id: "a1", name: "Chaos", reset: "daily" },
+      { id: "a2", name: "Guardian", gates: 3, reset: "weekly" },
+    ]);
+    s = toggleGate(s, "c1", "a1", 0);
+    s = removeActivity(s, "c1", "a1");
+    expect(s.characters[0].extras.map((a) => a.id)).toEqual(["a2"]);
+    expect(s.done[progressKey("c1", "a1")]).toBeUndefined();
   });
 
-  it("weekly rollover clears weekly progress but keeps daily", () => {
-    let s = addActivity(defaultState(P), { name: "Chaos Dungeon", gates: 1, reset: "daily" }, "chaos");
-    s = toggleGate(s, "main", "serca", 0);
-    s = toggleGate(s, "main", "chaos", 0);
-    const r = rollover(s, { daily: 1, weekly: 2 });
-    expect(r.done[progressKey("main", "serca")]).toBeUndefined();
-    expect(r.done[progressKey("main", "chaos")]).toEqual([0]);
-    expect(r.periods.weekly).toBe(2);
-  });
-
-  it("daily rollover clears daily progress only", () => {
-    let s = addActivity(defaultState(P), { name: "Chaos Dungeon", gates: 1, reset: "daily" }, "chaos");
-    s = toggleGate(s, "main", "serca", 0);
-    s = toggleGate(s, "main", "chaos", 0);
-    const r = rollover(s, { daily: 2, weekly: 1 });
-    expect(r.done[progressKey("main", "serca")]).toEqual([0]);
-    expect(r.done[progressKey("main", "chaos")]).toBeUndefined();
-  });
-
-  it("rollover is a no-op within the same period", () => {
-    const s = defaultState(P);
+  it("weekly rollover clears raids but keeps daily activities, and vice versa", () => {
+    let s = addActivity(withChar(), "c1", { name: "Chaos", reset: "daily" }, "chaos");
+    s = toggleGate(s, "c1", "serca", 0);
+    s = toggleGate(s, "c1", "chaos", 0);
+    const w = rollover(s, { daily: 1, weekly: 2 });
+    expect(w.done[progressKey("c1", "serca")]).toBeUndefined();
+    expect(w.done[progressKey("c1", "chaos")]).toEqual([0]);
+    const d = rollover(s, { daily: 2, weekly: 1 });
+    expect(d.done[progressKey("c1", "serca")]).toEqual([0]);
+    expect(d.done[progressKey("c1", "chaos")]).toBeUndefined();
     expect(rollover(s, P)).toBe(s);
   });
 
-  it("clamps gate count and trims names", () => {
-    const s = addActivity(defaultState(P), { name: "  Kazeros  ", gates: 99, reset: "weekly" }, "k");
-    expect(s.activities.at(-1)).toEqual({ id: "k", name: "Kazeros", gates: 6, reset: "weekly" });
+  it("changes a raid slot, keeping progress only for a difficulty change", () => {
+    let s = toggleGate(withChar(), "c1", "serca", 0);
+    s = setRaid(s, "c1", 2, { raidId: "serca", mode: 0 });
+    expect(s.done[progressKey("c1", "serca")]).toEqual([0]);
+    s = setRaid(s, "c1", 2, { raidId: "mordum-extreme", mode: 0 });
+    expect(s.characters[0].raids[2]).toEqual({ raidId: "mordum-extreme", mode: 0 });
+    expect(s.done[progressKey("c1", "serca")]).toBeUndefined();
+    // no duplicates
+    expect(setRaid(s, "c1", 0, { raidId: "cathedral", mode: 0 })).toBe(s);
   });
 
-  it("removing an activity drops its progress", () => {
-    let s = toggleGate(defaultState(P), "main", "serca", 0);
-    s = removeActivity(s, "serca");
-    expect(s.activities.find((a) => a.id === "serca")).toBeUndefined();
-    expect(Object.keys(s.done)).toHaveLength(0);
+  it("adds and removes raids in release order", () => {
+    let s = removeRaid(withChar(), "c1", "kazeros");
+    s = addRaid(s, "c1", { raidId: "mordum", mode: 1 });
+    expect(s.characters[0].raids.map((r) => r.raidId)).toEqual(["mordum", "cathedral", "serca"]);
   });
 
-  it("keeps at least one character and moves the active one", () => {
-    let s = addCharacter(defaultState(P), "Alt", "alt");
-    expect(s.activeId).toBe("alt");
-    s = toggleGate(s, "alt", "serca", 0);
-    s = removeCharacter(s, "alt");
-    expect(s.activeId).toBe("main");
-    expect(Object.keys(s.done)).toHaveLength(0);
-    expect(removeCharacter(s, "main")).toBe(s);
-  });
-
-  it("validates stored data", () => {
-    expect(isPlannerState(defaultState(P))).toBe(true);
-    expect(isPlannerState({})).toBe(false);
-    expect(isPlannerState(null)).toBe(false);
+  it("removes characters with their progress", () => {
+    let s = toggleGate(withChar(), "c1", "serca", 0);
+    s = removeCharacter(s, "c1");
+    expect(s.characters).toEqual([]);
+    expect(s.done).toEqual({});
   });
 });
 
 describe("importCharacters", () => {
-  const periods = { daily: 0, weekly: 0 };
   let n = 0;
   const id = () => `id${++n}`;
 
-  it("replaces the untouched default Main and keeps order", () => {
-    const s = importCharacters(defaultState(periods), [
-      { name: "Main", className: "Bard", ilvl: 1750.8 },
-      { name: "Alt", className: "Slayer", ilvl: 1700 },
-    ], id);
-    expect(s.characters.map((c) => [c.name, c.className, c.ilvl])).toEqual([["Main", "Bard", 1750], ["Alt", "Slayer", 1700]]);
-    expect(s.characters.some((c) => c.id === s.activeId)).toBe(true);
+  it("adds new characters with raids picked by item level", () => {
+    const s = importCharacters(defaultState(P), [{ name: "Alt", className: "Bard", ilvl: 1730.8 }], id);
+    expect(s.characters[0]).toMatchObject({ name: "Alt", className: "Bard", ilvl: 1730 });
+    expect(s.characters[0].raids.map((r) => r.raidId)).toEqual(["kazeros", "cathedral", "serca"]);
   });
 
-  it("updates existing characters instead of duplicating them", () => {
-    let s = renameCharacter(defaultState(periods), "main", "Mira");
-    s = importCharacters(s, [{ name: "mira", className: "Gunslinger", ilvl: 1805 }, { name: "New", className: "Bard", ilvl: 1700 }], id);
-    expect(s.characters.map((c) => c.name)).toEqual(["Mira", "New"]);
-    expect(s.characters[0]).toMatchObject({ id: "main", className: "Gunslinger", ilvl: 1805 });
+  it("refreshes existing characters instead of duplicating them", () => {
+    const s = importCharacters(withChar(), [{ name: "main", className: "Gunslinger", ilvl: 1805 }], id);
+    expect(s.characters).toHaveLength(1);
+    expect(s.characters[0]).toMatchObject({ id: "c1", className: "Gunslinger", ilvl: 1805 });
+    expect(s.characters[0].raids.map((r) => r.raidId)).toEqual(["kazeros", "cathedral", "serca"]);
+  });
+});
+
+describe("loadPlanner", () => {
+  it("accepts v2 and rejects junk", () => {
+    const s = withChar();
+    expect(loadPlanner(s)).toBe(s);
+    expect(loadPlanner(null)).toBeNull();
+    expect(loadPlanner({ version: 3 })).toBeNull();
+  });
+
+  it("upgrades v1 shared activities into per-character raids and extras", () => {
+    const v1 = {
+      version: 1,
+      characters: [{ id: "main", name: "Main" }, { id: "alt", name: "Alt", ilvl: 1735 }],
+      activeId: "main",
+      activities: [
+        { id: "belgardin", name: "Belgardin", gates: 2, reset: "weekly" },
+        { id: "serca", name: "Serca", gates: 2, reset: "weekly" },
+        { id: "x", name: "Chaos", gates: 1, reset: "daily" },
+      ],
+      done: { "main:serca": [0] },
+      periods: P,
+    };
+    const s = loadPlanner(v1)!;
+    expect(s.version).toBe(2);
+    expect(s.characters[0].raids.map((r) => r.raidId)).toEqual(["serca", "belgardin"]);
+    expect(s.characters[0].extras).toEqual([{ id: "x", name: "Chaos", reset: "daily" }]);
+    expect(s.characters[1].raids.find((r) => r.raidId === "serca")).toEqual({ raidId: "serca", mode: 1 });
+    expect(s.done["main:serca"]).toEqual([0]);
   });
 });

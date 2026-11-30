@@ -75,7 +75,16 @@ export function Account() {
     };
   }, [open]);
 
-  if (status === "loading" || status === "unavailable") return null;
+  if (status === "loading") return <div className="account" aria-hidden="true" />;
+  if (status === "unavailable") {
+    return (
+      <div className="account">
+        <button className="btn btn--ghost signin-off" disabled title="Google sign-in isn't set up on this server yet">
+          Sign in with Google
+        </button>
+      </div>
+    );
+  }
 
   if (status === "signed-out" || !user) {
     return (

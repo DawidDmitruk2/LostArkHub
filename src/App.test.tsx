@@ -33,9 +33,10 @@ describe("routing", () => {
     expect(html).not.toContain("Gate 1");
   });
 
-  it("planner lists the default raids", () => {
+  it("planner starts empty with add and import options", () => {
     const html = render("/planner");
-    for (const name of ["Belgardin", "Serca", "Horizon Cathedral"]) expect(html).toContain(name);
+    expect(html).toContain("No characters yet");
+    expect(html).toContain("Import roster");
   });
 
   it("renders a raid guide per slug and defaults to the first", () => {
