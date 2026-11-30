@@ -3,10 +3,16 @@ import { RESET_SCHEDULE } from "../data/resets";
 import { api, useAuth } from "./auth";
 import { loadPlanner, rollover, type PlannerState } from "./planner";
 import { lastDailyReset, lastWeeklyReset } from "./resets";
+import { useStored } from "./store";
 
 export interface Friend {
   code: string;
+  /** Their Google account name. */
   name: string;
+  /** What to call them: your nickname for them, else their highest item level character, else their account name. */
+  displayName: string;
+  /** True when `displayName` is a nickname you set. */
+  renamed: boolean;
   picture: string;
   /** Their planner with this week's progress (older progress is cleared), or null if they have none. */
   planner: PlannerState | null;
@@ -23,11 +29,25 @@ export const periodsNow = () => {
   return { daily: lastDailyReset(now, RESET_SCHEDULE).getTime(), weekly: lastWeeklyReset(now, RESET_SCHEDULE).getTime() };
 };
 
-function toFriends(r: FriendsResponse): Friend[] {
+/** Name of the planner's highest item level character, if any. */
+export function topCharacterName(p: PlannerState | null): string | null {
+  const best = [...(p?.characters ?? [])].sort((a, b) => (b.ilvl ?? 0) - (a.ilvl ?? 0))[0];
+  return best?.name ?? null;
+}
+
+type Nicknames = Record<string, string>;
+const loadNicknames = (v: unknown): Nicknames | null =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"))
+    : null;
+
+function toFriends(r: FriendsResponse, nicknames: Nicknames): Friend[] {
   const periods = periodsNow();
   return r.friends.map((f) => {
     const p = loadPlanner(f.planner);
-    return { ...f, planner: p ? rollover(p, periods) : null };
+    const planner = p ? rollover(p, periods) : null;
+    const nick = nicknames[f.code]?.trim();
+    return { ...f, planner, displayName: nick || topCharacterName(planner) || f.name || "Friend", renamed: !!nick };
   });
 }
 
@@ -35,12 +55,14 @@ function toFriends(r: FriendsResponse): Friend[] {
 export function useFriends() {
   const { status } = useAuth();
   const [code, setCode] = useState<string | null>(null);
-  const [friends, setFriends] = useState<Friend[]>([]);
+  const [raw, setRaw] = useState<FriendsResponse["friends"]>([]);
+  const [nicknames, setNicknames] = useStored<Nicknames>("friendNames", () => ({}), loadNicknames);
+  const friends = toFriends({ code: code ?? "", friends: raw }, nicknames);
   const [state, setState] = useState<{ loading: boolean; error: string | null }>({ loading: false, error: null });
 
   const apply = (r: FriendsResponse) => {
     setCode(r.code);
-    setFriends(toFriends(r));
+    setRaw(r.friends);
   };
 
   const run = useCallback(async (req: () => Promise<FriendsResponse>) => {
@@ -66,5 +88,17 @@ export function useFriends() {
     if (status === "signed-in") void refresh();
   }, [status, refresh]);
 
-  return { signedIn: status === "signed-in", code, friends, ...state, refresh, add, remove };
+  /** Set a nickname for a friend; an empty name goes back to their top character's name. */
+  const rename = useCallback(
+    (c: string, name: string) =>
+      setNicknames((n) => {
+        const next = { ...n };
+        if (name.trim()) next[c] = name.trim().slice(0, 32);
+        else delete next[c];
+        return next;
+      }),
+    [setNicknames],
+  );
+
+  return { signedIn: status === "signed-in", code, friends, ...state, refresh, add, remove, rename };
 }

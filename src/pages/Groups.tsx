@@ -125,8 +125,8 @@ function MemberPicker(props: { group: RaidGroup; onPick: (m: GroupMember) => voi
           <div className="pickerfriends">
             {friends.map((f) => (
               <section key={f.code}>
-                <h4 className="classgroup__title">{f.name}</h4>
-                {list(candidatesFrom(f.planner, group, "friend", f.name)) ?? <p className="empty small">No characters.</p>}
+                <h4 className="classgroup__title">{f.displayName}</h4>
+                {list(candidatesFrom(f.planner, group, "friend", f.displayName)) ?? <p className="empty small">No characters.</p>}
               </section>
             ))}
           </div>
