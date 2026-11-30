@@ -58,7 +58,7 @@ export const PLANNER_RAIDS: PlannerRaid[] = [
     gates: 1,
     release: 8,
     extreme: true,
-    modes: [{ label: "Normal", ilvl: 1730 }, { label: "Hard", ilvl: 1770 }],
+    modes: [{ label: "Normal", ilvl: 1720 }, { label: "Hard", ilvl: 1750 }],
   },
 ];
 
