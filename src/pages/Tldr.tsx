@@ -172,7 +172,7 @@ export function Tldr() {
   return (
     <section className="page page--narrow page--tldr">
       <header className="page__head">
-        <h1>TL;DR</h1>
+        <h1>TL;DR of latest news</h1>
         <p className="muted">Short notes on what matters right now.</p>
       </header>
 

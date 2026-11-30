@@ -24,13 +24,14 @@ const TABS = [
 
 const EXTRAS = [
   { path: "/extras/groups", label: "Raid group planner", hint: "Build 4- or 8-player groups" },
-  { path: "/extras/tldr", label: "TL;DR", hint: "Short notes on what matters now" },
+  { path: "/extras/tldr", label: "TL;DR", hint: "TL;DR of latest news" },
   { path: "/extras/notepad", label: "Notepad", hint: "Your own notes and links" },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
   "/friends": "Friends",
-  ...Object.fromEntries(EXTRAS.map((e) => [e.path, e.label])),
+  "/extras/tldr": "TL;DR of latest news",
+  ...Object.fromEntries(EXTRAS.filter((e) => e.path !== "/extras/tldr").map((e) => [e.path, e.label])),
 };
 
 function Page({ path }: { path: string }) {
