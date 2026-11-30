@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLivestream, noticeLabel, parseKrNotices, parseYouTubeFeed } from "./feeds";
+import { isLivestream, mergeBalance, noticeLabel, parseKrNotices, parseMaxrollBalance, parseYouTubeFeed, translateUrl } from "./feeds";
 
 const FEED = `<?xml version="1.0"?><feed><title>로스트아크 LOST ARK</title>
 <entry><yt:videoId>abc123</yt:videoId><title>[LIVE] 로스트아크 On Air l 2026.11.20 19:00</title><published>2026-11-20T11:37:17+00:00</published>
@@ -46,5 +46,44 @@ describe("Korean feeds", () => {
     expect(n[0]).toMatchObject({ label: "Nov 18 Update notes", date: "2026-11-18T00:59:48Z" });
     expect(n[1].label).toBe("Director's letter");
     expect(noticeLabel("12월 3일(수) 클래스 밸런스 패치 안내")).toBe("Dec 3 Balance update");
+  });
+});
+
+const MAXROLL = `
+<article><a href="/lost-ark/news/kr-state-of-the-game" class="c"><div style="background-image:url(https://x/sotg.webp)"></div>
+<h3 class="_ItemCard__title_o2msc_1">KR State of the Game 2026 Stream Summary</h3><span class="_ItemCard__date_o2msc_1">November 20, 2026</span></a></article>
+<article><a href="/lost-ark/news/kr-balance-patch-october-2026" class="c"><div style="background-image:url(https://x/oct.webp)"></div>
+<h3 class="_ItemCard__title_o2msc_1">KR Balance Patch - October 2026</h3><span class="_ItemCard__date_o2msc_1">October 14, 2026</span></a></article>
+<article><a href="/lost-ark/news/kr-balance-patch-november-2026" class="c"><div style="background-image:url(https://x/nov.webp)"></div>
+<h3 class="_ItemCard__title_o2msc_1">KR Balance Patch - November 2026</h3><span class="_ItemCard__date_o2msc_1">November 18, 2026</span></a></article>`;
+
+describe("balance patches", () => {
+  const mx = parseMaxrollBalance(MAXROLL);
+
+  it("reads Maxroll's balance articles, newest first", () => {
+    expect(mx.map((p) => p.url)).toEqual([
+      "https://maxroll.gg/lost-ark/news/kr-balance-patch-november-2026",
+      "https://maxroll.gg/lost-ark/news/kr-balance-patch-october-2026",
+    ]);
+    expect(mx[0]).toMatchObject({ title: "KR Balance Patch - November 2026", source: "maxroll", image: "https://x/nov.webp" });
+    expect(mx[0].date.slice(0, 10)).toBe("2026-11-18");
+  });
+
+  const kr = (date: string) => ({ title: "12월 9일(수) 업데이트 내역 안내", label: "Dec 9 Update notes", url: "https://lostark.game.onstove.com/News/Notice/Views/1", date });
+
+  it("keeps only Maxroll links when Maxroll covers the newest Korean patch", () => {
+    expect(mergeBalance(mx, [kr("2026-11-18T00:59:48Z")])).toEqual(mx);
+    expect(mergeBalance(mx, [kr("2026-11-20T00:00:00Z")])).toEqual(mx);
+  });
+
+  it("puts a newer Korean patch first, linked through Google Translate", () => {
+    const out = mergeBalance(mx, [kr("2026-12-09T01:00:00Z"), kr("2026-11-18T00:00:00Z")]);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toMatchObject({
+      source: "korea",
+      title: "Dec 9 Update notes",
+      url: translateUrl("https://lostark.game.onstove.com/News/Notice/Views/1"),
+      original: "https://lostark.game.onstove.com/News/Notice/Views/1",
+    });
   });
 });
