@@ -360,6 +360,7 @@ main { flex: 1; padding: 40px 0 56px; }
 
 /* ---------- Footer ---------- */
 .footer { border-top: 1px solid var(--border); padding: 20px 0 28px; background: rgb(7 8 13 / 0.5); }
+.footer p { margin: 0; font-size: 0.75rem; opacity: 0.5; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 760px) {
