@@ -31,7 +31,7 @@ interface TldrResponse {
   canEdit: boolean;
 }
 
-const MAX_IMAGES = 12;
+const MAX_IMAGES = 30;
 const MAX_UPLOAD_BYTES = 1_500_000;
 const imageUrl = (id: string) => `/api/tldr/images/${id}`;
 
