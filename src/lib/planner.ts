@@ -10,6 +10,9 @@ export interface Activity {
 export interface Character {
   id: string;
   name: string;
+  /** Filled in when imported from a lostark.bible roster. */
+  className?: string;
+  ilvl?: number;
 }
 
 export interface PlannerState {
@@ -24,9 +27,9 @@ export interface PlannerState {
 }
 
 export const DEFAULT_ACTIVITIES: Activity[] = [
-  { id: "belgardin", name: "Belgardin", gates: 2, reset: "weekly" },
-  { id: "serca", name: "Serca", gates: 2, reset: "weekly" },
   { id: "cathedral", name: "Horizon Cathedral", gates: 2, reset: "weekly" },
+  { id: "serca", name: "Serca", gates: 2, reset: "weekly" },
+  { id: "belgardin", name: "Belgardin", gates: 2, reset: "weekly" },
 ];
 
 export const progressKey = (charId: string, actId: string) => `${charId}:${actId}`;
@@ -89,6 +92,32 @@ export function removeActivity(state: PlannerState, actId: string): PlannerState
 
 export function addCharacter(state: PlannerState, name: string, id: string): PlannerState {
   return { ...state, characters: [...state.characters, { id, name: name.trim() }], activeId: id };
+}
+
+/**
+ * Add imported roster characters. Characters already in the planner (same name, any case) get their
+ * class and item level refreshed instead of being duplicated. An untouched default "Main" is replaced.
+ */
+export function importCharacters(
+  state: PlannerState,
+  incoming: { name: string; className: string; ilvl: number }[],
+  makeId: () => string,
+): PlannerState {
+  if (incoming.length === 0) return state;
+  const untouchedDefault =
+    state.characters.length === 1 &&
+    state.characters[0].id === "main" &&
+    state.characters[0].name === "Main" &&
+    !Object.keys(state.done).some((k) => k.startsWith("main:"));
+  let characters = untouchedDefault ? [] : [...state.characters];
+  for (const m of incoming) {
+    const i = characters.findIndex((c) => c.name.toLowerCase() === m.name.toLowerCase());
+    const info = { className: m.className, ilvl: Math.floor(m.ilvl) };
+    if (i >= 0) characters[i] = { ...characters[i], ...info };
+    else characters = [...characters, { id: makeId(), name: m.name, ...info }];
+  }
+  const activeId = characters.some((c) => c.id === state.activeId) ? state.activeId : characters[0].id;
+  return { ...state, characters, activeId };
 }
 
 export function renameCharacter(state: PlannerState, id: string, name: string): PlannerState {

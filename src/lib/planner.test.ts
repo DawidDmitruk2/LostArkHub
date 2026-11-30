@@ -3,6 +3,8 @@ import {
   addActivity,
   addCharacter,
   defaultState,
+  importCharacters,
+  renameCharacter,
   isPlannerState,
   progressKey,
   removeActivity,
@@ -83,5 +85,27 @@ describe("planner", () => {
     expect(isPlannerState(defaultState(P))).toBe(true);
     expect(isPlannerState({})).toBe(false);
     expect(isPlannerState(null)).toBe(false);
+  });
+});
+
+describe("importCharacters", () => {
+  const periods = { daily: 0, weekly: 0 };
+  let n = 0;
+  const id = () => `id${++n}`;
+
+  it("replaces the untouched default Main and keeps order", () => {
+    const s = importCharacters(defaultState(periods), [
+      { name: "Main", className: "Bard", ilvl: 1750.8 },
+      { name: "Alt", className: "Slayer", ilvl: 1700 },
+    ], id);
+    expect(s.characters.map((c) => [c.name, c.className, c.ilvl])).toEqual([["Main", "Bard", 1750], ["Alt", "Slayer", 1700]]);
+    expect(s.characters.some((c) => c.id === s.activeId)).toBe(true);
+  });
+
+  it("updates existing characters instead of duplicating them", () => {
+    let s = renameCharacter(defaultState(periods), "main", "Mira");
+    s = importCharacters(s, [{ name: "mira", className: "Gunslinger", ilvl: 1805 }, { name: "New", className: "Bard", ilvl: 1700 }], id);
+    expect(s.characters.map((c) => c.name)).toEqual(["Mira", "New"]);
+    expect(s.characters[0]).toMatchObject({ id: "main", className: "Gunslinger", ilvl: 1805 });
   });
 });

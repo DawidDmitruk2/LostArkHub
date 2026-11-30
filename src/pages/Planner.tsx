@@ -5,6 +5,7 @@ import {
   addCharacter,
   clearCharacter,
   defaultState,
+  importCharacters,
   isPlannerState,
   progressKey,
   removeActivity,
@@ -17,6 +18,7 @@ import {
   type PlannerState,
   type ResetKind,
 } from "../lib/planner";
+import { ROSTER_REGIONS, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
@@ -79,6 +81,103 @@ function ActivityRow(props: {
   );
 }
 
+function RosterImport(props: { existing: string[]; onImport: (members: RosterMember[]) => void; onClose: () => void }) {
+  const [region, setRegion] = useState<RosterRegion>("NA");
+  const [name, setName] = useState("");
+  const [status, setStatus] = useState<{ loading?: boolean; error?: string }>({});
+  const [members, setMembers] = useState<RosterMember[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const have = new Set(props.existing.map((n) => n.toLowerCase()));
+
+  const lookup = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setStatus({ loading: true });
+    setMembers(null);
+    try {
+      const res = await fetch(`/api/roster?region=${region}&name=${encodeURIComponent(name.trim())}`);
+      const body = (await res.json()) as RosterPayload | { error: string };
+      if (!res.ok || "error" in body) throw new Error("error" in body ? body.error : `Lookup failed (${res.status})`);
+      setMembers(body.members);
+      setPicked(new Set(body.members.filter((m) => !have.has(m.name.toLowerCase())).map((m) => m.name)));
+      setStatus({});
+    } catch (err) {
+      setStatus({ error: err instanceof Error ? err.message : "Lookup failed" });
+    }
+  };
+
+  const toggle = (n: string) =>
+    setPicked((p) => {
+      const next = new Set(p);
+      if (next.has(n)) next.delete(n);
+      else next.add(n);
+      return next;
+    });
+
+  return (
+    <div className="roster card">
+      <form className="addform" onSubmit={lookup}>
+        <label className="field">
+          <span className="small muted">Region</span>
+          <select value={region} onChange={(e) => setRegion(e.target.value as RosterRegion)}>
+            {ROSTER_REGIONS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field field--grow">
+          <span className="small muted">Any character on the roster</span>
+          <input autoFocus maxLength={32} placeholder="Character name" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="addform__buttons">
+          <button className="btn" type="submit" disabled={!name.trim() || status.loading}>
+            {status.loading ? "Looking up…" : "Look up"}
+          </button>
+          <button className="btn btn--ghost" type="button" onClick={props.onClose}>
+            Close
+          </button>
+        </div>
+      </form>
+      <p className="muted small">
+        Pulled from{" "}
+        <a href="https://lostark.bible/" target="_blank" rel="noopener noreferrer">
+          lostark.bible
+        </a>
+        . The character must have been looked up there at least once.
+      </p>
+      {status.error && <p className="roster__error">{status.error}</p>}
+      {members && (
+        <>
+          <ul className="roster__list">
+            {members.map((m) => (
+              <li key={m.name}>
+                <label>
+                  <input type="checkbox" checked={picked.has(m.name)} onChange={() => toggle(m.name)} />
+                  <span className="roster__name">{m.name}</span>
+                  <span className="muted small">
+                    {m.className} · {Math.floor(m.ilvl)}
+                    {have.has(m.name.toLowerCase()) && " · already added"}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="addform__buttons">
+            <button className="btn" disabled={picked.size === 0} onClick={() => props.onImport(members.filter((m) => picked.has(m.name)))}>
+              Add {picked.size} character{picked.size === 1 ? "" : "s"}
+            </button>
+            <button className="btn btn--ghost" onClick={() => setPicked(new Set(picked.size === members.length ? [] : members.map((m) => m.name)))}>
+              {picked.size === members.length ? "Select none" : "Select all"}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Planner() {
   const now = useNow();
   const periods = currentPeriods(now);
@@ -91,6 +190,7 @@ export function Planner() {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", gates: 2, reset: "weekly" as ResetKind });
   const [editingChar, setEditingChar] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
 
   // Persist the rollover when a reset passes while the page is open.
   useEffect(() => {
@@ -168,9 +268,10 @@ export function Planner() {
               aria-selected={c.id === char.id}
               onClick={() => setState((s) => ({ ...s, activeId: c.id }))}
               onDoubleClick={() => setEditingChar(c.id)}
-              title="Double-click to rename"
+              title={[c.className, c.ilvl, "Double-click to rename"].filter(Boolean).join(" · ")}
             >
               {c.name}
+              {c.ilvl ? <span className="char__ilvl">{c.ilvl}</span> : null}
             </button>
           ),
         )}
@@ -181,7 +282,21 @@ export function Planner() {
         >
           + Character
         </button>
+        <button className="char char--add" onClick={() => setImporting((v) => !v)} aria-expanded={importing}>
+          Import roster
+        </button>
       </div>
+
+      {importing && (
+        <RosterImport
+          existing={state.characters.map((c) => c.name)}
+          onClose={() => setImporting(false)}
+          onImport={(members) => {
+            setState((s) => importCharacters(s, members, uid));
+            setImporting(false);
+          }}
+        />
+      )}
 
       <div className="planner card">
         <div className="planner__summary">
