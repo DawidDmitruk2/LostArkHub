@@ -22,7 +22,8 @@
   "vars": {
     "GOOGLE_CLIENT_ID": "169535203964-kn0jhhcjlcoob8rn8rebs56e44i2lfqr.apps.googleusercontent.com"
   },
-  // Keep any other variables set in the dashboard across deploys.
+  // Keep any other variables set in the dashboard across deploys, such as ADMIN_EMAILS
+  // (comma-separated Google emails allowed to edit the TL;DR page).
   "keep_vars": true,
 
   "observability": { "enabled": true }

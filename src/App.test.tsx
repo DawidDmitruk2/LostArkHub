@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 import { AuthProvider } from "./lib/auth";
 import { CLASSES, nexusUrl } from "./data/classes";
+import { GUIDE_SECTIONS, guideUrl } from "./data/guides";
 import { RAID_GUIDES } from "./data/raids";
 import { normalize } from "./lib/router";
 
@@ -20,10 +21,36 @@ describe("routing", () => {
     expect(normalize("")).toBe("/");
   });
 
-  it("shows the five tabs on every page and marks the active one", () => {
+  it("shows the tabs on every page and marks the active one", () => {
     const html = render("/raids/serca");
-    for (const label of ["Home", "Planner", "Raids", "Builds", "News"]) expect(html).toContain(`>${label}</a>`);
+    for (const label of ["Home", "Planner", "Raids", "Builds", "Guides", "News"]) expect(html).toContain(`>${label}</a>`);
     expect(html).toMatch(/aria-current="page"[^>]*>Raids</);
+  });
+
+  it("has an Extras menu with the group planner, TL;DR and notepad", () => {
+    const html = render("/extras/notepad");
+    expect(html).toMatch(/aria-current="page"[^>]*>Extras/);
+    for (const path of ["/extras/groups", "/extras/tldr", "/extras/notepad"]) expect(html).toContain(`href="${path}"`);
+    expect(html).toContain('aria-label="Notepad"');
+    expect(render("/extras/groups")).toContain("New raid group");
+    expect(render("/extras/tldr")).toContain("TL;DR");
+  });
+
+  it("guides link to Lost Ark Nexus", () => {
+    const html = render("/guides");
+    for (const s of GUIDE_SECTIONS) for (const l of s.links) expect(html).toContain(`href="${guideUrl(l.key)}"`);
+  });
+
+  it("news has official, Korea livestream and balance tabs", () => {
+    for (const path of ["/news", "/news/korea-live", "/news/balance"]) {
+      const html = render(path);
+      expect(html).toContain('href="/news/korea-live"');
+      expect(html).toMatch(new RegExp(`href="${path}"[^>]*aria-current="page"`));
+    }
+  });
+
+  it("friends page asks you to sign in when signed out", () => {
+    expect(render("/friends")).toContain("Sign in to add friends");
   });
 
   it("home shows only the reset timers", () => {

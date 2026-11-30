@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
@@ -7,6 +7,7 @@ import {
   addActivity,
   addCharacter,
   addRaid,
+  applyClears,
   bestMode,
   defaultState,
   importCharacters,
@@ -26,6 +27,7 @@ import {
   type RaidSlot,
   type ResetKind,
 } from "../lib/planner";
+import { clearsSince, type LogsPayload } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
@@ -394,8 +396,13 @@ function NewCharacterForm({ onAdd, onClose }: { onAdd: (name: string, ilvl?: num
   );
 }
 
-function RosterImport(props: { existing: string[]; onImport: (members: RosterMember[]) => void; onClose: () => void }) {
-  const [region, setRegion] = useState<RosterRegion>("NA");
+function RosterImport(props: {
+  existing: string[];
+  region?: RosterRegion;
+  onImport: (members: RosterMember[], region: RosterRegion) => void;
+  onClose: () => void;
+}) {
+  const [region, setRegion] = useState<RosterRegion>(props.region ?? "NA");
   const [name, setName] = useState("");
   const [status, setStatus] = useState<{ loading?: boolean; error?: string }>({});
   const [members, setMembers] = useState<RosterMember[] | null>(null);
@@ -524,7 +531,7 @@ function RosterImport(props: { existing: string[]; onImport: (members: RosterMem
             ))}
           </ul>
           <div className="addform__buttons">
-            <button className="btn" disabled={picked.size === 0} onClick={() => props.onImport(members.filter((m) => picked.has(m.name)))}>
+            <button className="btn" disabled={picked.size === 0} onClick={() => props.onImport(members.filter((m) => picked.has(m.name)), region)}>
               Add {picked.size} character{picked.size === 1 ? "" : "s"}
             </button>
             <button className="btn btn--ghost" onClick={() => setPicked(new Set(picked.size === members.length ? [] : members.map((m) => m.name)))}>
@@ -532,6 +539,92 @@ function RosterImport(props: { existing: string[]; onImport: (members: RosterMem
             </button>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+const AUTO_SYNC_KEY = "lah.logsync";
+const AUTO_SYNC_EVERY = 10 * 60_000;
+
+type SyncStatus = { loading?: boolean; message?: string; error?: string; misses?: string[] };
+
+/** Reads every character's public lostark.bible logs and ticks off gates cleared since the weekly reset. */
+function LogSync({ state, setState }: { state: PlannerState; setState: SetState }) {
+  const [region, setRegion] = useState<RosterRegion>(state.region ?? "NA");
+  const [status, setStatus] = useState<SyncStatus>({});
+  const names = state.characters.map((c) => c.name);
+  const namesKey = names.join(",");
+  const busy = useRef(false);
+
+  const run = useCallback(
+    async (quiet = false) => {
+      if (busy.current || !namesKey) return;
+      busy.current = true;
+      setStatus({ loading: true });
+      try {
+        sessionStorage.setItem(AUTO_SYNC_KEY, String(Date.now()));
+        const res = await fetch(`/api/logs?region=${region}&names=${encodeURIComponent(namesKey)}`);
+        const body = (await res.json()) as LogsPayload | { error: string; blocked?: boolean };
+        if (!res.ok || "error" in body) {
+          const blocked = "blocked" in body && body.blocked;
+          throw new Error(blocked ? "lostark.bible isn't accepting requests from this site right now. Tick gates by hand for now." : "error" in body ? body.error : `Sync failed (${res.status})`);
+        }
+        const since = currentPeriods(new Date()).weekly;
+        const byName = new Map(Object.entries(body.results).map(([n, r]) => [n.toLowerCase(), r]));
+        const clears: Record<string, Record<string, number[]>> = {};
+        const misses: string[] = [];
+        let added = 0;
+        setState((s) => {
+          for (const c of s.characters) {
+            const r = byName.get(c.name.toLowerCase());
+            if (!r || "error" in r) misses.push(c.name);
+            else clears[c.id] = clearsSince(r.logs, since);
+          }
+          const out = applyClears({ ...s, region }, clears);
+          added = out.added;
+          return out.state;
+        });
+        setStatus({
+          message: added ? `Marked ${added} gate${added === 1 ? "" : "s"} done from lostark.bible logs.` : quiet ? undefined : "Up to date. No new clears in the logs since reset.",
+          misses: misses.length && !quiet ? misses : undefined,
+        });
+      } catch (err) {
+        setStatus(quiet ? {} : { error: err instanceof Error ? err.message : "Sync failed" });
+      } finally {
+        busy.current = false;
+      }
+    },
+    [namesKey, region, setState],
+  );
+
+  // Check the logs quietly when the planner opens (at most every 10 minutes), once a region is known.
+  useEffect(() => {
+    if (!state.region || !namesKey) return;
+    const last = Number(sessionStorage.getItem(AUTO_SYNC_KEY) ?? 0);
+    if (Date.now() - last > AUTO_SYNC_EVERY) void run(true);
+  }, [state.region, namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (names.length === 0) return null;
+  return (
+    <div className="logsync">
+      <div className="logsync__controls">
+        <select value={region} onChange={(e) => setRegion(e.target.value as RosterRegion)} aria-label="lostark.bible region">
+          {ROSTER_REGIONS.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </select>
+        <button className="btn btn--ghost" onClick={() => void run()} disabled={status.loading} title="Tick off gates found in public lostark.bible logs">
+          {status.loading ? "Reading logs…" : "↻ Sync from logs"}
+        </button>
+      </div>
+      {(status.message || status.error || status.misses) && (
+        <p className={`logsync__status small ${status.error ? "is-error" : ""}`} role="status">
+          {status.error ?? status.message}
+          {status.misses && <span className="muted"> No public logs for {status.misses.join(", ")}.</span>}
+        </p>
       )}
     </div>
   );
@@ -574,6 +667,7 @@ export function Planner() {
         <button className="btn btn--ghost" onClick={() => toggle("import")} aria-expanded={panel === "import"}>
           Import roster
         </button>
+        <LogSync state={state} setState={setState} />
       </div>
 
       {panel === "add" && (
@@ -588,9 +682,10 @@ export function Planner() {
       {panel === "import" && (
         <RosterImport
           existing={state.characters.map((c) => c.name)}
+          region={state.region}
           onClose={() => setPanel("none")}
-          onImport={(members) => {
-            setState((s) => importCharacters(s, members, uid));
+          onImport={(members, region) => {
+            setState((s) => ({ ...importCharacters(s, members, uid), region }));
             setPanel("none");
           }}
         />

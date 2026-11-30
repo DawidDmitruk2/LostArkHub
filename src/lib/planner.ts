@@ -33,6 +33,8 @@ export interface PlannerState {
   done: Record<string, number[]>;
   /** Start timestamps of the reset periods `done` belongs to. */
   periods: { daily: number; weekly: number };
+  /** lostark.bible region of the roster, used to read clear logs. */
+  region?: "NA" | "CE";
 }
 
 export const progressKey = (charId: string, itemId: string) => `${charId}:${itemId}`;
@@ -172,6 +174,45 @@ export function importCharacters(
     else characters = [...characters, newCharacter(makeId(), m.name, m)];
   }
   return { ...state, characters };
+}
+
+/**
+ * Mark gates cleared according to logs (`clears`: character id -> raid id -> gate indexes).
+ * Only raids already on the character's list are touched, and nothing is ever unticked.
+ * Returns the new state and how many gates were newly marked.
+ */
+export function applyClears(state: PlannerState, clears: Record<string, Record<string, number[]>>): { state: PlannerState; added: number } {
+  let added = 0;
+  const done = { ...state.done };
+  for (const char of state.characters) {
+    const byRaid = clears[char.id];
+    if (!byRaid) continue;
+    for (const slot of char.raids) {
+      const raid = raidById(slot.raidId);
+      const gates = byRaid[slot.raidId]?.filter((g) => raid && g >= 0 && g < raid.gates);
+      if (!gates?.length) continue;
+      const key = progressKey(char.id, slot.raidId);
+      const cur = done[key] ?? [];
+      const fresh = gates.filter((g) => !cur.includes(g));
+      if (!fresh.length) continue;
+      added += fresh.length;
+      done[key] = [...cur, ...fresh].sort((a, b) => a - b);
+    }
+  }
+  return added ? { state: { ...state, done }, added } : { state, added };
+}
+
+/** Raids on a character's list with gates still to clear this week. */
+export function raidsLeft(state: PlannerState, char: Character): { raidId: string; name: string; mode: string; left: number[] }[] {
+  const out: { raidId: string; name: string; mode: string; left: number[] }[] = [];
+  for (const slot of char.raids) {
+    const raid = raidById(slot.raidId);
+    if (!raid) continue;
+    const done = state.done[progressKey(char.id, slot.raidId)] ?? [];
+    const left = Array.from({ length: raid.gates }, (_, i) => i).filter((g) => !done.includes(g));
+    if (left.length) out.push({ raidId: raid.id, name: raid.name, mode: (raid.modes[slot.mode] ?? raid.modes[0]).label, left });
+  }
+  return out;
 }
 
 export function renameCharacter(state: PlannerState, id: string, name: string): PlannerState {

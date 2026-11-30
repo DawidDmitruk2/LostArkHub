@@ -5,6 +5,8 @@ export interface User {
   name: string;
   email: string;
   picture: string;
+  /** May edit site-wide content such as the TL;DR notes. */
+  admin?: boolean;
 }
 
 export type SyncStatus = "idle" | "syncing" | "synced" | "error";
@@ -33,7 +35,7 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: "same-origin",
     ...init,
