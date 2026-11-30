@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, useAuth } from "../lib/auth";
 import { BULLET_PREFIX, HEADING_PREFIX, prefixLines, renderMarkdown, wrapSelection, type Edit } from "../lib/markdown";
 
@@ -17,6 +17,25 @@ interface TldrResponse {
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
+
+type FormatId = "bold" | "italic" | "bigger" | "heading" | "dots";
+
+const DOTS_ICON = (
+  <svg viewBox="0 0 20 20" width="16" height="16">
+    <circle cx="4" cy="5" r="1.6" fill="currentColor" />
+    <circle cx="4" cy="10" r="1.6" fill="currentColor" />
+    <circle cx="4" cy="15" r="1.6" fill="currentColor" />
+    <path d="M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+);
+
+const FORMATS: { id: FormatId; label: string; title: string; icon: ReactNode }[] = [
+  { id: "bold", label: "Bold", title: "Make the selected text bold (Ctrl+B)", icon: <strong>B</strong> },
+  { id: "italic", label: "Italic", title: "Make the selected text italic (Ctrl+I)", icon: <em>I</em> },
+  { id: "bigger", label: "Bigger", title: "Make the selected text bigger", icon: <span className="fmtbtn__big">A</span> },
+  { id: "heading", label: "Heading", title: "Turn the selected lines into a heading", icon: "H" },
+  { id: "dots", label: "Dots", title: "Turn the selected lines into a dot list", icon: DOTS_ICON },
+];
 
 function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: () => void; saving: boolean }) {
   const [title, setTitle] = useState(props.note.title);
@@ -39,6 +58,8 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
   const italic = () => apply((t, a, b) => wrapSelection(t, a, b, "*", "italic text"));
   const heading = () => apply((t, a, b) => prefixLines(t, a, b, "## ", HEADING_PREFIX));
   const dots = () => apply((t, a, b) => prefixLines(t, a, b, "- ", BULLET_PREFIX));
+  const bigger = () => apply((t, a, b) => wrapSelection(t, a, b, "++", "bigger text"));
+  const actions: Record<FormatId, () => void> = { bold, italic, bigger, heading, dots };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -76,48 +97,48 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
       }}
     >
       <input className="tldr__titleinput" autoFocus value={title} maxLength={120} placeholder="Title" onChange={(e) => setTitle(e.target.value)} aria-label="Title" />
-      <div className="fmtbar" role="toolbar" aria-label="Formatting">
-        <button type="button" className="fmtbtn" onClick={bold} title="Bold (Ctrl+B)" aria-label="Bold" disabled={preview}>
-          <strong>B</strong>
+      <div className="minitabs fmtbar__mode" role="tablist">
+        <button type="button" role="tab" aria-selected={!preview} onClick={() => setPreview(false)}>
+          Write
         </button>
-        <button type="button" className="fmtbtn" onClick={italic} title="Italic (Ctrl+I)" aria-label="Italic" disabled={preview}>
-          <em>I</em>
+        <button type="button" role="tab" aria-selected={preview} onClick={() => setPreview(true)}>
+          Preview
         </button>
-        <button type="button" className="fmtbtn" onClick={heading} title="Heading" aria-label="Heading" disabled={preview}>
-          H
-        </button>
-        <button type="button" className="fmtbtn fmtbtn--wide" onClick={dots} title="Dot list" aria-label="Dot list" disabled={preview}>
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-            <circle cx="4" cy="5" r="1.6" fill="currentColor" />
-            <circle cx="4" cy="10" r="1.6" fill="currentColor" />
-            <circle cx="4" cy="15" r="1.6" fill="currentColor" />
-            <path d="M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-          Dots
-        </button>
-        <div className="minitabs fmtbar__mode" role="tablist">
-          <button type="button" role="tab" aria-selected={!preview} onClick={() => setPreview(false)}>
-            Write
-          </button>
-          <button type="button" role="tab" aria-selected={preview} onClick={() => setPreview(true)}>
-            Preview
-          </button>
-        </div>
       </div>
-      {preview ? (
-        <div className="tldr__body tldr__preview">{body.trim() ? renderMarkdown(body) : <p className="muted">Nothing to preview.</p>}</div>
-      ) : (
-        <textarea
-          ref={area}
-          className="notepad notepad--editor"
-          value={body}
-          maxLength={10_000}
-          placeholder={"Notes, links…\n\n- Use Dots for a dot list\n**bold**, *italic*, ## Heading"}
-          onChange={(e) => setBody(e.target.value)}
-          onKeyDown={onKey}
-          aria-label="Note"
-        />
-      )}
+      <div className="editor">
+        <div className="fmtbar" role="toolbar" aria-label="Format selected text" aria-orientation="vertical">
+          {FORMATS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="fmtbtn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={actions[f.id]}
+              title={f.title}
+              disabled={preview}
+            >
+              <span className="fmtbtn__icon" aria-hidden="true">
+                {f.icon}
+              </span>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        {preview ? (
+          <div className="tldr__body tldr__preview">{body.trim() ? renderMarkdown(body) : <p className="muted">Nothing to preview.</p>}</div>
+        ) : (
+          <textarea
+            ref={area}
+            className="notepad notepad--editor"
+            value={body}
+            maxLength={10_000}
+            placeholder={"Write your notes, select text, then use the buttons on the side to format it."}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={onKey}
+            aria-label="Note"
+          />
+        )}
+      </div>
       <div className="addform__buttons">
         <button className="btn" type="submit" disabled={props.saving || (!title.trim() && !body.trim())}>
           {props.saving ? "Saving…" : "Save"}
@@ -194,7 +215,7 @@ export function Tldr() {
           ) : (
             <article key={n.id} className="card tldr__note">
               <header className="tldr__head">
-                {n.title && <h2>{n.title}</h2>}
+                {n.title && <h2 className="tldr__title">{n.title}</h2>}
                 <time className="muted small" dateTime={n.updatedAt}>
                   {n.updatedAt ? dateFmt.format(new Date(n.updatedAt)) : ""}
                 </time>

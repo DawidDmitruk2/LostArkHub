@@ -13,6 +13,11 @@ describe("note formatting", () => {
     );
   });
 
+  it("renders bigger text", () => {
+    expect(html("a ++big **bold**++ b")).toBe('<p>a <span class="md-big">big <strong>bold</strong></span> b</p>');
+    expect(wrapSelection("make big", 5, 8, "++", "x").text).toBe("make ++big++");
+  });
+
   it("never renders raw HTML", () => {
     expect(html("<img src=x onerror=alert(1)>")).toBe("<p>&lt;img src=x onerror=alert(1)&gt;</p>");
   });
