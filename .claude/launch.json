@@ -3,9 +3,9 @@
   "configurations": [
     { "name": "preview", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "--port", "4173", "--strictPort"], "port": 4173 },
     {
-      "name": "pages",
+      "name": "worker",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["wrangler", "pages", "dev", "dist", "--port", "8788", "--kv", "LAH_KV", "--binding", "GOOGLE_CLIENT_ID=placeholder.apps.googleusercontent.com"],
+      "runtimeArgs": ["wrangler", "dev", "--port", "8788", "--var", "GOOGLE_CLIENT_ID:placeholder.apps.googleusercontent.com"],
       "port": 8788
     }
   ]

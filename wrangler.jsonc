@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "lostarkhub",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-10-01",
+
+  // Vite builds the site into dist/. /api/* runs the Worker; every other path is served as a
+  // static file, with unknown paths falling back to index.html for the client-side router.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Sessions and synced user data. With no "id", Wrangler creates the namespace on the first
+  // deploy and links it to this binding. To use an existing namespace, add its "id" here.
+  "kv_namespaces": [{ "binding": "LAH_KV" }],
+
+  // GOOGLE_CLIENT_ID is set in the dashboard (Settings > Variables); keep it across deploys.
+  "keep_vars": true,
+
+  "observability": { "enabled": true }
+}

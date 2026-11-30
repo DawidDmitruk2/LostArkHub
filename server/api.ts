@@ -1,6 +1,6 @@
 /**
- * Request handlers for sign-in, session and user data, shared by the Pages Functions
- * in functions/api/ and by the tests. Storage is a Cloudflare KV namespace bound as LAH_KV.
+ * Request handlers for sign-in, session and user data, used by the Worker (server/worker.ts),
+ * the Pages Functions in functions/api/ and the tests. Storage is a Cloudflare KV namespace bound as LAH_KV.
  */
 import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google";
 

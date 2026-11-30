@@ -107,6 +107,7 @@ export async function fetchRoster(region: RosterRegion, name: string, f: typeof 
   let path = `/character/${region}/${encodeURIComponent(name.trim())}`;
   for (let hop = 0; hop < 3; hop++) {
     const res = await f(dataUrl(path), { headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" } });
+    if (res.status === 403) throw new Error("lostark.bible refused the lookup from this server. Add characters by hand for now.");
     if (!res.ok) throw new Error(`lostark.bible responded ${res.status}`);
     const parsed = parseRoster(await res.json());
     if ("redirect" in parsed) {
