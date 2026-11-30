@@ -20,10 +20,11 @@
 
   // Public OAuth client ID for Google sign-in (it is sent to the browser, so it is not a secret).
   "vars": {
-    "GOOGLE_CLIENT_ID": "169535203964-kn0jhhcjlcoob8rn8rebs56e44i2lfqr.apps.googleusercontent.com"
+    "GOOGLE_CLIENT_ID": "169535203964-kn0jhhcjlcoob8rn8rebs56e44i2lfqr.apps.googleusercontent.com",
+    // Google accounts allowed to edit the TL;DR page (comma-separated).
+    "ADMIN_EMAILS": "REMOVED"
   },
-  // Keep any other variables set in the dashboard across deploys, such as ADMIN_EMAILS
-  // (comma-separated Google emails allowed to edit the TL;DR page).
+  // Keep any other variables set in the dashboard across deploys.
   "keep_vars": true,
 
   "observability": { "enabled": true }
