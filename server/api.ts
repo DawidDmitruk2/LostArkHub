@@ -1,0 +1,169 @@
+/**
+ * Request handlers for sign-in, session and user data, shared by the Pages Functions
+ * in functions/api/ and by the tests. Storage is a Cloudflare KV namespace bound as LAH_KV.
+ */
+import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google";
+
+export interface KV {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+export interface Env {
+  LAH_KV?: KV;
+  GOOGLE_CLIENT_ID?: string;
+}
+
+export interface Deps {
+  getKeys?: KeyFetcher;
+  now?: () => number;
+  newId?: () => string;
+}
+
+export const COOKIE = "lah_session";
+const SESSION_TTL = 60 * 60 * 24 * 30; // 30 days
+export const MAX_DATA_BYTES = 128 * 1024;
+const SYNC_FIELDS = ["planner", "builds"] as const;
+
+export type PublicUser = Pick<GoogleUser, "name" | "email" | "picture">;
+interface Session {
+  user: GoogleUser;
+  created: number;
+}
+
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
+  });
+
+const publicUser = (u: GoogleUser): PublicUser => ({ name: u.name, email: u.email, picture: u.picture });
+
+function sessionCookie(id: string, maxAge: number, secure: boolean) {
+  return `${COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
+function readCookie(req: Request, name: string): string | null {
+  const header = req.headers.get("cookie") ?? "";
+  for (const part of header.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return v.join("=") || null;
+  }
+  return null;
+}
+
+const isSecure = (req: Request) => new URL(req.url).protocol === "https:";
+
+/** Blocks cross-site writes: browsers always send Origin on POST/PUT/DELETE. */
+function sameOrigin(req: Request): boolean {
+  const origin = req.headers.get("origin");
+  return !!origin && origin === new URL(req.url).origin;
+}
+
+function configured(env: Env): env is Required<Env> {
+  return !!env.LAH_KV && !!env.GOOGLE_CLIENT_ID;
+}
+
+const randomId = () => {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+};
+
+async function getSession(req: Request, env: Required<Env>): Promise<{ id: string; session: Session } | null> {
+  const id = readCookie(req, COOKIE);
+  if (!id || !/^[0-9a-f]{64}$/.test(id)) return null;
+  const raw = await env.LAH_KV.get(`session:${id}`);
+  if (!raw) return null;
+  try {
+    return { id, session: JSON.parse(raw) as Session };
+  } catch {
+    return null;
+  }
+}
+
+/** GET /api/auth/config: tells the client whether sign-in is available. */
+export function handleConfig(env: Env): Response {
+  return json({ enabled: configured(env), googleClientId: configured(env) ? env.GOOGLE_CLIENT_ID : null });
+}
+
+/** POST /api/auth/google  { credential }: verifies a Google ID token and starts a session. */
+export async function handleLogin(req: Request, env: Env, deps: Deps = {}): Promise<Response> {
+  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+
+  let credential: unknown;
+  try {
+    credential = ((await req.json()) as { credential?: unknown }).credential;
+  } catch {
+    return json({ error: "Invalid body" }, 400);
+  }
+  if (typeof credential !== "string" || credential.length > 4096) return json({ error: "Missing credential" }, 400);
+
+  let user: GoogleUser;
+  try {
+    const now = deps.now?.() ?? Date.now();
+    user = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID, deps.getKeys, Math.floor(now / 1000));
+  } catch (e) {
+    if (e instanceof AuthError) return json({ error: e.message }, 401);
+    throw e;
+  }
+
+  const id = deps.newId?.() ?? randomId();
+  const session: Session = { user, created: deps.now?.() ?? Date.now() };
+  await env.LAH_KV.put(`session:${id}`, JSON.stringify(session), { expirationTtl: SESSION_TTL });
+  return json({ user: publicUser(user) }, 200, { "set-cookie": sessionCookie(id, SESSION_TTL, isSecure(req)) });
+}
+
+/** POST /api/auth/logout */
+export async function handleLogout(req: Request, env: Env): Promise<Response> {
+  if (configured(env)) {
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    const s = await getSession(req, env);
+    if (s) await env.LAH_KV.delete(`session:${s.id}`);
+  }
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0, isSecure(req)) });
+}
+
+/** GET /api/auth/me */
+export async function handleMe(req: Request, env: Env): Promise<Response> {
+  if (!configured(env)) return json({ user: null });
+  const s = await getSession(req, env);
+  return json({ user: s ? publicUser(s.session.user) : null });
+}
+
+/** GET / PUT /api/data: the signed-in user's saved planner + builds. */
+export async function handleData(req: Request, env: Env, deps: Deps = {}): Promise<Response> {
+  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  const s = await getSession(req, env);
+  if (!s) return json({ error: "Not signed in" }, 401);
+  const key = `data:${s.session.user.sub}`;
+
+  if (req.method === "GET") {
+    const raw = await env.LAH_KV.get(key);
+    return json(raw ? JSON.parse(raw) : { data: null, updatedAt: null });
+  }
+
+  if (req.method === "PUT") {
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_DATA_BYTES) return json({ error: "Too large" }, 413);
+    let body: { data?: unknown };
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return json({ error: "Invalid JSON" }, 400);
+    }
+    const input = body.data;
+    if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Expected { data: {...} }" }, 400);
+
+    const data: Record<string, unknown> = {};
+    for (const f of SYNC_FIELDS) if (f in input) data[f] = (input as Record<string, unknown>)[f];
+    const record = { data, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
+    await env.LAH_KV.put(key, JSON.stringify(record));
+    return json(record);
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
+}

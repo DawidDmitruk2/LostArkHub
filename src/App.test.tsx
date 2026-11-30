@@ -1,11 +1,17 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "./App";
+import { AuthProvider } from "./lib/auth";
 import { CLASSES, nexusUrl } from "./data/classes";
 import { RAID_GUIDES } from "./data/raids";
 import { normalize } from "./lib/router";
 
-const render = (path: string) => renderToString(<App initialPath={path} />);
+const render = (path: string) =>
+  renderToString(
+    <AuthProvider>
+      <App initialPath={path} />
+    </AuthProvider>,
+  );
 
 describe("routing", () => {
   it("normalizes paths", () => {
