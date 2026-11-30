@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
+import { linkHandler } from "../lib/router";
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
@@ -100,6 +101,23 @@ export function Account() {
           </div>
           <SyncBadge />
           <p className="muted small">Your characters, planner and saved builds are kept in sync across devices.</p>
+          <a
+            role="menuitem"
+            href="/friends"
+            className="menu__item"
+            onClick={(e) => {
+              linkHandler("/friends")(e);
+              setOpen(false);
+            }}
+          >
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <circle cx="7.5" cy="7" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M2 16.5c.6-2.8 2.8-4.3 5.5-4.3s4.9 1.5 5.5 4.3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M13.5 4.6a2.6 2.6 0 0 1 0 5M15 12.6c1.6.5 2.6 1.8 3 3.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            Friends
+            <span className="muted small menu__hint">See raids they have left</span>
+          </a>
           <button role="menuitem" className="btn btn--ghost menu__signout" onClick={() => void signOut()}>
             Sign out
           </button>

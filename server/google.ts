@@ -5,6 +5,8 @@ export interface GoogleUser {
   email: string;
   name: string;
   picture: string;
+  /** Google's email_verified claim. */
+  emailVerified?: boolean;
 }
 
 export interface Jwk {
@@ -91,5 +93,6 @@ export async function verifyGoogleIdToken(
     email: typeof payload.email === "string" ? payload.email : "",
     name: typeof payload.name === "string" ? payload.name : "",
     picture: typeof payload.picture === "string" ? payload.picture : "",
+    emailVerified: payload.email_verified === true || payload.email_verified === "true",
   };
 }

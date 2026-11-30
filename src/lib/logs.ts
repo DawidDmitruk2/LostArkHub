@@ -1,0 +1,124 @@
+/**
+ * Reads a character's public clear logs from lostark.bible and turns them into planner gate clears.
+ * Boss names come from LOA Logs' encounter list (github.com/snoww/loa-logs, src/lib/constants/encounters.ts).
+ */
+import { raidById } from "../data/plannerRaids";
+import { ROSTER_ORIGIN, hydrate, type RosterRegion } from "./roster";
+
+export interface LogEntry {
+  boss: string;
+  difficulty: string;
+  /** Epoch milliseconds. */
+  timestamp: number;
+}
+
+export type CharacterLogs = { logs: LogEntry[] } | { error: string };
+
+export interface LogsPayload {
+  region: RosterRegion;
+  results: Record<string, CharacterLogs>;
+}
+
+/** Boss name -> planner raid id and 0-based gate. */
+const BOSS_GATES: Record<string, { raidId: string; gate: number }> = {
+  "Thaemine, Master of Darkness": { raidId: "mordum", gate: 0 },
+  Infernas: { raidId: "mordum", gate: 0 },
+  "Blossoming Fear, Naitreya": { raidId: "mordum", gate: 1 },
+  "Mordum, the Abyssal Punisher": { raidId: "mordum", gate: 2 },
+  "Mordum's Hammer": { raidId: "mordum", gate: 2 },
+  "Flash of Punishment": { raidId: "mordum", gate: 2 },
+  "Act 4: Covetous Master Echidna": { raidId: "armoche", gate: 0 },
+  "Brelshaza, Ember in the Ashes": { raidId: "armoche", gate: 0 },
+  "Armoche, Sentinel of the Abyss": { raidId: "armoche", gate: 1 },
+  "Abyss Lord Kazeros": { raidId: "kazeros", gate: 0 },
+  "Abyssal Afterimage": { raidId: "kazeros", gate: 0 },
+  "Archdemon Kazeros": { raidId: "kazeros", gate: 1 },
+  "Death Incarnate Kazeros": { raidId: "kazeros", gate: 1 },
+  "Witch of Agony, Serca": { raidId: "serca", gate: 0 },
+  "Corvus Tul Rak": { raidId: "serca", gate: 1 },
+  "Archbishop Arcenos": { raidId: "cathedral", gate: 0 },
+  "Arcenos, Vanguard of Fanaticism": { raidId: "cathedral", gate: 1 },
+  "Belgardin, Arbiter of Death": { raidId: "belgardin", gate: 0 },
+  "Phaetus An Kragma": { raidId: "belgardin", gate: 1 },
+};
+
+/**
+ * Planner raid id and gate for one log, or null when the boss isn't tracked.
+ * Extreme clears ("Extreme Normal" / "Extreme Hard") count for the raid's single-gate Extreme version.
+ */
+export function gateForLog(log: Pick<LogEntry, "boss" | "difficulty">): { raidId: string; gate: number } | null {
+  const hit = BOSS_GATES[log.boss];
+  if (!hit) return null;
+  if (/^extreme/i.test(log.difficulty)) {
+    const id = `${hit.raidId}-extreme`;
+    return raidById(id) ? { raidId: id, gate: 0 } : null;
+  }
+  return hit;
+}
+
+/** Gates cleared at or after `since`, as raid id -> sorted gate indexes. */
+export function clearsSince(logs: LogEntry[], since: number): Record<string, number[]> {
+  const out: Record<string, Set<number>> = {};
+  for (const log of logs) {
+    if (!(log.timestamp >= since)) continue;
+    const g = gateForLog(log);
+    if (g) (out[g.raidId] ??= new Set()).add(g.gate);
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort((a, b) => a - b)]));
+}
+
+/** Parse a `/character/<region>/<name>/logs/__data.json` response. */
+export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: string } | { error: string } {
+  const b = body as { type?: string; location?: string; nodes?: ({ data?: unknown[] } | null)[] };
+  if (b?.type === "redirect" && typeof b.location === "string") return { redirect: b.location };
+  for (const node of b?.nodes ?? []) {
+    if (!Array.isArray(node?.data)) continue;
+    const root = hydrate(node.data) as { logs?: unknown; logsEnabled?: unknown; isPublic?: unknown } | undefined;
+    if (!root || !("logs" in root)) continue;
+    if (root.logsEnabled === false || root.isPublic === false) return { error: "Logs are private" };
+    const list = Array.isArray(root.logs) ? root.logs : [];
+    const logs = list
+      .filter((l): l is { boss: string; difficulty: string; timestamp: number } => !!l && typeof l.boss === "string")
+      .map((l) => ({ boss: l.boss, difficulty: String(l.difficulty ?? ""), timestamp: Number(l.timestamp) || 0 }));
+    return { logs };
+  }
+  return { error: "No logs found" };
+}
+
+const logsUrl = (path: string) => `${ROSTER_ORIGIN}${path.replace(/\/$/, "")}/logs/__data.json`;
+
+/** Fetch one character's recent logs, following lostark.bible's name-capitalisation redirects. */
+export async function fetchLogs(region: RosterRegion, name: string, f: typeof fetch = fetch): Promise<CharacterLogs> {
+  let path = `/character/${region}/${encodeURIComponent(name.trim())}`;
+  for (let hop = 0; hop < 3; hop++) {
+    const res = await f(logsUrl(path), { headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" } });
+    if (res.status === 403) throw new Error("lostark.bible refused the request from this server");
+    if (res.status === 404) return { error: "Character not found on lostark.bible" };
+    if (!res.ok) return { error: `lostark.bible responded ${res.status}` };
+    const parsed = parseLogs(await res.json());
+    if ("redirect" in parsed) {
+      path = parsed.redirect.replace(/\/logs\/?$/, "");
+      continue;
+    }
+    return parsed;
+  }
+  return { error: "Too many redirects" };
+}
+
+/** Fetch several characters' logs with limited parallelism. Throws only if lostark.bible blocks this server. */
+export async function fetchManyLogs(region: RosterRegion, names: string[], f: typeof fetch = fetch, parallel = 4) {
+  const results: Record<string, CharacterLogs> = {};
+  const queue = [...names];
+  const worker = async () => {
+    for (let n = queue.shift(); n !== undefined; n = queue.shift()) {
+      try {
+        results[n] = await fetchLogs(region, n, f);
+      } catch (err) {
+        if (err instanceof Error && /refused/.test(err.message)) throw err;
+        results[n] = { error: err instanceof Error ? err.message : "Lookup failed" };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, names.length) }, worker));
+  return results;
+}

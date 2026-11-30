@@ -25,7 +25,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
     </td>
     <td width="50%" valign="top">
       <h3>✅ Planner: raid checklist</h3>
-      Tick off raids gate by gate for every character on your roster. Add your own weekly or daily activities. Everything <b>clears itself at reset</b>.
+      Tick off raids gate by gate for every character on your roster, or <b>sync clears from public lostark.bible logs</b>. Add your own weekly or daily activities. Everything <b>clears itself at reset</b>.
     </td>
   </tr>
   <tr>
@@ -41,11 +41,21 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
   <tr>
     <td width="50%" valign="top">
       <h3>📰 News: straight from the source</h3>
-      The latest posts from <b>playlostark.com</b>: release notes, events and updates, refreshed automatically.
+      The latest posts from <b>playlostark.com</b>, plus tabs for the latest <b>Korean livestreams</b> and <b>balance patches</b>.
     </td>
     <td width="50%" valign="top">
       <h3>🔐 Sign in with Google</h3>
       Optional. Sign in once and your <b>characters, planner progress and saved builds</b> sync between your PC, laptop and phone.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>👥 Friends</h3>
+      Swap friend codes and see which raids your friends still have left this week.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📚 Guides &amp; extras</h3>
+      System guides from <b>Lost Ark Nexus</b>, a <b>raid group planner</b> for 4- and 8-player groups, a TL;DR page and a personal notepad.
     </td>
   </tr>
 </table>

@@ -13,6 +13,8 @@ export interface KV {
 export interface Env {
   LAH_KV?: KV;
   GOOGLE_CLIENT_ID?: string;
+  /** Comma-separated Google account emails allowed to edit site-wide content (the TL;DR page). */
+  ADMIN_EMAILS?: string;
 }
 
 export interface Deps {
@@ -27,15 +29,15 @@ export const OAUTH_COOKIE = "lah_oauth";
 export const CALLBACK_PATH = "/auth/callback";
 const SESSION_TTL = 60 * 60 * 24 * 30; // 30 days
 export const MAX_DATA_BYTES = 128 * 1024;
-const SYNC_FIELDS = ["planner", "builds"] as const;
+const SYNC_FIELDS = ["planner", "builds", "groups", "notepad"] as const;
 
 export type PublicUser = Pick<GoogleUser, "name" | "email" | "picture">;
-interface Session {
+export interface Session {
   user: GoogleUser;
   created: number;
 }
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
@@ -56,25 +58,27 @@ function readCookie(req: Request, name: string): string | null {
   return null;
 }
 
-const isSecure = (req: Request) => new URL(req.url).protocol === "https:";
+export const isSecure = (req: Request) => new URL(req.url).protocol === "https:";
 
 /** Blocks cross-site writes: browsers always send Origin on POST/PUT/DELETE. */
-function sameOrigin(req: Request): boolean {
+export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
   return !!origin && origin === new URL(req.url).origin;
 }
 
-function configured(env: Env): env is Required<Env> {
+export type ReadyEnv = Env & { LAH_KV: KV; GOOGLE_CLIENT_ID: string };
+
+export function configured(env: Env): env is ReadyEnv {
   return !!env.LAH_KV && !!env.GOOGLE_CLIENT_ID;
 }
 
-const randomId = () => {
+export const randomId = () => {
   const b = new Uint8Array(32);
   crypto.getRandomValues(b);
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 };
 
-async function getSession(req: Request, env: Required<Env>): Promise<{ id: string; session: Session } | null> {
+export async function getSession(req: Request, env: ReadyEnv): Promise<{ id: string; session: Session } | null> {
   const id = readCookie(req, COOKIE);
   if (!id || !/^[0-9a-f]{64}$/.test(id)) return null;
   const raw = await env.LAH_KV.get(`session:${id}`);
@@ -166,11 +170,18 @@ export async function handleLogout(req: Request, env: Env): Promise<Response> {
   return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0, isSecure(req)) });
 }
 
+/** True when the user may edit site-wide content: a verified email listed in ADMIN_EMAILS. */
+export function isAdmin(env: Env, user: GoogleUser | undefined): boolean {
+  if (!user?.email || !user.emailVerified) return false;
+  const admins = (env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return admins.includes(user.email.toLowerCase());
+}
+
 /** GET /api/auth/me */
 export async function handleMe(req: Request, env: Env): Promise<Response> {
   if (!configured(env)) return json({ user: null });
   const s = await getSession(req, env);
-  return json({ user: s ? publicUser(s.session.user) : null });
+  return json({ user: s ? { ...publicUser(s.session.user), admin: isAdmin(env, s.session.user) } : null });
 }
 
 /** GET / PUT /api/data: the signed-in user's saved planner + builds. */

@@ -1,8 +1,6 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Connect, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { NEWS_SOURCE, parseNews } from "./src/lib/news";
-import { fetchRoster, isRegion } from "./src/lib/roster";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { KV } from "./server/api";
 import worker from "./server/worker";
@@ -36,17 +34,18 @@ function fileKV(path: string): KV {
   };
 }
 
-/** Runs the Worker's sign-in and account-data routes (/api/auth/*, /api/data) inside the Vite server. */
-function authHandler(): Connect.NextHandleFunction {
+/** Runs the Worker's /api/* routes (news, feeds, roster, logs, sign-in, account data, friends) inside the Vite server. */
+function apiHandler(): Connect.NextHandleFunction {
   const env = {
     LAH_KV: fileKV(".wrangler/vite-dev-kv.json"),
     GOOGLE_CLIENT_ID: devClientId(),
+    ADMIN_EMAILS: process.env.ADMIN_EMAILS,
     ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },
   };
   const ctx = { waitUntil: () => {} };
   return async (req, res, next) => {
     const path = req.url?.split("?")[0] ?? "";
-    if (!path.startsWith("/api/auth/") && path !== "/api/data") return next();
+    if (!path.startsWith("/api/")) return next();
     try {
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(c as Buffer);
@@ -67,55 +66,19 @@ function authHandler(): Connect.NextHandleFunction {
     } catch (err) {
       res.statusCode = 500;
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ error: err instanceof Error ? err.message : "Dev auth failed" }));
+      res.end(JSON.stringify({ error: err instanceof Error ? err.message : "Dev API failed" }));
     }
   };
 }
 
-/** Serves /api/news during `vite dev` / `vite preview`, mirroring functions/api/news.ts. */
-const newsHandler: Connect.NextHandleFunction = async (req, res, next) => {
-  if (req.url?.split("?")[0] !== "/api/news") return next();
-  try {
-    const upstream = await fetch(NEWS_SOURCE, { headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)" } });
-    const items = upstream.ok ? parseNews(await upstream.text()) : [];
-    res.statusCode = items.length ? 200 : 502;
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(items.length ? { source: NEWS_SOURCE, fetchedAt: new Date().toISOString(), items } : { error: "upstream" }));
-  } catch {
-    res.statusCode = 502;
-    res.end(JSON.stringify({ error: "fetch failed" }));
-  }
-};
-
-/** Serves /api/roster during dev / preview, mirroring functions/api/roster.ts. */
-const rosterHandler: Connect.NextHandleFunction = async (req, res, next) => {
-  const url = new URL(req.url ?? "/", "http://localhost");
-  if (url.pathname !== "/api/roster") return next();
-  res.setHeader("content-type", "application/json");
-  const region = url.searchParams.get("region")?.toUpperCase();
-  const name = url.searchParams.get("name")?.trim() ?? "";
-  if (!isRegion(region) || !name) {
-    res.statusCode = 400;
-    return void res.end(JSON.stringify({ error: "Pick a region and enter a character name" }));
-  }
-  try {
-    const members = await fetchRoster(region, name);
-    res.statusCode = members.length ? 200 : 404;
-    res.end(JSON.stringify(members.length ? { region, name, members } : { error: `No character named ${name} found on ${region}` }));
-  } catch (err) {
-    res.statusCode = 502;
-    res.end(JSON.stringify({ error: err instanceof Error ? err.message : "Lookup failed" }));
-  }
-};
-
-const newsApi = (): Plugin => ({
-  name: "lah-news-api",
-  configureServer: (s) => void s.middlewares.use(newsHandler).use(rosterHandler).use(authHandler()),
-  configurePreviewServer: (s) => void s.middlewares.use(newsHandler).use(rosterHandler).use(authHandler()),
+const devApi = (): Plugin => ({
+  name: "lah-dev-api",
+  configureServer: (s) => void s.middlewares.use(apiHandler()),
+  configurePreviewServer: (s) => void s.middlewares.use(apiHandler()),
 });
 
 export default defineConfig({
-  plugins: [react(), newsApi()],
+  plugins: [react(), devApi()],
   build: { outDir: "dist", sourcemap: false },
   test: { environment: "node" },
 });

@@ -57,7 +57,7 @@ export const className = (id: string) =>
 export const isRegion = (v: unknown): v is RosterRegion => ROSTER_REGIONS.includes(v as RosterRegion);
 
 /** Resolve SvelteKit's index-encoded ("devalue") node data for plain objects and arrays. */
-function hydrate(values: unknown[]): unknown {
+export function hydrate(values: unknown[]): unknown {
   const seen = new Map<number, unknown>();
   const get = (i: number): unknown => {
     if (i < 0) return undefined;

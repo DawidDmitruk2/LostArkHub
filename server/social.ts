@@ -1,0 +1,185 @@
+/**
+ * Friends (follow by friend code, read-only view of a friend's planner) and the admin-written TL;DR notes.
+ *
+ * KV layout:
+ *   profile:<sub>  { code, name, picture }   public profile shown to people who added you
+ *   code:<CODE>    <sub>                     friend code lookup
+ *   friends:<sub>  string[] of subs          people this user added
+ *   tldr           { notes, updatedAt }      site-wide notes, editable by ADMIN_EMAILS only
+ */
+import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api";
+import type { GoogleUser } from "./google";
+
+export const MAX_FRIENDS = 50;
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+interface Profile {
+  code: string;
+  name: string;
+  picture: string;
+}
+
+export interface FriendView {
+  code: string;
+  name: string;
+  picture: string;
+  planner: unknown;
+  updatedAt: string | null;
+}
+
+export interface TldrNote {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: string;
+}
+
+const readJson = async <T>(env: ReadyEnv, key: string): Promise<T | null> => {
+  const raw = await env.LAH_KV.get(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+};
+
+function newCode(newId: () => string): string {
+  const hex = newId();
+  let out = "";
+  for (let i = 0; out.length < 8; i += 2) out += CODE_ALPHABET[parseInt(hex.slice(i, i + 2), 16) % CODE_ALPHABET.length];
+  return out;
+}
+
+export const normalizeCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** The user's profile, created with a fresh friend code on first use and kept in step with their Google name/picture. */
+async function ensureProfile(env: ReadyEnv, user: GoogleUser, newId: () => string): Promise<Profile> {
+  const key = `profile:${user.sub}`;
+  const current = await readJson<Profile>(env, key);
+  if (current?.code) {
+    if (current.name !== user.name || current.picture !== user.picture) {
+      const next = { ...current, name: user.name, picture: user.picture };
+      await env.LAH_KV.put(key, JSON.stringify(next));
+      return next;
+    }
+    return current;
+  }
+  let code = newCode(newId);
+  for (let i = 0; i < 5 && (await env.LAH_KV.get(`code:${code}`)); i++) code = newCode(newId);
+  const profile = { code, name: user.name, picture: user.picture };
+  await env.LAH_KV.put(`code:${code}`, user.sub);
+  await env.LAH_KV.put(key, JSON.stringify(profile));
+  return profile;
+}
+
+async function friendList(env: ReadyEnv, sub: string): Promise<string[]> {
+  const list = await readJson<unknown>(env, `friends:${sub}`);
+  return Array.isArray(list) ? list.filter((s): s is string => typeof s === "string") : [];
+}
+
+async function view(env: ReadyEnv, sub: string): Promise<FriendView | null> {
+  const profile = await readJson<Profile>(env, `profile:${sub}`);
+  if (!profile) return null;
+  const stored = await readJson<{ data?: { planner?: unknown }; updatedAt?: string }>(env, `data:${sub}`);
+  return { code: profile.code, name: profile.name, picture: profile.picture, planner: stored?.data?.planner ?? null, updatedAt: stored?.updatedAt ?? null };
+}
+
+async function listResponse(env: ReadyEnv, sub: string, code: string, status = 200) {
+  const subs = await friendList(env, sub);
+  const friends = (await Promise.all(subs.map((s) => view(env, s)))).filter((f): f is FriendView => f !== null);
+  return json({ code, friends }, status);
+}
+
+/** GET / POST { code } / DELETE ?code=  /api/friends */
+export async function handleFriends(req: Request, env: Env, deps: { newId?: () => string } = {}): Promise<Response> {
+  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  const s = await getSession(req, env);
+  if (!s) return json({ error: "Sign in to add friends" }, 401);
+  const me = s.session.user;
+  const profile = await ensureProfile(env, me, deps.newId ?? randomId);
+
+  if (req.method === "GET") return listResponse(env, me.sub, profile.code);
+  if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+
+  if (req.method === "POST") {
+    let body: { code?: unknown };
+    try {
+      body = (await req.json()) as typeof body;
+    } catch {
+      return json({ error: "Invalid body" }, 400);
+    }
+    const code = typeof body.code === "string" ? normalizeCode(body.code) : "";
+    if (code.length !== 8) return json({ error: "Friend codes are 8 letters and numbers" }, 400);
+    if (code === profile.code) return json({ error: "That's your own code" }, 400);
+    const sub = await env.LAH_KV.get(`code:${code}`);
+    if (!sub) return json({ error: "No one has that friend code" }, 404);
+    const list = await friendList(env, me.sub);
+    if (!list.includes(sub)) {
+      if (list.length >= MAX_FRIENDS) return json({ error: `You can add up to ${MAX_FRIENDS} friends` }, 400);
+      await env.LAH_KV.put(`friends:${me.sub}`, JSON.stringify([...list, sub]));
+    }
+    return listResponse(env, me.sub, profile.code);
+  }
+
+  if (req.method === "DELETE") {
+    const code = normalizeCode(new URL(req.url).searchParams.get("code") ?? "");
+    const sub = code ? await env.LAH_KV.get(`code:${code}`) : null;
+    if (sub) {
+      const list = await friendList(env, me.sub);
+      await env.LAH_KV.put(`friends:${me.sub}`, JSON.stringify(list.filter((x) => x !== sub)));
+    }
+    return listResponse(env, me.sub, profile.code);
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, POST, DELETE" });
+}
+
+const MAX_NOTES = 100;
+const MAX_TLDR_BYTES = 128 * 1024;
+
+function cleanNotes(input: unknown, now: string): TldrNote[] | null {
+  if (!Array.isArray(input) || input.length > MAX_NOTES) return null;
+  const out: TldrNote[] = [];
+  for (const n of input) {
+    if (!n || typeof n !== "object") return null;
+    const { id, title, body, updatedAt } = n as Record<string, unknown>;
+    if (typeof id !== "string" || !id || id.length > 64) return null;
+    if (typeof title !== "string" || title.length > 120) return null;
+    if (typeof body !== "string" || body.length > 10_000) return null;
+    out.push({ id, title: title.trim(), body, updatedAt: typeof updatedAt === "string" && updatedAt ? updatedAt : now });
+  }
+  return out;
+}
+
+/** GET (anyone) / PUT { notes } (admins only)  /api/tldr */
+export async function handleTldr(req: Request, env: Env, deps: { now?: () => number } = {}): Promise<Response> {
+  const s = configured(env) ? await getSession(req, env) : null;
+  const canEdit = configured(env) && isAdmin(env, s?.session.user);
+
+  if (req.method === "GET") {
+    const stored = configured(env) ? await readJson<{ notes?: TldrNote[]; updatedAt?: string }>(env, "tldr") : null;
+    return json({ notes: stored?.notes ?? [], updatedAt: stored?.updatedAt ?? null, canEdit });
+  }
+
+  if (req.method === "PUT") {
+    if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    if (!canEdit) return json({ error: "Only the site owner can edit these notes" }, 403);
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_TLDR_BYTES) return json({ error: "Too large" }, 413);
+    const now = new Date(deps.now?.() ?? Date.now()).toISOString();
+    let notes: TldrNote[] | null = null;
+    try {
+      notes = cleanNotes((JSON.parse(text) as { notes?: unknown }).notes, now);
+    } catch {
+      /* fall through */
+    }
+    if (!notes) return json({ error: "Expected { notes: [{ id, title, body }] }" }, 400);
+    const record = { notes, updatedAt: now };
+    await env.LAH_KV.put("tldr", JSON.stringify(record));
+    return json({ ...record, canEdit });
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
+}

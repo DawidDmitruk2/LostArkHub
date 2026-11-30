@@ -1,0 +1,72 @@
+import { CLASSES } from "../data/classes";
+import { raidById } from "../data/plannerRaids";
+
+export type GroupSize = 4 | 8;
+
+export interface GroupMember {
+  name: string;
+  className?: string;
+  ilvl?: number;
+  /** Where the member came from: your roster, a friend's roster (`owner` is the friend's name), or typed in. */
+  source: "me" | "friend" | "typed";
+  owner?: string;
+}
+
+export interface RaidGroup {
+  id: string;
+  raidId: string;
+  mode: number;
+  size: GroupSize;
+  title: string;
+  /** Free text, e.g. "Wed 20:00". */
+  when: string;
+  slots: (GroupMember | null)[];
+}
+
+const SUPPORT_CLASSES = new Set(CLASSES.filter((c) => c.roles[0] === "Support").map((c) => c.name));
+export const isSupport = (className?: string) => !!className && SUPPORT_CLASSES.has(className);
+
+export function newGroup(id: string, raidId: string, mode: number, size: GroupSize): RaidGroup {
+  return { id, raidId, mode, size, title: "", when: "", slots: Array.from({ length: size }, () => null) };
+}
+
+const sameMember = (a: GroupMember, b: GroupMember) => a.name.toLowerCase() === b.name.toLowerCase();
+
+/** Put a member in a slot. A character can only be in a group once; adding it again moves it. */
+export function setSlot(g: RaidGroup, index: number, m: GroupMember | null): RaidGroup {
+  if (index < 0 || index >= g.size) return g;
+  const slots = g.slots.map((s) => (m && s && sameMember(s, m) ? null : s));
+  slots[index] = m ? { ...m, name: m.name.trim() } : null;
+  return { ...g, slots };
+}
+
+/** Change the group size, keeping members (as many as fit) in order. */
+export function resize(g: RaidGroup, size: GroupSize): RaidGroup {
+  if (g.size === size) return g;
+  const members = g.slots.filter((s): s is GroupMember => s !== null);
+  const slots: (GroupMember | null)[] = g.slots.slice(0, size);
+  while (slots.length < size) slots.push(null);
+  // If shrinking dropped members, pull them into free slots.
+  const kept = new Set(slots.filter(Boolean));
+  for (const m of members) {
+    if (kept.has(m)) continue;
+    const free = slots.indexOf(null);
+    if (free < 0) break;
+    slots[free] = m;
+  }
+  return { ...g, size, slots };
+}
+
+/** Parties of four. */
+export const parties = (g: RaidGroup) => (g.size === 8 ? [g.slots.slice(0, 4), g.slots.slice(4, 8)] : [g.slots.slice(0, 4)]);
+
+/** Item level needed for the group's raid/difficulty, if known. */
+export const requiredIlvl = (g: Pick<RaidGroup, "raidId" | "mode">) => raidById(g.raidId)?.modes[g.mode]?.ilvl;
+
+export function loadGroups(v: unknown): RaidGroup[] | null {
+  if (!Array.isArray(v)) return null;
+  return v.filter(
+    (g): g is RaidGroup =>
+      !!g && typeof g === "object" && typeof g.id === "string" && typeof g.raidId === "string" && (g.size === 4 || g.size === 8) && Array.isArray(g.slots),
+  );
+}
