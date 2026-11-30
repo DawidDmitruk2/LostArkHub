@@ -6,6 +6,7 @@
  *   code:<CODE>    <sub>                     friend code lookup
  *   friends:<sub>  string[] of subs          people this user added
  *   tldr           { notes, updatedAt }      site-wide notes, editable by ADMIN_EMAILS only
+ *   tldrimg:<id>   { type, data }            an image attached to a note (base64), deleted when no note uses it
  */
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api";
 import type { GoogleUser } from "./google";
@@ -27,11 +28,16 @@ export interface FriendView {
   updatedAt: string | null;
 }
 
+export interface TldrImage {
+  id: string;
+}
+
 export interface TldrNote {
   id: string;
   title: string;
   body: string;
   updatedAt: string;
+  images?: TldrImage[];
 }
 
 const readJson = async <T>(env: ReadyEnv, key: string): Promise<T | null> => {
@@ -136,6 +142,10 @@ export async function handleFriends(req: Request, env: Env, deps: { newId?: () =
 }
 
 const MAX_NOTES = 100;
+export const MAX_IMAGES_PER_NOTE = 12;
+export const MAX_IMAGE_BYTES = 1_500_000;
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+const IMAGE_ID = /^[0-9a-f]{32}$/;
 const MAX_TLDR_BYTES = 128 * 1024;
 
 function cleanNotes(input: unknown, now: string): TldrNote[] | null {
@@ -143,11 +153,20 @@ function cleanNotes(input: unknown, now: string): TldrNote[] | null {
   const out: TldrNote[] = [];
   for (const n of input) {
     if (!n || typeof n !== "object") return null;
-    const { id, title, body, updatedAt } = n as Record<string, unknown>;
+    const { id, title, body, updatedAt, images } = n as Record<string, unknown>;
     if (typeof id !== "string" || !id || id.length > 64) return null;
     if (typeof title !== "string" || title.length > 120) return null;
     if (typeof body !== "string" || body.length > 10_000) return null;
-    out.push({ id, title: title.trim(), body, updatedAt: typeof updatedAt === "string" && updatedAt ? updatedAt : now });
+    if (images !== undefined && (!Array.isArray(images) || images.length > MAX_IMAGES_PER_NOTE)) return null;
+    const imgs = ((images as unknown[] | undefined) ?? []).map((i) => (i as { id?: unknown })?.id);
+    if (!imgs.every((i): i is string => typeof i === "string" && IMAGE_ID.test(i))) return null;
+    out.push({
+      id,
+      title: title.trim(),
+      body,
+      updatedAt: typeof updatedAt === "string" && updatedAt ? updatedAt : now,
+      ...(imgs.length ? { images: imgs.map((i) => ({ id: i })) } : {}),
+    });
   }
   return out;
 }
@@ -175,11 +194,68 @@ export async function handleTldr(req: Request, env: Env, deps: { now?: () => num
     } catch {
       /* fall through */
     }
-    if (!notes) return json({ error: "Expected { notes: [{ id, title, body }] }" }, 400);
+    if (!notes) return json({ error: "Expected { notes: [{ id, title, body, images? }] }" }, 400);
+    const before = await readJson<{ notes?: TldrNote[] }>(env, "tldr");
     const record = { notes, updatedAt: now };
     await env.LAH_KV.put("tldr", JSON.stringify(record));
+    // Drop images no note uses any more.
+    const used = new Set(notes.flatMap((n) => n.images?.map((i) => i.id) ?? []));
+    const gone = (before?.notes ?? []).flatMap((n) => n.images?.map((i) => i.id) ?? []).filter((id) => !used.has(id));
+    await Promise.all(gone.map((id) => env.LAH_KV.delete(`tldrimg:${id}`)));
     return json({ ...record, canEdit });
   }
 
   return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/**
+ * POST /api/tldr/images            (admins) upload one image; body is the raw image, content-type image/*.
+ * GET  /api/tldr/images/<id>       serve an image.
+ * Images are only kept while a saved note uses them.
+ */
+export async function handleTldrImage(req: Request, env: Env, deps: { newId?: () => string } = {}): Promise<Response> {
+  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  const id = new URL(req.url).pathname.replace(/^\/api\/tldr\/images\/?/, "").replace(/\/$/, "");
+
+  if (req.method === "GET") {
+    if (!IMAGE_ID.test(id)) return json({ error: "Not found" }, 404);
+    const img = await readJson<{ type: string; data: string }>(env, `tldrimg:${id}`);
+    if (!img) return json({ error: "Not found" }, 404);
+    return new Response(fromBase64(img.data), {
+      headers: {
+        "content-type": IMAGE_TYPES.has(img.type) ? img.type : "application/octet-stream",
+        "cache-control": "public, max-age=31536000, immutable",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
+
+  if (req.method === "POST" && !id) {
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    const s = await getSession(req, env);
+    if (!isAdmin(env, s?.session.user)) return json({ error: "Only the site owner can add images" }, 403);
+    const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!IMAGE_TYPES.has(type)) return json({ error: "Use a PNG, JPEG, WebP or GIF image" }, 415);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0) return json({ error: "Empty image" }, 400);
+    if (bytes.length > MAX_IMAGE_BYTES) return json({ error: "Image is too large (max 1.5 MB)" }, 413);
+    const newId = (deps.newId ?? randomId)().slice(0, 32);
+    await env.LAH_KV.put(`tldrimg:${newId}`, JSON.stringify({ type, data: toBase64(bytes) }));
+    return json({ id: newId, url: `/api/tldr/images/${newId}` }, 201);
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, POST" });
 }
