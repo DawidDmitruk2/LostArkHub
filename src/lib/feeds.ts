@@ -27,6 +27,22 @@ export interface Notice {
   date: string;
 }
 
+export const MAXROLL_NEWS = "https://maxroll.gg/lost-ark/news";
+const MAXROLL_ORIGIN = "https://maxroll.gg";
+
+/** A balance patch: Maxroll's English write-up, or the Korean notice (read through Google Translate) when Maxroll hasn't covered it yet. */
+export interface BalancePatch {
+  title: string;
+  /** ISO date or timestamp. */
+  date: string;
+  url: string;
+  source: "maxroll" | "korea";
+  image?: string;
+  /** For Korean notices: the original page and its Korean title. */
+  original?: string;
+  koreanTitle?: string;
+}
+
 export interface FeedPayload<T> {
   source: string;
   fetchedAt: string;
@@ -101,3 +117,51 @@ export function parseKrNotices(html: string): Notice[] {
 }
 
 export const translateUrl = (url: string) => `https://translate.google.com/translate?sl=ko&tl=en&u=${encodeURIComponent(url)}`;
+
+const isBalanceArticle = (title: string, href: string) => /balance/i.test(title) || /balance/i.test(href);
+
+/** Balance-patch articles from Maxroll's Lost Ark news list, newest first. */
+export function parseMaxrollBalance(html: string): BalancePatch[] {
+  const out: BalancePatch[] = [];
+  const seen = new Set<string>();
+  for (const m of html.matchAll(/<a href="(\/lost-ark\/news\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const [, href, body] = m;
+    const title = text(/__title[^"]*">([\s\S]*?)<\/h3>/.exec(body)?.[1]);
+    if (!title || seen.has(href) || !isBalanceArticle(title, href)) continue;
+    const raw = text(/__date[^"]*">([\s\S]*?)<\/span>/.exec(body)?.[1]);
+    const d = new Date(`${raw} 12:00:00 UTC`);
+    seen.add(href);
+    out.push({
+      title,
+      date: Number.isNaN(d.getTime()) ? "" : d.toISOString(),
+      url: MAXROLL_ORIGIN + href,
+      source: "maxroll",
+      ...(/url\(([^)]+)\)/.exec(body)?.[1] ? { image: /url\(([^)]+)\)/.exec(body)![1] } : {}),
+    });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** How far after a Korean notice Maxroll's write-up may be dated and still count as covering it (and how far before). */
+const COVER_BEFORE = 3 * 86_400_000;
+
+/**
+ * Maxroll's balance articles, with the newest Korean balance notice put first (as a translated link)
+ * when Maxroll has no article from around or after its date yet.
+ */
+export function mergeBalance(maxroll: BalancePatch[], korean: Notice[]): BalancePatch[] {
+  const newestKr = [...korean].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const newestMx = maxroll[0] ? new Date(maxroll[0].date).getTime() : 0;
+  const out = [...maxroll];
+  if (newestKr && new Date(newestKr.date).getTime() - COVER_BEFORE > newestMx) {
+    out.unshift({
+      title: newestKr.label,
+      date: newestKr.date,
+      url: translateUrl(newestKr.url),
+      source: "korea",
+      original: newestKr.url,
+      koreanTitle: newestKr.title,
+    });
+  }
+  return out;
+}

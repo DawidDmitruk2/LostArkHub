@@ -521,10 +521,10 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
   background: rgb(0 0 0 / 0.55); color: #fff; border: 1px solid rgb(255 255 255 / 0.3); transition: background 0.15s;
 }
 .newscard:hover .newscard__play { background: rgb(224 50 50 / 0.85); }
-.balance { display: flex; flex-direction: column; gap: 10px; }
 .noticelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .noticelist li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
 .noticelist li:hover { border-color: var(--border-strong); }
+.noticelist li.is-new { border-color: rgb(224 183 90 / 0.45); background: var(--gold-soft); }
 .noticelist__date { flex: none; width: 96px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .noticelist__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .noticelist__title { font-weight: 600; color: var(--text); }

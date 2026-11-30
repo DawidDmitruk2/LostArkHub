@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import snapshot from "../data/news-snapshot.json";
-import { KR_BALANCE_SEARCH, KR_YOUTUBE_STREAMS, translateUrl, type FeedPayload, type Notice, type Video } from "../lib/feeds";
+import { KR_YOUTUBE_STREAMS, MAXROLL_NEWS, type BalancePatch, type FeedPayload, type Video } from "../lib/feeds";
 import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
 
@@ -161,62 +161,54 @@ function KoreaLive() {
   );
 }
 
-const BALANCE_RE = /balance|class (changes|updates?)|skill changes/i;
-
 function BalancePatches() {
-  const { items, error } = useFeed<Notice>("/api/balance");
-  const { data } = useOfficialNews();
-  const global = data.items.filter((i) => BALANCE_RE.test(`${i.title} ${i.summary}`));
+  const { items, error } = useFeed<BalancePatch>("/api/balance");
   return (
     <>
       <p className="muted news__lead">
-        Korean update notices that include balance changes (they reach NA/EU later), plus any balance posts on the global site.
+        Class balance patches, summarised in English by{" "}
+        <a href={MAXROLL_NEWS} target="_blank" rel="noopener noreferrer">
+          Maxroll
+        </a>
+        . Korea gets them first; a new Korean patch that Maxroll hasn't covered yet opens the official notice in Google Translate.
       </p>
-      <section className="balance">
-        <h2 className="classgroup__title">Korea</h2>
-        {error && <p className="empty">Couldn't load Korean notices right now ({error}).</p>}
-        {!items && !error && <p className="empty">Loading notices…</p>}
-        {items && items.length === 0 && <p className="empty">No recent balance notices.</p>}
-        {items && items.length > 0 && (
-          <ul className="noticelist">
-            {items.map((n) => (
-              <li key={n.url}>
-                <time className="noticelist__date" dateTime={n.date}>
-                  {fmtDateTime(n.date)}
-                </time>
-                <div className="noticelist__main">
-                  <a href={n.url} target="_blank" rel="noopener noreferrer" className="noticelist__title">
-                    {n.label}
-                  </a>
-                  <span className="muted small" lang="ko">
-                    {n.title}
-                  </span>
-                </div>
-                <a className="pill-link noticelist__tr" href={translateUrl(n.url)} target="_blank" rel="noopener noreferrer">
-                  Translate ↗
+      {error && <p className="empty">Couldn't load balance patches right now ({error}).</p>}
+      {!items && !error && <p className="empty">Loading balance patches…</p>}
+      {items && items.length === 0 && <p className="empty">No recent balance patches.</p>}
+      {items && items.length > 0 && (
+        <ul className="noticelist">
+          {items.map((p) => (
+            <li key={p.url} className={p.source === "korea" ? "is-new" : ""}>
+              <time className="noticelist__date" dateTime={p.date}>
+                {fmtDateTime(p.date)}
+              </time>
+              <div className="noticelist__main">
+                <a href={p.url} target="_blank" rel="noopener noreferrer" className="noticelist__title">
+                  {p.title}
                 </a>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="small">
-          <a href={KR_BALANCE_SEARCH} target="_blank" rel="noopener noreferrer">
-            All matching notices on lostark.game.onstove.com ↗
-          </a>
-        </p>
-      </section>
-      <section className="balance">
-        <h2 className="classgroup__title">NA / EU</h2>
-        {global.length === 0 ? (
-          <p className="empty">No balance posts among the latest global news.</p>
-        ) : (
-          <div className="newsgrid">
-            {global.map((i) => (
-              <NewsCard key={i.url} item={i} />
-            ))}
-          </div>
-        )}
-      </section>
+                {p.source === "korea" ? (
+                  <span className="muted small">
+                    Not on Maxroll yet · Korean notice, opens translated ·{" "}
+                    <a href={p.original} target="_blank" rel="noopener noreferrer" lang="ko">
+                      {p.koreanTitle}
+                    </a>
+                  </span>
+                ) : (
+                  <span className="muted small">Maxroll</span>
+                )}
+              </div>
+              <a className="pill-link noticelist__tr" href={p.url} target="_blank" rel="noopener noreferrer">
+                {p.source === "korea" ? "Translate ↗" : "Read ↗"}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="news__more">
+        <a href={MAXROLL_NEWS} target="_blank" rel="noopener noreferrer" className="pill-link">
+          All Lost Ark news on Maxroll ↗
+        </a>
+      </p>
     </>
   );
 }
