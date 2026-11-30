@@ -14,6 +14,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "news:update": "node scripts/update-news.ts",
+    "balance:update": "node scripts/update-balance.ts",
     "deploy": "npm run build && wrangler deploy",
     "cf:dev": "npm run build && wrangler dev"
   },

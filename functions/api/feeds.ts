@@ -3,10 +3,12 @@
  * GET /api/balance  Balance patches: Maxroll's write-ups, plus the newest Korean notice when Maxroll hasn't covered it yet.
  * Both are cached at the edge for 30 minutes.
  */
+import maxrollSnapshot from "../../src/data/maxroll-balance-snapshot.json";
 import {
   MAXROLL_NEWS,
   mergeBalance,
   parseMaxrollBalance,
+  type BalancePatch,
   KR_BALANCE_SEARCH,
   KR_YOUTUBE_FEED,
   isLivestream,
@@ -62,12 +64,17 @@ export const streams = cached("/api/streams", KR_YOUTUBE_FEED, async () => {
   return live.length ? live : videos;
 });
 
-export const balance = cached("/api/balance", MAXROLL_NEWS, async () => {
+/**
+ * Maxroll's English write-ups first. If Maxroll can't be reached from here, the bundled snapshot of its
+ * articles stands in, so known patches still link to Maxroll. Only a Korean patch newer than every
+ * Maxroll article is linked to the Korean notice (through Google Translate).
+ */
+export const balance = cached("/api/balance/v2", MAXROLL_NEWS, async () => {
   const [mx, kr] = await Promise.allSettled([fetchText(MAXROLL_NEWS), fetchText(KR_BALANCE_SEARCH)]);
-  if (mx.status === "rejected" && kr.status === "rejected") throw mx.reason;
-  const maxroll = mx.status === "fulfilled" ? parseMaxrollBalance(mx.value).slice(0, 12) : [];
+  const live = mx.status === "fulfilled" ? parseMaxrollBalance(mx.value) : [];
+  const known = new Map<string, BalancePatch>();
+  for (const p of [...live, ...(maxrollSnapshot.items as BalancePatch[])]) if (!known.has(p.url)) known.set(p.url, p);
+  const maxroll = [...known.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   const korean = kr.status === "fulfilled" ? parseKrNotices(kr.value) : [];
-  // Without Maxroll, every Korean notice is shown translated; otherwise only the newest uncovered one.
-  if (mx.status === "rejected") return korean.map((n) => mergeBalance([], [n])[0]);
   return mergeBalance(maxroll, korean);
 });
