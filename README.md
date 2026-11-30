@@ -15,7 +15,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
 ![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-1f1a14?style=for-the-badge&logo=cloudflarepages&logoColor=F38020)
 ![Google Sign-In](https://img.shields.io/badge/Google_Sign--In-1a1f2b?style=for-the-badge&logo=google&logoColor=white)
 
-[What's inside](#whats-inside) · [Screens](#screens) · [Your data](#your-data) · [Run it yourself](#run-it-yourself)
+[What's inside](#whats-inside) · [Screens](#screens)
 
 </div>
 
@@ -71,75 +71,6 @@ Plus a slow, drifting **star-field background**, and a layout that works on phon
 <img src="docs/screenshots/builds.png" alt="Builds: all classes linking to Lost Ark Nexus" width="70%" />
 
 </div>
-
-## Your data
-
-| | Not signed in | Signed in with Google |
-| --- | --- | --- |
-| **Where it's saved** | This browser only | Your account (Cloudflare KV) + this browser |
-| **Across devices** | ✗ | ✓ synced automatically |
-| **What's stored** | Planner, characters, saved builds | Same, plus your Google name, email and picture |
-
-- Sign-in uses Google's ID token, which is verified on the server. The site never sees your Google password, and sessions use an HttpOnly cookie.
-- Signing out keeps a local copy on that device.
-
-## Run it yourself
-
-<details>
-<summary><b>Local development</b></summary>
-
-<br />
-
-Requires Node 20+.
-
-```bash
-npm install
-npm run dev          # http://localhost:5173 (no sign-in: the backend isn't running)
-npm test             # Vitest: reset maths, planner, sync store, auth API, news parser, pages
-npm run build        # type-check + production build into dist/
-npm run news:update  # refresh the bundled news fallback
-```
-
-To run the full site with the Cloudflare functions and sign-in, build first and then:
-
-```bash
-npx wrangler pages dev dist --kv LAH_KV --binding GOOGLE_CLIENT_ID=<your-client-id>
-```
-
-</details>
-
-<details>
-<summary><b>Deploy to Cloudflare Pages</b></summary>
-
-<br />
-
-1. **Create the Pages project:** Workers & Pages → Create → Pages → Connect to Git → pick this repo.
-   - Build command: `npm run build`
-   - Output directory: `dist`
-2. **Create a KV namespace** (Workers & Pages → KV), e.g. `lost-ark-hub`. In the Pages project go to Settings → Bindings → add a **KV namespace** binding named **`LAH_KV`**.
-3. **Create a Google OAuth client** in Google Cloud Console (APIs & Services → Credentials → Create credentials → OAuth client ID → *Web application*).
-   - Authorised JavaScript origins: your site, e.g. `https://lostarkhub.pages.dev` (add `http://localhost:8788` for local testing).
-   - No client secret or redirect URI is needed.
-4. In the Pages project go to Settings → Variables, add **`GOOGLE_CLIENT_ID`** = the client ID, and redeploy.
-
-The **Sign in** button only appears once both `LAH_KV` and `GOOGLE_CLIENT_ID` are set; the rest of the site works without them.
-
-</details>
-
-<details>
-<summary><b>Project layout</b></summary>
-
-<br />
-
-```
-src/pages/        Home, Planner, Raids, Builds, News
-src/data/         raid guides, classes & Nexus links, reset schedule, news snapshot
-src/lib/          reset maths, planner logic, sync store, auth client, router, news parser
-server/           Google token verification + auth/data handlers (shared with tests)
-functions/api/    Cloudflare Pages Functions: /auth/*, /data, /news
-```
-
-</details>
 
 ---
 
