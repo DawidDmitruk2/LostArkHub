@@ -500,6 +500,14 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
   background: var(--surface-3); font-weight: 700; color: var(--gold);
 }
 .friendcard__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.friendcard__name { display: flex; align-items: center; gap: 6px; }
+.friendcard__edit {
+  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; cursor: pointer;
+  color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 6px; opacity: 0; transition: opacity 0.15s;
+}
+.friendcard:hover .friendcard__edit, .friendcard__edit:focus-visible { opacity: 1; }
+.friendcard__edit:hover { color: var(--gold-2); border-color: var(--border-strong); }
+@media (hover: none) { .friendcard__edit { opacity: 1; } }
 .friendchars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .friendchars > li { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgb(0 0 0 / 0.18); border: 1px solid var(--border); }
 .friendchars__who { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

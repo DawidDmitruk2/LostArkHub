@@ -12,7 +12,8 @@ const ago = (iso: string | null) => {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
 };
 
-function FriendCard({ friend, onRemove }: { friend: Friend; onRemove: () => void }) {
+function FriendCard({ friend, onRemove, onRename }: { friend: Friend; onRemove: () => void; onRename: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
   const p = friend.planner;
   const chars = p?.characters ?? [];
   const rows = p ? chars.map((c) => ({ char: c, left: raidsLeft(p, c) })) : [];
@@ -22,16 +23,44 @@ function FriendCard({ friend, onRemove }: { friend: Friend; onRemove: () => void
     <article className="charcard friendcard">
       <header className="charcard__head">
         <span className="friendcard__avatar" aria-hidden="true">
-          {friend.picture ? <img src={friend.picture} alt="" referrerPolicy="no-referrer" /> : (friend.name || "?").charAt(0)}
+          {friend.picture ? <img src={friend.picture} alt="" referrerPolicy="no-referrer" /> : friend.displayName.charAt(0)}
         </span>
         <div className="charcard__title">
-          <h2>{friend.name || "Friend"}</h2>
-          <p className="muted small">Updated {ago(friend.updatedAt)}</p>
+          {editing ? (
+            <input
+              className="charcard__rename"
+              autoFocus
+              defaultValue={friend.renamed ? friend.displayName : ""}
+              placeholder={friend.displayName}
+              maxLength={32}
+              aria-label="Friend's name"
+              onBlur={(e) => {
+                onRename(e.target.value);
+                setEditing(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") setEditing(false);
+              }}
+            />
+          ) : (
+            <h2 className="friendcard__name" onDoubleClick={() => setEditing(true)} title="Double-click to rename">
+              {friend.displayName}
+              <button className="friendcard__edit" onClick={() => setEditing(true)} aria-label={`Rename ${friend.displayName}`} title="Rename">
+                <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
+                  <path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </h2>
+          )}
+          <p className="muted small">
+            {editing ? "Leave empty to use their top character's name" : `${friend.name ? `${friend.name} · ` : ""}Updated ${ago(friend.updatedAt)}`}
+          </p>
         </div>
         <span className={`charcard__count ${chars.length && totalLeft === 0 ? "is-done" : ""}`} title="Raids left this week">
           {totalLeft} left
         </span>
-        <button className="iconbtn" onClick={onRemove} aria-label={`Remove ${friend.name}`} title="Remove friend">
+        <button className="iconbtn" onClick={onRemove} aria-label={`Remove ${friend.displayName}`} title="Remove friend">
           ×
         </button>
       </header>
@@ -67,7 +96,7 @@ function FriendCard({ friend, onRemove }: { friend: Friend; onRemove: () => void
 
 export function Friends() {
   const { status, startSignIn } = useAuth();
-  const { code, friends, loading, error, add, remove, refresh } = useFriends();
+  const { code, friends, loading, error, add, remove, refresh, rename } = useFriends();
   const [input, setInput] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -152,7 +181,15 @@ export function Friends() {
           </div>
           <div className="charcards">
             {friends.map((f) => (
-              <FriendCard key={f.code} friend={f} onRemove={() => void remove(f.code)} />
+              <FriendCard
+                key={f.code}
+                friend={f}
+                onRename={(name) => rename(f.code, name)}
+                onRemove={() => {
+                  rename(f.code, "");
+                  void remove(f.code);
+                }}
+              />
             ))}
           </div>
         </>
