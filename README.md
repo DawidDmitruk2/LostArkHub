@@ -50,8 +50,6 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
   </tr>
 </table>
 
-Plus a slow, drifting **star-field background**, and a layout that works on phones. No ads.
-
 ## Screens
 
 <div align="center">
