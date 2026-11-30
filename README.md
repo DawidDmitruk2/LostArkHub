@@ -9,12 +9,6 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
 
 <br />
 
-![React](https://img.shields.io/badge/React_19-20232a?style=for-the-badge&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-1b2333?style=for-the-badge&logo=typescript&logoColor=3178C6)
-![Vite](https://img.shields.io/badge/Vite-1b1b26?style=for-the-badge&logo=vite&logoColor=FFD62E)
-![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-1f1a14?style=for-the-badge&logo=cloudflarepages&logoColor=F38020)
-![Google Sign-In](https://img.shields.io/badge/Google_Sign--In-1a1f2b?style=for-the-badge&logo=google&logoColor=white)
-
 [What's inside](#whats-inside) · [Screens](#screens)
 
 </div>
