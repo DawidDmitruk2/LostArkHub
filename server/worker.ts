@@ -4,7 +4,7 @@
  */
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
-import { handleConfig, handleData, handleLogin, handleLogout, handleMe, type Env } from "./api";
+import { handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
 
 interface Fetcher {
   fetch(request: Request): Promise<Response>;
@@ -26,6 +26,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/roster": { GET: (request) => roster({ request }) },
   "/api/auth/config": { GET: (_req, env) => handleConfig(env) },
   "/api/auth/google": { POST: (req, env) => handleLogin(req, env) },
+  "/api/auth/google/start": { GET: (req, env) => handleLoginStart(req, env) },
   "/api/auth/logout": { POST: (req, env) => handleLogout(req, env) },
   "/api/auth/me": { GET: (req, env) => handleMe(req, env) },
   "/api/data": { "*": (req, env) => handleData(req, env) },

@@ -60,7 +60,9 @@ function authHandler(): Connect.NextHandleFunction {
       });
       const out = await worker.fetch(request, env, ctx);
       res.statusCode = out.status;
-      out.headers.forEach((v, k) => res.setHeader(k, v));
+      out.headers.forEach((v, k) => k !== "set-cookie" && res.setHeader(k, v));
+      const cookies = out.headers.getSetCookie();
+      if (cookies.length) res.setHeader("set-cookie", cookies);
       res.end(Buffer.from(await out.arrayBuffer()));
     } catch (err) {
       res.statusCode = 500;

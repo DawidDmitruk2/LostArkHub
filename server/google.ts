@@ -49,6 +49,8 @@ export async function verifyGoogleIdToken(
   clientId: string,
   getKeys: KeyFetcher = fetchGoogleKeys,
   nowSec = Math.floor(Date.now() / 1000),
+  /** When set (redirect sign-in), the token must carry this nonce. */
+  nonce?: string,
 ): Promise<GoogleUser> {
   const parts = token.split(".");
   if (parts.length !== 3) throw new AuthError("Malformed token");
@@ -82,6 +84,7 @@ export async function verifyGoogleIdToken(
   if (!(aud === clientId || (Array.isArray(aud) && aud.includes(clientId)))) throw new AuthError("Wrong audience");
   if (typeof payload.exp !== "number" || payload.exp < nowSec - 30) throw new AuthError("Token expired");
   if (typeof payload.sub !== "string" || !payload.sub) throw new AuthError("Missing subject");
+  if (nonce !== undefined && payload.nonce !== nonce) throw new AuthError("Sign-in expired, please try again");
 
   return {
     sub: payload.sub,

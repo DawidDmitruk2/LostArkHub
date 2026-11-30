@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { COOKIE, handleConfig, handleData, handleLogin, handleLogout, handleMe, type Env, type KV } from "./api";
+import { COOKIE, OAUTH_COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env, type KV } from "./api";
 import { verifyGoogleIdToken, type Jwk } from "./google";
 
 const CLIENT = "test-client.apps.googleusercontent.com";
@@ -117,6 +117,36 @@ describe("auth + data API", () => {
     const me = await handleMe(req("/api/auth/me", { cookie: `${COOKIE}=${SID}` }), e);
     expect((await me.json()).user.name).toBe("Mokoko Fan");
     expect(await (await handleMe(req("/api/auth/me"), e)).json()).toEqual({ user: null });
+  });
+
+  it("redirect sign-in: start sends the browser to Google and the callback checks state and nonce", async () => {
+    const e = env();
+    let n = 0;
+    const start = handleLoginStart(req("/api/auth/google/start"), e, { newId: () => `id${++n}` });
+    expect(start.status).toBe(302);
+    const to = new URL(start.headers.get("location")!);
+    expect(to.origin + to.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
+    expect(to.searchParams.get("client_id")).toBe(CLIENT);
+    expect(to.searchParams.get("redirect_uri")).toBe(`${ORIGIN}/auth/callback`);
+    expect(to.searchParams.get("response_type")).toBe("id_token");
+    expect(to.searchParams.get("state")).toBe("id1");
+    expect(to.searchParams.get("nonce")).toBe("id2");
+    expect(start.headers.get("set-cookie")).toContain(`${OAUTH_COOKIE}=id1.id2`);
+
+    const post = async (state: string, nonce: string, cookie = `${OAUTH_COOKIE}=id1.id2`) =>
+      handleLogin(
+        req("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: await sign(claims({ nonce })), state }), cookie }),
+        e,
+        deps,
+      );
+    expect((await post("wrong", "id2")).status).toBe(401);
+    expect((await post("id1", "other")).status).toBe(401);
+    expect((await post("id1", "id2", "")).status).toBe(401);
+    const ok = await post("id1", "id2");
+    expect(ok.status).toBe(200);
+    const cookies = ok.headers.getSetCookie();
+    expect(cookies.some((c) => c.startsWith(`${COOKIE}=${SID}`))).toBe(true);
+    expect(cookies.some((c) => c.startsWith(`${OAUTH_COOKIE}=;`))).toBe(true);
   });
 
   it("rejects bad credentials and cross-site logins", async () => {

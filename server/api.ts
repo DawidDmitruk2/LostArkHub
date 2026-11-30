@@ -22,6 +22,9 @@ export interface Deps {
 }
 
 export const COOKIE = "lah_session";
+/** Short-lived cookie holding `${state}.${nonce}` while the user is on Google's sign-in page. */
+export const OAUTH_COOKIE = "lah_oauth";
+export const CALLBACK_PATH = "/auth/callback";
 const SESSION_TTL = 60 * 60 * 24 * 30; // 30 days
 export const MAX_DATA_BYTES = 128 * 1024;
 const SYNC_FIELDS = ["planner", "builds"] as const;
@@ -88,23 +91,57 @@ export function handleConfig(env: Env): Response {
   return json({ enabled: configured(env), googleClientId: configured(env) ? env.GOOGLE_CLIENT_ID : null });
 }
 
-/** POST /api/auth/google  { credential }: verifies a Google ID token and starts a session. */
+/**
+ * GET /api/auth/google/start: sends the browser to Google's sign-in page (full-page redirect, no popup).
+ * Google returns to /auth/callback with an ID token in the URL fragment, which the app posts to /api/auth/google.
+ */
+export function handleLoginStart(req: Request, env: Env, deps: Deps = {}): Response {
+  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  const newId = deps.newId ?? randomId;
+  const state = newId();
+  const nonce = newId();
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.search = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID,
+    redirect_uri: new URL(CALLBACK_PATH, req.url).toString(),
+    response_type: "id_token",
+    scope: "openid email profile",
+    nonce,
+    state,
+    prompt: "select_account",
+  }).toString();
+  const cookie = `${OAUTH_COOKIE}=${state}.${nonce}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${isSecure(req) ? "; Secure" : ""}`;
+  return new Response(null, { status: 302, headers: { location: url.toString(), "set-cookie": cookie, "cache-control": "no-store" } });
+}
+
+/**
+ * POST /api/auth/google  { credential, state? }: verifies a Google ID token and starts a session.
+ * With `state` (redirect sign-in) the state and nonce must match the cookie set by /api/auth/google/start.
+ */
 export async function handleLogin(req: Request, env: Env, deps: Deps = {}): Promise<Response> {
   if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
   if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
 
-  let credential: unknown;
+  let body: { credential?: unknown; state?: unknown };
   try {
-    credential = ((await req.json()) as { credential?: unknown }).credential;
+    body = (await req.json()) as typeof body;
   } catch {
     return json({ error: "Invalid body" }, 400);
   }
+  const { credential, state } = body;
   if (typeof credential !== "string" || credential.length > 4096) return json({ error: "Missing credential" }, 400);
+
+  let nonce: string | undefined;
+  if (state !== undefined) {
+    const [cookieState, cookieNonce] = (readCookie(req, OAUTH_COOKIE) ?? "").split(".");
+    if (typeof state !== "string" || !cookieState || state !== cookieState) return json({ error: "Sign-in expired, please try again" }, 401);
+    nonce = cookieNonce;
+  }
 
   let user: GoogleUser;
   try {
     const now = deps.now?.() ?? Date.now();
-    user = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID, deps.getKeys, Math.floor(now / 1000));
+    user = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID, deps.getKeys, Math.floor(now / 1000), nonce);
   } catch (e) {
     if (e instanceof AuthError) return json({ error: e.message }, 401);
     throw e;
@@ -113,7 +150,10 @@ export async function handleLogin(req: Request, env: Env, deps: Deps = {}): Prom
   const id = deps.newId?.() ?? randomId();
   const session: Session = { user, created: deps.now?.() ?? Date.now() };
   await env.LAH_KV.put(`session:${id}`, JSON.stringify(session), { expirationTtl: SESSION_TTL });
-  return json({ user: publicUser(user) }, 200, { "set-cookie": sessionCookie(id, SESSION_TTL, isSecure(req)) });
+  const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  headers.append("set-cookie", sessionCookie(id, SESSION_TTL, isSecure(req)));
+  if (state !== undefined) headers.append("set-cookie", `${OAUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  return new Response(JSON.stringify({ user: publicUser(user) }), { status: 200, headers });
 }
 
 /** POST /api/auth/logout */

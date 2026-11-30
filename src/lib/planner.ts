@@ -168,7 +168,7 @@ export function importCharacters(
   let characters = [...state.characters];
   for (const m of incoming) {
     const i = characters.findIndex((c) => c.name.toLowerCase() === m.name.toLowerCase());
-    if (i >= 0) characters[i] = { ...characters[i], className: m.className, ilvl: Math.floor(m.ilvl) };
+    if (i >= 0) characters[i] = { ...characters[i], ...(m.className ? { className: m.className } : {}), ilvl: Math.floor(m.ilvl) };
     else characters = [...characters, newCharacter(makeId(), m.name, m)];
   }
   return { ...state, characters };
