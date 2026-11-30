@@ -563,9 +563,7 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
   background: rgb(0 0 0 / 0.22); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 .groupcard__when:focus { border-color: var(--gold); outline: none; }
-.groupsize { margin-bottom: 10px; }
-.groupsize--small { margin: 0; padding: 3px; }
-.groupsize--small button { padding: 3px 10px; }
+.groupcard__size { flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
 .party { display: flex; flex-direction: column; gap: 6px; }
 .party__head { display: flex; justify-content: space-between; }
 .party__ok { color: var(--green); }

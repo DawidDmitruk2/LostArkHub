@@ -4,16 +4,27 @@ import { isSupport, loadGroups, newGroup, parties, requiredIlvl, resize, setSlot
 const m = (name: string, className?: string) => ({ name, className, source: "typed" as const });
 
 describe("raid groups", () => {
-  it("creates empty slots for the size", () => {
-    const g = newGroup("g", "serca", 2, 8);
+  it("sizes the group from the raid", () => {
+    const g = newGroup("g", "belgardin", 2);
     expect(g.slots).toHaveLength(8);
     expect(parties(g)).toHaveLength(2);
-    expect(parties(newGroup("g", "serca", 2, 4))).toHaveLength(1);
-    expect(requiredIlvl(g)).toBe(1740);
+    const serca = newGroup("g", "serca", 2);
+    expect(serca.size).toBe(4);
+    expect(parties(serca)).toHaveLength(1);
+    expect(newGroup("g", "cathedral", 0).size).toBe(4);
+    expect(newGroup("g", "mordum-extreme", 1).size).toBe(8);
+    expect(requiredIlvl(serca)).toBe(1740);
+  });
+
+  it("resizes stored groups to their raid's size", () => {
+    const old = { ...setSlot(newGroup("g", "belgardin", 0), 6, m("A")), raidId: "serca" };
+    const [g] = loadGroups([old])!;
+    expect(g.size).toBe(4);
+    expect(g.slots.map((s) => s?.name ?? null)).toEqual(["A", null, null, null]);
   });
 
   it("keeps a character in one slot only", () => {
-    let g = setSlot(newGroup("g", "serca", 0, 8), 0, m("Ana", "Bard"));
+    let g = setSlot(newGroup("g", "belgardin", 0), 0, m("Ana", "Bard"));
     g = setSlot(g, 5, m("ana"));
     expect(g.slots[0]).toBeNull();
     expect(g.slots[5]?.name).toBe("ana");
@@ -21,7 +32,7 @@ describe("raid groups", () => {
   });
 
   it("keeps members when shrinking if there is room", () => {
-    let g = newGroup("g", "serca", 0, 8);
+    let g = newGroup("g", "belgardin", 0);
     g = setSlot(g, 0, m("A"));
     g = setSlot(g, 6, m("B"));
     const small = resize(g, 4);
