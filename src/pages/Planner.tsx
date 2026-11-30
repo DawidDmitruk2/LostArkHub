@@ -301,9 +301,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           className="iconbtn"
           aria-label={`Remove ${char.name}`}
           title="Remove character"
-          onClick={() => {
-            if (window.confirm(`Remove ${char.name} and its progress?`)) setState((s) => removeCharacter(s, char.id));
-          }}
+          onClick={() => setState((s) => removeCharacter(s, char.id))}
         >
           ×
         </button>
