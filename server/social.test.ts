@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COOKIE, handleMe, type Env, type KV } from "./api";
 import type { GoogleUser } from "./google";
-import { handleFriends, handleTldr } from "./social";
+import { handleFriends, handleTldr, handleTldrImage } from "./social";
 
 const ORIGIN = "https://hub.example";
 
@@ -133,5 +133,47 @@ describe("TL;DR API", () => {
   it("is read-only with no admins configured", async () => {
     const { env } = await setup([owner]);
     expect((await handleTldr(req("/api/tldr", owner, { method: "PUT", body: JSON.stringify({ notes }) }), env)).status).toBe(403);
+  });
+});
+
+describe("TL;DR images", () => {
+  const owner = user("o1", { email: "owner@example.com" });
+  const other = user("x9");
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+  const upload = (as: GoogleUser, env: Env, type = "image/png", body: BodyInit = png) =>
+    handleTldrImage(req("/api/tldr/images", as, { method: "POST", body, headers: { "content-type": type } }), env, { newId: () => "ab".repeat(32) });
+
+  it("only the owner can upload; anyone can view", async () => {
+    const { env } = await setup([owner, other], { ADMIN_EMAILS: "owner@example.com" });
+    expect((await upload(other, env)).status).toBe(403);
+    expect((await upload(owner, env, "text/html")).status).toBe(415);
+    const res = await upload(owner, env);
+    expect(res.status).toBe(201);
+    const { id, url } = await res.json();
+    expect(id).toMatch(/^[0-9a-f]{32}$/);
+
+    const img = await handleTldrImage(req(url, null), env);
+    expect(img.headers.get("content-type")).toBe("image/png");
+    expect(img.headers.get("cache-control")).toContain("immutable");
+    expect(new Uint8Array(await img.arrayBuffer())).toEqual(png);
+    expect((await handleTldrImage(req("/api/tldr/images/" + "0".repeat(32), null), env)).status).toBe(404);
+    expect((await handleTldrImage(req("/api/tldr/images/../tldr", null), env)).status).toBe(404);
+  });
+
+  it("rejects images over the size limit", async () => {
+    const { env } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
+    expect((await upload(owner, env, "image/png", new Uint8Array(1_500_001))).status).toBe(413);
+  });
+
+  it("keeps images on notes and deletes them once no note uses them", async () => {
+    const { env, kv } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
+    const { id } = await (await upload(owner, env)).json();
+    const put = (notes: unknown) => handleTldr(req("/api/tldr", owner, { method: "PUT", body: JSON.stringify({ notes }) }), env);
+    expect((await put([{ id: "n1", title: "t", body: "[map](img:" + id + ")", images: [{ id }] }])).status).toBe(200);
+    expect((await (await handleTldr(req("/api/tldr", null), env)).json()).notes[0].images).toEqual([{ id }]);
+    expect(kv.map.has(`tldrimg:${id}`)).toBe(true);
+    expect((await put([{ id: "n1", title: "t", body: "", images: [{ id: "bad" }] }])).status).toBe(400);
+    await put([{ id: "n1", title: "t", body: "" }]);
+    expect(kv.map.has(`tldrimg:${id}`)).toBe(false);
   });
 });

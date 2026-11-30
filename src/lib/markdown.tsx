@@ -3,13 +3,21 @@ import { linkify } from "./linkify";
 
 /**
  * A tiny, safe subset of Markdown for notes, rendered straight to React elements (no HTML strings):
- *   ## Heading      - item / • item (dot list)      **bold**  *italic*  ++bigger text++  links
+ *   ## Heading
+ *   - item / • item          dot list; indent by 2 spaces (or a tab) to nest, like Discord
+ *   **bold**  *italic*  ++bigger text++
+ *   [text](https://…)        link       [text](img:<id>)   opens one of the note's images
  * Blank lines separate paragraphs; single newlines stay as line breaks.
  */
 
-const INLINE_RE = /\*\*(.+?)\*\*|\+\+(.+?)\+\+|\*(?!\s)(.+?)\*/g;
+export interface RenderOptions {
+  /** Called when an image link ([text](img:<id>)) is clicked. Without it, image links render as plain text. */
+  onImage?: (id: string) => void;
+}
 
-function inline(text: string, key: string): ReactNode[] {
+const INLINE_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|img:[\w-]+)\)|\*\*(.+?)\*\*|\+\+(.+?)\+\+|\*(?!\s)(.+?)\*/g;
+
+function inline(text: string, key: string, opts: RenderOptions): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let i = 0;
@@ -17,14 +25,39 @@ function inline(text: string, key: string): ReactNode[] {
     const at = m.index ?? 0;
     if (at > last) out.push(...linkify(text.slice(last, at)));
     const k = `${key}-${i++}`;
-    if (m[1] !== undefined) out.push(<strong key={k}>{inline(m[1], k)}</strong>);
-    else if (m[2] !== undefined)
+    const [, label, target, bold, big, italic] = m;
+    if (label !== undefined) {
+      if (target.startsWith("img:")) {
+        const id = target.slice(4);
+        out.push(
+          opts.onImage ? (
+            <button key={k} type="button" className="md-imglink" onClick={() => opts.onImage!(id)}>
+              <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
+                <rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                <circle cx="7" cy="8" r="1.5" fill="currentColor" />
+                <path d="M3 15l4.5-4.5 3 3 2.5-2.5 4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+              </svg>
+              {inline(label, k, opts)}
+            </button>
+          ) : (
+            <span key={k}>{inline(label, k, opts)}</span>
+          ),
+        );
+      } else {
+        out.push(
+          <a key={k} href={target} target="_blank" rel="noopener noreferrer nofollow">
+            {inline(label, k, opts)}
+          </a>,
+        );
+      }
+    } else if (bold !== undefined) out.push(<strong key={k}>{inline(bold, k, opts)}</strong>);
+    else if (big !== undefined)
       out.push(
         <span key={k} className="md-big">
-          {inline(m[2], k)}
+          {inline(big, k, opts)}
         </span>,
       );
-    else out.push(<em key={k}>{inline(m[3], k)}</em>);
+    else out.push(<em key={k}>{inline(italic, k, opts)}</em>);
     last = at + m[0].length;
   }
   if (last < text.length) out.push(...linkify(text.slice(last)));
@@ -34,7 +67,44 @@ function inline(text: string, key: string): ReactNode[] {
 const BULLET_RE = /^\s*[-*•]\s+/;
 const HEADING_RE = /^#{1,3}\s+/;
 
-export function renderMarkdown(src: string): ReactNode[] {
+/** Indent level of a dot line: every 2 spaces (or a tab) is one level. */
+const levelOf = (line: string) => Math.floor((/^[ \t]*/.exec(line)?.[0] ?? "").replace(/\t/g, "  ").length / 2);
+
+interface ListItem {
+  text: string;
+  children: ListItem[];
+}
+
+/** Turn indented dot lines into a tree. A line can only nest one level deeper than the line above it. */
+function listTree(lines: string[]): ListItem[] {
+  const root: ListItem[] = [];
+  const stack: { level: number; items: ListItem[] }[] = [{ level: -1, items: root }];
+  for (const line of lines) {
+    const want = levelOf(line);
+    while (stack.length > 1 && stack[stack.length - 1].level >= want) stack.pop();
+    const parent = stack[stack.length - 1];
+    const level = Math.min(want, parent.level + 1);
+    const item = { text: line.replace(BULLET_RE, ""), children: [] };
+    parent.items.push(item);
+    stack.push({ level, items: item.children });
+  }
+  return root;
+}
+
+function renderList(items: ListItem[], key: string, opts: RenderOptions, depth = 0): ReactNode {
+  return (
+    <ul key={key} className={depth ? "bullets bullets--nested" : "bullets"}>
+      {items.map((it, i) => (
+        <li key={i}>
+          {inline(it.text, `${key}-${i}`, opts)}
+          {it.children.length > 0 && renderList(it.children, `${key}-${i}-c`, opts, depth + 1)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode[] {
   const lines = src.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let para: string[] = [];
@@ -45,33 +115,26 @@ export function renderMarkdown(src: string): ReactNode[] {
     const k = `p${blocks.length}`;
     blocks.push(
       <p key={k}>
-        {para.flatMap((l, i) => (i ? [<br key={`${k}-br${i}`} />, ...inline(l, `${k}-${i}`)] : inline(l, `${k}-${i}`)))}
+        {para.flatMap((l, i) => (i ? [<br key={`${k}-br${i}`} />, ...inline(l, `${k}-${i}`, opts)] : inline(l, `${k}-${i}`, opts)))}
       </p>,
     );
     para = [];
   };
   const flushList = () => {
     if (!list.length) return;
-    const k = `ul${blocks.length}`;
-    blocks.push(
-      <ul key={k} className="bullets">
-        {list.map((l, i) => (
-          <li key={i}>{inline(l, `${k}-${i}`)}</li>
-        ))}
-      </ul>,
-    );
+    blocks.push(renderList(listTree(list), `ul${blocks.length}`, opts));
     list = [];
   };
 
   for (const line of lines) {
     if (BULLET_RE.test(line)) {
       flushPara();
-      list.push(line.replace(BULLET_RE, ""));
+      list.push(line);
     } else if (HEADING_RE.test(line)) {
       flushPara();
       flushList();
       const k = `h${blocks.length}`;
-      blocks.push(<h3 key={k}>{inline(line.replace(HEADING_RE, ""), k)}</h3>);
+      blocks.push(<h3 key={k}>{inline(line.replace(HEADING_RE, ""), k, opts)}</h3>);
     } else if (!line.trim()) {
       flushPara();
       flushList();
@@ -104,17 +167,53 @@ export function wrapSelection(text: string, start: number, end: number, mark: st
   return { text: before + mark + body + mark + after, start: start + mark.length, end: start + mark.length + body.length };
 }
 
-/** Add a line prefix (e.g. "- " for a dot list) to every selected line, or remove it if all of them already have it. */
-export function prefixLines(text: string, start: number, end: number, prefix: string, test: RegExp): Edit {
+/** Turn the selection into a link: [selection](target). */
+export function linkSelection(text: string, start: number, end: number, target: string, placeholder: string): Edit {
+  const label = text.slice(start, end) || placeholder;
+  const md = `[${label}](${target})`;
+  return { text: text.slice(0, start) + md + text.slice(end), start: start + 1, end: start + 1 + label.length };
+}
+
+/** Start and end of the full lines touched by a selection. */
+function lineSpan(text: string, start: number, end: number) {
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
   const nl = text.indexOf("\n", end > start && text[end - 1] === "\n" ? end - 1 : end);
-  const lineEnd = nl < 0 ? text.length : nl;
+  return { lineStart, lineEnd: nl < 0 ? text.length : nl };
+}
+
+/** Add a line prefix (e.g. "- " for a dot list) to every selected line, or remove it if all of them already have it. Indentation is kept. */
+export function prefixLines(text: string, start: number, end: number, prefix: string, test: RegExp): Edit {
+  const { lineStart, lineEnd } = lineSpan(text, start, end);
   const lines = text.slice(lineStart, lineEnd).split("\n");
   const allHave = lines.every((l) => test.test(l));
-  const next = lines.map((l) => (allHave ? l.replace(test, "") : prefix + l.replace(test, ""))).join("\n");
+  const next = lines
+    .map((l) => {
+      const indent = /^[ \t]*/.exec(l)?.[0] ?? "";
+      const rest = l.replace(test, "").replace(/^[ \t]*/, "");
+      return allHave ? indent + rest : indent + prefix + rest;
+    })
+    .join("\n");
   const out = text.slice(0, lineStart) + next + text.slice(lineEnd);
   return { text: out, start: lineStart, end: lineStart + next.length };
 }
+
+/** Indent (or outdent) every selected line by two spaces, to nest dot lists. */
+export function indentLines(text: string, start: number, end: number, outdent = false): Edit {
+  const { lineStart, lineEnd } = lineSpan(text, start, end);
+  const lines = text.slice(lineStart, lineEnd).split("\n");
+  const next = lines.map((l) => (outdent ? l.replace(/^( {1,2}|\t)/, "") : `  ${l}`)).join("\n");
+  const shift = next.length - (lineEnd - lineStart);
+  const out = text.slice(0, lineStart) + next + text.slice(lineEnd);
+  if (start === end) {
+    const firstShift = (next.split("\n")[0]?.length ?? 0) - (lines[0]?.length ?? 0);
+    const pos = Math.max(lineStart, start + firstShift);
+    return { text: out, start: pos, end: pos };
+  }
+  return { text: out, start: lineStart, end: lineEnd + shift };
+}
+
+/** Image ids referenced by [text](img:<id>) links. */
+export const imageLinks = (text: string) => [...text.matchAll(/\]\(img:([\w-]+)\)/g)].map((m) => m[1]);
 
 export const BULLET_PREFIX = BULLET_RE;
 export const HEADING_PREFIX = HEADING_RE;

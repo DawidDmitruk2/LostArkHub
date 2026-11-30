@@ -1,12 +1,28 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, useAuth } from "../lib/auth";
-import { BULLET_PREFIX, HEADING_PREFIX, prefixLines, renderMarkdown, wrapSelection, type Edit } from "../lib/markdown";
+import {
+  BULLET_PREFIX,
+  HEADING_PREFIX,
+  imageLinks,
+  indentLines,
+  linkSelection,
+  prefixLines,
+  renderMarkdown,
+  wrapSelection,
+  type Edit,
+} from "../lib/markdown";
+
+interface NoteImage {
+  id: string;
+}
 
 interface Note {
   id: string;
   title: string;
   body: string;
   updatedAt: string;
+  images?: NoteImage[];
 }
 
 interface TldrResponse {
@@ -15,39 +31,179 @@ interface TldrResponse {
   canEdit: boolean;
 }
 
+const MAX_IMAGES = 12;
+const MAX_UPLOAD_BYTES = 1_500_000;
+const imageUrl = (id: string) => `/api/tldr/images/${id}`;
+
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
 
-type FormatId = "bold" | "italic" | "bigger" | "heading" | "dots";
+/** Shrink big photos/screenshots before upload (max 1920px, WebP). GIFs are sent as they are to keep animation. */
+async function prepareImage(file: File): Promise<Blob> {
+  if (file.type === "image/gif" || typeof createImageBitmap === "undefined") return file;
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && file.size <= 600_000) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  for (const q of [0.88, 0.75, 0.6]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", q));
+    if (blob && blob.size <= MAX_UPLOAD_BYTES) return blob;
+  }
+  return file;
+}
 
-const DOTS_ICON = (
-  <svg viewBox="0 0 20 20" width="16" height="16">
-    <circle cx="4" cy="5" r="1.6" fill="currentColor" />
-    <circle cx="4" cy="10" r="1.6" fill="currentColor" />
-    <circle cx="4" cy="15" r="1.6" fill="currentColor" />
-    <path d="M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-  </svg>
-);
+async function uploadImage(file: File): Promise<NoteImage> {
+  const blob = await prepareImage(file);
+  if (blob.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is too large (max 1.5 MB)`);
+  const res = await fetch("/api/tldr/images", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type || file.type }, body: blob });
+  const out = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
+  if (!res.ok || !out?.id) throw new Error(out?.error ?? `Upload failed (${res.status})`);
+  return { id: out.id };
+}
+
+/* ---------- Icons ---------- */
+
+const Icon = {
+  dots: (
+    <svg viewBox="0 0 20 20" width="16" height="16">
+      <circle cx="4" cy="5" r="1.6" fill="currentColor" />
+      <circle cx="4" cy="10" r="1.6" fill="currentColor" />
+      <circle cx="4" cy="15" r="1.6" fill="currentColor" />
+      <path d="M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  ),
+  indent: (
+    <svg viewBox="0 0 20 20" width="16" height="16">
+      <path d="M3 4h14M9 8h8M9 12h8M3 16h14M3 7.5l3 2.5-3 2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  image: (
+    <svg viewBox="0 0 20 20" width="16" height="16">
+      <rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="7" cy="8" r="1.5" fill="currentColor" />
+      <path d="M3 15l4.5-4.5 3 3 2.5-2.5 4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  ),
+  edit: (
+    <svg viewBox="0 0 20 20" width="15" height="15">
+      <path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  ),
+  up: (
+    <svg viewBox="0 0 20 20" width="15" height="15">
+      <path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  down: (
+    <svg viewBox="0 0 20 20" width="15" height="15">
+      <path d="M10 4v12M5 11l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  trash: (
+    <svg viewBox="0 0 20 20" width="15" height="15">
+      <path d="M4 6h12M8 6V4h4v2M6 6l.8 10h6.4L14 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  link: (
+    <svg viewBox="0 0 20 20" width="13" height="13">
+      <path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  ),
+};
+
+/* ---------- Image viewer ---------- */
+
+function Lightbox({ images, index, onIndex, onClose }: { images: NoteImage[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+  const count = images.length;
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") onIndex((index + 1) % count);
+      if (e.key === "ArrowLeft") onIndex((index - 1 + count) % count);
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [index, count, onIndex, onClose]);
+
+  return createPortal(
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={`Image ${index + 1} of ${count}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <img src={imageUrl(images[index].id)} alt={`Image ${index + 1} of ${count}`} />
+      <button className="lightbox__close" onClick={onClose} aria-label="Close" autoFocus>
+        ×
+      </button>
+      {count > 1 && (
+        <>
+          <button className="lightbox__nav lightbox__nav--prev" onClick={() => onIndex((index - 1 + count) % count)} aria-label="Previous image">
+            ‹
+          </button>
+          <button className="lightbox__nav lightbox__nav--next" onClick={() => onIndex((index + 1) % count)} aria-label="Next image">
+            ›
+          </button>
+          <span className="lightbox__count">
+            {index + 1} / {count}
+          </span>
+        </>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+/** Small square thumbnails; clicking one opens the viewer. */
+function Thumbs(props: { images: NoteImage[]; onOpen: (i: number) => void; tools?: (img: NoteImage, i: number) => ReactNode }) {
+  return (
+    <ul className="thumbs">
+      {props.images.map((img, i) => (
+        <li key={img.id} className="thumb">
+          <button type="button" className="thumb__btn" onClick={() => props.onOpen(i)} aria-label={`Open image ${i + 1}`}>
+            <img src={imageUrl(img.id)} alt="" loading="lazy" />
+            <span className="thumb__num">{i + 1}</span>
+          </button>
+          {props.tools?.(img, i)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ---------- Editor ---------- */
+
+type FormatId = "bold" | "italic" | "bigger" | "heading" | "dots" | "indent";
 
 const FORMATS: { id: FormatId; label: string; title: string; icon: ReactNode }[] = [
   { id: "bold", label: "Bold", title: "Make the selected text bold (Ctrl+B)", icon: <strong>B</strong> },
   { id: "italic", label: "Italic", title: "Make the selected text italic (Ctrl+I)", icon: <em>I</em> },
   { id: "bigger", label: "Bigger", title: "Make the selected text bigger", icon: <span className="fmtbtn__big">A</span> },
   { id: "heading", label: "Heading", title: "Turn the selected lines into a heading", icon: "H" },
-  { id: "dots", label: "Dots", title: "Turn the selected lines into a dot list", icon: DOTS_ICON },
+  { id: "dots", label: "Dots", title: "Turn the selected lines into a dot list", icon: Icon.dots },
+  { id: "indent", label: "Indent", title: "Nest the selected dots one level deeper (Tab; Shift+Tab to undo)", icon: Icon.indent },
 ];
 
 function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: () => void; saving: boolean }) {
   const [title, setTitle] = useState(props.note.title);
   const [body, setBody] = useState(props.note.body);
+  const [images, setImages] = useState<NoteImage[]>(props.note.images ?? []);
+  const [uploading, setUploading] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
 
-  /** Apply a formatting edit to the textarea and keep the selection on the edited text. */
+  /** Apply an edit to the textarea and keep the selection on the edited text. */
   const apply = (fn: (text: string, start: number, end: number) => Edit) => {
     const el = area.current;
     if (!el) return;
-    const next = fn(body, el.selectionStart, el.selectionEnd);
+    const next = fn(el.value, el.selectionStart, el.selectionEnd);
     setBody(next.text);
     requestAnimationFrame(() => {
       el.focus();
@@ -56,44 +212,98 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
   };
   const bold = () => apply((t, a, b) => wrapSelection(t, a, b, "**", "bold text"));
   const italic = () => apply((t, a, b) => wrapSelection(t, a, b, "*", "italic text"));
-  const heading = () => apply((t, a, b) => prefixLines(t, a, b, "## ", HEADING_PREFIX));
-  const dots = () => apply((t, a, b) => prefixLines(t, a, b, "- ", BULLET_PREFIX));
-  const bigger = () => apply((t, a, b) => wrapSelection(t, a, b, "++", "bigger text"));
-  const actions: Record<FormatId, () => void> = { bold, italic, bigger, heading, dots };
+  const actions: Record<FormatId, () => void> = {
+    bold,
+    italic,
+    bigger: () => apply((t, a, b) => wrapSelection(t, a, b, "++", "bigger text")),
+    heading: () => apply((t, a, b) => prefixLines(t, a, b, "## ", HEADING_PREFIX)),
+    dots: () => apply((t, a, b) => prefixLines(t, a, b, "- ", BULLET_PREFIX)),
+    indent: () => apply((t, a, b) => indentLines(t, a, b)),
+  };
+  const linkImage = (img: NoteImage, i: number) => apply((t, a, b) => linkSelection(t, a, b, `img:${img.id}`, `image ${i + 1}`));
+
+  const addFiles = async (files: File[]) => {
+    const pics = files.filter((f) => f.type.startsWith("image/"));
+    if (!pics.length) return;
+    const room = MAX_IMAGES - images.length;
+    if (room <= 0) return setUploadError(`A note can have up to ${MAX_IMAGES} images.`);
+    setUploadError(pics.length > room ? `Only the first ${room} image${room === 1 ? "" : "s"} were added (max ${MAX_IMAGES}).` : null);
+    setUploading((n) => n + Math.min(room, pics.length));
+    for (const f of pics.slice(0, room)) {
+      try {
+        const img = await uploadImage(f);
+        setImages((cur) => [...cur, img]);
+      } catch (e) {
+        setUploadError(e instanceof Error ? e.message : "Upload failed");
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  };
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+    if (files.length) {
+      e.preventDefault();
+      void addFiles(files);
+    }
+  };
+  const onDrop = (e: DragEvent<HTMLElement>) => {
+    const files = [...e.dataTransfer.files];
+    if (files.some((f) => f.type.startsWith("image/"))) {
+      e.preventDefault();
+      void addFiles(files);
+    }
+  };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const mod = e.ctrlKey || e.metaKey;
+    const el = e.currentTarget;
+    const lineStart = body.lastIndexOf("\n", el.selectionStart - 1) + 1;
+    const lineEndIdx = body.indexOf("\n", el.selectionStart);
+    const fullLine = body.slice(lineStart, lineEndIdx < 0 ? body.length : lineEndIdx);
     if (mod && e.key.toLowerCase() === "b") {
       e.preventDefault();
       bold();
     } else if (mod && e.key.toLowerCase() === "i") {
       e.preventDefault();
       italic();
+    } else if (e.key === "Tab" && (BULLET_PREFIX.test(fullLine) || body.slice(el.selectionStart, el.selectionEnd).includes("\n"))) {
+      // Tab / Shift+Tab nests or un-nests dot lines.
+      e.preventDefault();
+      apply((t, a, b) => indentLines(t, a, b, e.shiftKey));
     } else if (e.key === "Enter" && !e.shiftKey && !mod) {
-      // Continue a dot list on Enter; Enter on an empty dot ends the list.
-      const el = e.currentTarget;
-      const lineStart = body.lastIndexOf("\n", el.selectionStart - 1) + 1;
+      // Continue a dot list (at the same depth) on Enter; Enter on an empty dot steps out a level, then ends the list.
       const line = body.slice(lineStart, el.selectionStart);
-      const m = /^(\s*[-*•]\s+)/.exec(line);
+      const m = /^(\s*)([-*•]\s+)/.exec(line);
       if (!m || el.selectionStart !== el.selectionEnd) return;
       e.preventDefault();
-      if (line.trim() === m[1].trim()) {
-        apply((t, a) => ({ text: t.slice(0, lineStart) + t.slice(a), start: lineStart, end: lineStart }));
+      if (line.trim() === m[2].trim()) {
+        if (m[1].length) apply((t, a, b) => indentLines(t, a, b, true));
+        else apply((t, a) => ({ text: t.slice(0, lineStart) + t.slice(a), start: lineStart, end: lineStart }));
       } else {
         apply((t, a, b) => {
-          const ins = "\n" + m[1];
+          const ins = "\n" + m[1] + m[2];
           return { text: t.slice(0, a) + ins + t.slice(b), start: a + ins.length, end: a + ins.length };
         });
       }
     }
   };
 
+  const linked = new Set(imageLinks(body));
+  const openLinked = (id: string) => {
+    const i = images.findIndex((x) => x.id === id);
+    if (i >= 0) setViewing(i);
+  };
+
   return (
     <form
       className="card tldr__note tldr__note--edit"
+      onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+      onDrop={onDrop}
       onSubmit={(e) => {
         e.preventDefault();
-        props.onSave({ ...props.note, title: title.trim(), body, updatedAt: new Date().toISOString() });
+        props.onSave({ ...props.note, title: title.trim(), body, updatedAt: new Date().toISOString(), images: images.length ? images : undefined });
       }}
     >
       <input className="tldr__titleinput" autoFocus value={title} maxLength={120} placeholder="Title" onChange={(e) => setTitle(e.target.value)} aria-label="Title" />
@@ -123,31 +333,163 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
               {f.label}
             </button>
           ))}
+          <span className="fmtbar__sep" />
+          <button
+            type="button"
+            className="fmtbtn"
+            onClick={() => fileInput.current?.click()}
+            disabled={images.length >= MAX_IMAGES}
+            title="Add images (you can also paste or drop them into the text box)"
+          >
+            <span className="fmtbtn__icon" aria-hidden="true">
+              {Icon.image}
+            </span>
+            Images
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            multiple
+            hidden
+            onChange={(e) => {
+              void addFiles([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
         </div>
         {preview ? (
-          <div className="tldr__body tldr__preview">{body.trim() ? renderMarkdown(body) : <p className="muted">Nothing to preview.</p>}</div>
+          <div className="tldr__body tldr__preview">{body.trim() ? renderMarkdown(body, { onImage: openLinked }) : <p className="muted">Nothing to preview.</p>}</div>
         ) : (
           <textarea
             ref={area}
             className="notepad notepad--editor"
             value={body}
             maxLength={10_000}
-            placeholder={"Write your notes, select text, then use the buttons on the side to format it."}
+            placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above"}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={onKey}
+            onPaste={onPaste}
             aria-label="Note"
           />
         )}
       </div>
+
+      {(images.length > 0 || uploading > 0) && (
+        <div className="tldr__images">
+          <p className="small muted">Images · select text, then press “Link” on an image to link that text to it.</p>
+          <Thumbs
+            images={images}
+            onOpen={setViewing}
+            tools={(img, i) => (
+              <div className="thumb__tools">
+                <button
+                  type="button"
+                  className={`thumb__tool ${linked.has(img.id) ? "is-on" : ""}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => linkImage(img, i)}
+                  disabled={preview}
+                  title={linked.has(img.id) ? "Linked in the text. Click to link the selected text too" : "Link the selected text to this image"}
+                >
+                  {Icon.link} Link
+                </button>
+                <button
+                  type="button"
+                  className="thumb__tool thumb__tool--danger"
+                  onClick={() => setImages((cur) => cur.filter((x) => x.id !== img.id))}
+                  aria-label={`Remove image ${i + 1}`}
+                  title="Remove image"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+          />
+          {uploading > 0 && <p className="small muted">Uploading {uploading} image{uploading === 1 ? "" : "s"}…</p>}
+        </div>
+      )}
+      {uploadError && <p className="roster__error small">{uploadError}</p>}
+
       <div className="addform__buttons">
-        <button className="btn" type="submit" disabled={props.saving || (!title.trim() && !body.trim())}>
+        <button className="btn" type="submit" disabled={props.saving || uploading > 0 || (!title.trim() && !body.trim() && !images.length)}>
           {props.saving ? "Saving…" : "Save"}
         </button>
         <button className="btn btn--ghost" type="button" onClick={props.onCancel}>
           Cancel
         </button>
       </div>
+      {viewing !== null && images[viewing] && <Lightbox images={images} index={viewing} onIndex={setViewing} onClose={closeViewer} />}
     </form>
+  );
+}
+
+/* ---------- Note ---------- */
+
+function NoteCard(props: {
+  note: Note;
+  canEdit: boolean;
+  first: boolean;
+  last: boolean;
+  saving: boolean;
+  onEdit: () => void;
+  onMove: (d: number) => void;
+  onDelete: () => void;
+}) {
+  const { note: n } = props;
+  const images = n.images ?? [];
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const closeViewer = useCallback(() => setViewing(null), []);
+  const openLinked = (id: string) => {
+    const i = images.findIndex((x) => x.id === id);
+    if (i >= 0) setViewing(i);
+  };
+
+  // The delete button asks once inline; the question goes away after a few seconds.
+  useEffect(() => {
+    if (!confirm) return;
+    const t = setTimeout(() => setConfirm(false), 3000);
+    return () => clearTimeout(t);
+  }, [confirm]);
+
+  return (
+    <article className="card tldr__note">
+      <header className="tldr__head">
+        <div className="tldr__headtext">
+          {n.title && <h2 className="tldr__title">{n.title}</h2>}
+          <time className="muted small" dateTime={n.updatedAt}>
+            {n.updatedAt ? dateFmt.format(new Date(n.updatedAt)) : ""}
+          </time>
+        </div>
+        {props.canEdit && (
+          <div className="notetools" role="group" aria-label="Note actions">
+            <button className="notetool notetool--label" onClick={props.onEdit} title="Edit note">
+              {Icon.edit}
+              Edit
+            </button>
+            <button className="notetool" onClick={() => props.onMove(-1)} disabled={props.first || props.saving} title="Move up" aria-label="Move up">
+              {Icon.up}
+            </button>
+            <button className="notetool" onClick={() => props.onMove(1)} disabled={props.last || props.saving} title="Move down" aria-label="Move down">
+              {Icon.down}
+            </button>
+            <button
+              className={`notetool notetool--danger ${confirm ? "is-confirm" : ""}`}
+              onClick={() => (confirm ? props.onDelete() : setConfirm(true))}
+              disabled={props.saving}
+              title={confirm ? "Click again to delete" : "Delete note"}
+              aria-label={confirm ? "Confirm delete" : "Delete note"}
+            >
+              {Icon.trash}
+              {confirm && "Delete?"}
+            </button>
+          </div>
+        )}
+      </header>
+      {n.body && <div className="tldr__body">{renderMarkdown(n.body, { onImage: openLinked })}</div>}
+      {images.length > 0 && <Thumbs images={images} onOpen={setViewing} />}
+      {viewing !== null && images[viewing] && <Lightbox images={images} index={viewing} onIndex={setViewing} onClose={closeViewer} />}
+    </article>
   );
 }
 
@@ -213,31 +555,17 @@ export function Tldr() {
           editing === n.id ? (
             <NoteEditor key={n.id} note={n} saving={saving} onCancel={() => setEditing(null)} onSave={(next) => void save(notes.map((x) => (x.id === n.id ? next : x)))} />
           ) : (
-            <article key={n.id} className="card tldr__note">
-              <header className="tldr__head">
-                {n.title && <h2 className="tldr__title">{n.title}</h2>}
-                <time className="muted small" dateTime={n.updatedAt}>
-                  {n.updatedAt ? dateFmt.format(new Date(n.updatedAt)) : ""}
-                </time>
-              </header>
-              {n.body && <div className="tldr__body">{renderMarkdown(n.body)}</div>}
-              {canEdit && (
-                <div className="tldr__tools">
-                  <button className="linkbtn small" onClick={() => setEditing(n.id)}>
-                    Edit
-                  </button>
-                  <button className="linkbtn small" disabled={i === 0 || saving} onClick={() => move(i, -1)}>
-                    Move up
-                  </button>
-                  <button className="linkbtn small" disabled={i === notes.length - 1 || saving} onClick={() => move(i, 1)}>
-                    Move down
-                  </button>
-                  <button className="linkbtn small tldr__delete" disabled={saving} onClick={() => void save(notes.filter((x) => x.id !== n.id))}>
-                    Delete
-                  </button>
-                </div>
-              )}
-            </article>
+            <NoteCard
+              key={n.id}
+              note={n}
+              canEdit={canEdit}
+              first={i === 0}
+              last={i === notes.length - 1}
+              saving={saving}
+              onEdit={() => setEditing(n.id)}
+              onMove={(d) => move(i, d)}
+              onDelete={() => void save(notes.filter((x) => x.id !== n.id))}
+            />
           ),
         )}
       </div>

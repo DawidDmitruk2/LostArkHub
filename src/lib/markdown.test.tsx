@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BULLET_PREFIX, prefixLines, renderMarkdown, wrapSelection } from "./markdown";
+import { BULLET_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, renderMarkdown, wrapSelection } from "./markdown";
 
-const html = (s: string) => renderToStaticMarkup(<>{renderMarkdown(s)}</>);
+const html = (s: string, onImage?: (id: string) => void) => renderToStaticMarkup(<>{renderMarkdown(s, { onImage })}</>);
 
 describe("note formatting", () => {
   it("renders headings, dot lists, bold, italic and links", () => {
@@ -32,5 +32,29 @@ describe("note formatting", () => {
     const on = prefixLines("one\ntwo\nthree", 1, 6, "- ", BULLET_PREFIX);
     expect(on.text).toBe("- one\n- two\nthree");
     expect(prefixLines(on.text, 0, 11, "- ", BULLET_PREFIX).text).toBe("one\ntwo\nthree");
+  });
+
+  it("nests dot lines indented by two spaces, like Discord", () => {
+    expect(html("- list\n  - point in that list\n    - deeper\n- next")).toBe(
+      '<ul class="bullets"><li>list<ul class="bullets bullets--nested"><li>point in that list' +
+        '<ul class="bullets bullets--nested"><li>deeper</li></ul></li></ul></li><li>next</li></ul>',
+    );
+    // Over-indenting only nests one level deeper than the line above.
+    expect(html("- a\n      - b")).toBe('<ul class="bullets"><li>a<ul class="bullets bullets--nested"><li>b</li></ul></li></ul>');
+  });
+
+  it("indents and outdents lines, keeping indentation when toggling dots", () => {
+    expect(indentLines("- a\n- b", 4, 4)).toEqual({ text: "- a\n  - b", start: 6, end: 6 });
+    expect(indentLines("- a\n  - b", 6, 6, true).text).toBe("- a\n- b");
+    expect(prefixLines("  - b", 0, 0, "- ", BULLET_PREFIX).text).toBe("  b");
+  });
+
+  it("renders links and image links", () => {
+    expect(html("[Maxroll](https://maxroll.gg)")).toBe('<p><a href="https://maxroll.gg" target="_blank" rel="noopener noreferrer nofollow">Maxroll</a></p>');
+    expect(html("see [the map](img:abc123)", () => {})).toContain('class="md-imglink"');
+    expect(html("see [the map](img:abc123)")).toBe("<p>see <span>the map</span></p>");
+    expect(html("[x](javascript:alert(1))")).not.toContain("href");
+    expect(imageLinks("[a](img:one) and [b](img:two)")).toEqual(["one", "two"]);
+    expect(linkSelection("look here", 5, 9, "img:abc", "image")).toEqual({ text: "look [here](img:abc)", start: 6, end: 10 });
   });
 });

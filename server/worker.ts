@@ -7,7 +7,7 @@ import { onRequestGet as logs } from "../functions/api/logs";
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
 import { handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
-import { handleFriends, handleTldr } from "./social";
+import { handleFriends, handleTldr, handleTldrImage } from "./social";
 
 interface Fetcher {
   fetch(request: Request): Promise<Response>;
@@ -46,6 +46,7 @@ const json = (body: unknown, status: number, headers: Record<string, string> = {
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/api/tldr/images")) return handleTldrImage(request, env);
     const route = ROUTES[pathname.replace(/\/+$/, "")];
     if (route) {
       const method = request.method === "HEAD" ? "GET" : request.method;
