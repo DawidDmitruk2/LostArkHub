@@ -18,7 +18,11 @@
   // deploy and links it to this binding. To use an existing namespace, add its "id" here.
   "kv_namespaces": [{ "binding": "LAH_KV" }],
 
-  // GOOGLE_CLIENT_ID is set in the dashboard (Settings > Variables); keep it across deploys.
+  // Public OAuth client ID for Google sign-in (it is sent to the browser, so it is not a secret).
+  "vars": {
+    "GOOGLE_CLIENT_ID": "169535203964-kn0jhhcjlcoob8rn8rebs56e44i2lfqr.apps.googleusercontent.com"
+  },
+  // Keep any other variables set in the dashboard across deploys.
   "keep_vars": true,
 
   "observability": { "enabled": true }
