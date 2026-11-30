@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import {
@@ -133,46 +134,56 @@ function RaidList(props: { char: Character; current?: RaidSlot; onPick: (slot: R
 
 const MODE_SHORT: Record<string, string> = { Normal: "NM", Hard: "HM", Nightmare: "Night", "Level 1": "L1", "Level 2": "L2", "Level 3": "L3" };
 
-/** Raid name that opens a small popover to swap the raid or its difficulty. */
+/** Raid name that opens a centred dialog to swap the raid or its difficulty. */
 function RaidPicker(props: { char: Character; slot: RaidSlot; onPick: (slot: RaidSlot) => void }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
   const raid = raidById(props.slot.raidId);
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
     };
   }, [open]);
 
   return (
-    <div className="raidpick" ref={box}>
-      <button className="raidpick__btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Change raid">
+    <div className="raidpick">
+      <button className="raidpick__btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} title="Change raid">
         {raid?.name}
         <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
           <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {open && (
-        <div className="raidpop" role="dialog" aria-label="Choose a raid">
-          <p className="raidpop__head">Choose raid &amp; difficulty</p>
-          <RaidList
-            char={props.char}
-            current={props.slot}
-            onPick={(slot) => {
-              props.onPick(slot);
-              setOpen(false);
-            }}
-          />
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+            <div className="raidpop" role="dialog" aria-modal="true" aria-label={`Choose a raid for ${props.char.name}`}>
+              <header className="raidpop__head">
+                <div>
+                  <p className="eyebrow">{props.char.name}</p>
+                  <h3>Choose raid &amp; difficulty</h3>
+                </div>
+                <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Close" autoFocus>
+                  ×
+                </button>
+              </header>
+              <RaidList
+                char={props.char}
+                current={props.slot}
+                onPick={(slot) => {
+                  props.onPick(slot);
+                  setOpen(false);
+                }}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
