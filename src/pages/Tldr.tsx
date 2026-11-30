@@ -193,8 +193,8 @@ export function Tldr() {
   return (
     <section className="page page--narrow page--tldr">
       <header className="page__head">
-        <h1>TL;DR of latest news</h1>
-        <p className="muted">Short notes on what matters right now.</p>
+        <h1>TL;DR</h1>
+        <p className="muted">Short notes of the latest news by Bozy.</p>
       </header>
 
       {error && <p className="roster__error">{error}</p>}
