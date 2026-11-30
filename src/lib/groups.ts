@@ -26,7 +26,11 @@ export interface RaidGroup {
 const SUPPORT_CLASSES = new Set(CLASSES.filter((c) => c.roles[0] === "Support").map((c) => c.name));
 export const isSupport = (className?: string) => !!className && SUPPORT_CLASSES.has(className);
 
-export function newGroup(id: string, raidId: string, mode: number, size: GroupSize): RaidGroup {
+/** Party size of a raid (8 when unknown). */
+export const raidSize = (raidId: string): GroupSize => raidById(raidId)?.players ?? 8;
+
+export function newGroup(id: string, raidId: string, mode: number): RaidGroup {
+  const size = raidSize(raidId);
   return { id, raidId, mode, size, title: "", when: "", slots: Array.from({ length: size }, () => null) };
 }
 
@@ -63,10 +67,13 @@ export const parties = (g: RaidGroup) => (g.size === 8 ? [g.slots.slice(0, 4), g
 /** Item level needed for the group's raid/difficulty, if known. */
 export const requiredIlvl = (g: Pick<RaidGroup, "raidId" | "mode">) => raidById(g.raidId)?.modes[g.mode]?.ilvl;
 
+/** Validate stored groups; each group is sized to its raid (older groups could pick 4 or 8 by hand). */
 export function loadGroups(v: unknown): RaidGroup[] | null {
   if (!Array.isArray(v)) return null;
-  return v.filter(
-    (g): g is RaidGroup =>
-      !!g && typeof g === "object" && typeof g.id === "string" && typeof g.raidId === "string" && (g.size === 4 || g.size === 8) && Array.isArray(g.slots),
-  );
+  return v
+    .filter(
+      (g): g is RaidGroup =>
+        !!g && typeof g === "object" && typeof g.id === "string" && typeof g.raidId === "string" && (g.size === 4 || g.size === 8) && Array.isArray(g.slots),
+    )
+    .map((g) => resize(g, raidSize(g.raidId)));
 }

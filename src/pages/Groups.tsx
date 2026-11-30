@@ -4,7 +4,7 @@ import { CLASSES } from "../data/classes";
 import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
 import { useAuth } from "../lib/auth";
 import { periodsNow, useFriends } from "../lib/friends";
-import { isSupport, loadGroups, newGroup, parties, requiredIlvl, resize, setSlot, type GroupMember, type GroupSize, type RaidGroup } from "../lib/groups";
+import { isSupport, loadGroups, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup } from "../lib/groups";
 import { loadPlanner, raidsLeft, rollover, type PlannerState } from "../lib/planner";
 import { useStored } from "../lib/store";
 
@@ -12,24 +12,18 @@ const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? cry
 
 const MODE_SHORT: Record<string, string> = { Normal: "NM", Hard: "HM", Nightmare: "Night", "Level 1": "L1", "Level 2": "L2", "Level 3": "L3" };
 
-function NewGroupDialog({ onCreate, onClose }: { onCreate: (raidId: string, mode: number, size: GroupSize) => void; onClose: () => void }) {
-  const [size, setSize] = useState<GroupSize>(8);
+function NewGroupDialog({ onCreate, onClose }: { onCreate: (raidId: string, mode: number) => void; onClose: () => void }) {
   return (
     <Modal label="New raid group" eyebrow="New raid group" title="Pick a raid and difficulty" onClose={onClose}>
-      <div className="segmented groupsize" role="tablist" aria-label="Group size">
-        {([8, 4] as GroupSize[]).map((n) => (
-          <button key={n} role="tab" aria-selected={size === n} onClick={() => setSize(n)}>
-            {n} players
-          </button>
-        ))}
-      </div>
       <ul className="raidlist">
         {PLANNER_RAIDS.map((r) => (
           <li key={r.id}>
-            <span className="raidlist__name">{r.name}</span>
+            <span className="raidlist__name">
+              {r.name} <small>· {r.players} players</small>
+            </span>
             <span className="raidlist__modes">
               {r.modes.map((m, i) => (
-                <button key={m.label} type="button" className="modechip" title={`${m.label} · item level ${m.ilvl}`} onClick={() => onCreate(r.id, i, size)}>
+                <button key={m.label} type="button" className="modechip" title={`${m.label} · item level ${m.ilvl}`} onClick={() => onCreate(r.id, i)}>
                   {MODE_SHORT[m.label] ?? m.label}
                   <small>{m.ilvl}</small>
                 </button>
@@ -228,13 +222,7 @@ function GroupCard({ group, onChange, onDelete }: { group: RaidGroup; onChange: 
       </header>
       <div className="groupcard__meta">
         <input className="groupcard__when" value={group.when} placeholder="When? e.g. Wed 20:00" maxLength={40} aria-label="When" onChange={(e) => onChange({ ...group, when: e.target.value })} />
-        <div className="segmented groupsize groupsize--small" role="tablist" aria-label="Group size">
-          {([4, 8] as GroupSize[]).map((n) => (
-            <button key={n} role="tab" aria-selected={group.size === n} onClick={() => onChange(resize(group, n))}>
-              {n}
-            </button>
-          ))}
-        </div>
+        <span className="groupcard__size small muted">{group.size} players</span>
       </div>
       {parties(group).map((party, p) => {
         const supports = party.filter((m) => isSupport(m?.className)).length;
@@ -271,8 +259,8 @@ export function Groups() {
   const [groups, setGroups] = useStored<RaidGroup[]>("groups", () => [], loadGroups);
   const [creating, setCreating] = useState(false);
 
-  const create = (raidId: string, mode: number, size: GroupSize) => {
-    setGroups((gs) => [...gs, newGroup(uid(), raidId, mode, size)]);
+  const create = (raidId: string, mode: number) => {
+    setGroups((gs) => [...gs, newGroup(uid(), raidId, mode)]);
     setCreating(false);
   };
 
