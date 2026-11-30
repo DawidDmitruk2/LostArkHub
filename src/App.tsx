@@ -30,8 +30,7 @@ const EXTRAS = [
 
 const PAGE_TITLES: Record<string, string> = {
   "/friends": "Friends",
-  "/extras/tldr": "TL;DR of latest news",
-  ...Object.fromEntries(EXTRAS.filter((e) => e.path !== "/extras/tldr").map((e) => [e.path, e.label])),
+  ...Object.fromEntries(EXTRAS.map((e) => [e.path, e.label])),
 };
 
 function Page({ path }: { path: string }) {
