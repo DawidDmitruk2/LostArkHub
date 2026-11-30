@@ -38,12 +38,18 @@ export function progress(now: Date, last: Date, periodMs: number): number {
   return Math.min(1, Math.max(0, (now.getTime() - last.getTime()) / periodMs));
 }
 
-export function formatDuration(ms: number): string {
+export function splitDuration(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
-  const d = Math.floor(total / 86_400);
-  const h = Math.floor((total % 86_400) / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const sec = total % 60;
+  return {
+    days: Math.floor(total / 86_400),
+    hours: Math.floor((total % 86_400) / 3600),
+    minutes: Math.floor((total % 3600) / 60),
+    seconds: total % 60,
+  };
+}
+
+export function formatDuration(ms: number): string {
+  const { days: d, hours: h, minutes: m, seconds: sec } = splitDuration(ms);
   const pad = (n: number) => String(n).padStart(2, "0");
   return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(sec)}s` : `${pad(h)}h ${pad(m)}m ${pad(sec)}s`;
 }

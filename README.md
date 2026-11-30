@@ -1,12 +1,14 @@
 # LostArkHub
 
-A dark-themed Lost Ark hub built with React, TypeScript and Vite. It builds to a fully static site for Cloudflare Pages.
+A dark-themed Lost Ark hub built with React, TypeScript and Vite, with a slowly drifting star field in the background. It deploys to Cloudflare Pages.
 
-## Features
+## Pages
 
-- **Reset timers**: live countdowns to the daily (10:00 UTC) and weekly (Wednesday 10:00 UTC) resets, shown in your local time. The daily and weekly checklists clear themselves when the period rolls over.
-- **Raid guides**: Legion, Epic and Kazeros raids with item levels, player counts, gate-by-gate mechanic notes and guide links. Enter your item level to see which raids you can enter.
-- **Character builds**: every class with its archetype and class engravings, filterable by search, archetype and supports, plus links to guides. Under "My builds" you can save your own build links; they stay in your browser's localStorage.
+- **Home**: daily (10:00 UTC) and weekly (Wednesday 10:00 UTC) reset countdowns in your local time.
+- **Planner**: weekly raid checklist with per-gate tracking and multiple characters. You can add your own activities (weekly or daily, 1–4 gates). Progress clears itself at each reset and is saved in your browser.
+- **Raids**: guides for the three newest raids (Belgardin, Horizon Cathedral, Serca). Each has a Hard guide plus a separate list of what changes on Nightmare. Deep links work, e.g. `/raids/serca`.
+- **Builds**: every class grouped by archetype, linking to its Lost Ark Nexus community guide, plus Nexus tools and your own saved build links.
+- **News**: latest posts from the official site (playlostark.com).
 
 ## Develop
 
@@ -14,10 +16,11 @@ Requires Node 20+.
 
 ```bash
 npm install
-npm run dev       # dev server
-npm test          # unit + render tests (Vitest)
-npm run build     # type-check + production build into dist/
-npm run preview   # serve dist/ locally
+npm run dev          # dev server (also serves /api/news)
+npm test             # Vitest: reset maths, planner logic, news parser, page rendering
+npm run build        # type-check + production build into dist/
+npm run preview      # serve dist/ locally
+npm run news:update  # refresh the bundled news fallback (src/data/news-snapshot.json)
 ```
 
 ## Deploy to Cloudflare Pages
@@ -31,19 +34,19 @@ Connect the repo in the Cloudflare dashboard (Workers & Pages → Create → Pag
 | Build output directory | `dist`          |
 | Environment variable   | `NODE_VERSION=20` (optional; `.nvmrc` is also read) |
 
-Or deploy straight from your machine with `npx wrangler pages deploy dist`.
+- The `functions/` folder is deployed automatically as a Pages Function. `functions/api/news.ts` fetches the official news page, parses it and caches the JSON at the edge for 30 minutes.
+- If the function is unavailable, the News page falls back to the snapshot bundled at build time.
+- Tab URLs (`/planner`, `/raids/serca`, …) use Cloudflare Pages' built-in SPA fallback, so no redirect rules are needed.
+- `public/_headers` sets long-lived caching on hashed assets and a few security headers.
 
-`public/_headers` sets long-lived caching on hashed assets and a few security headers.
+To test the production setup locally, including the function, run `npx wrangler pages dev dist`.
 
 ## Editing content
 
-All game data lives in plain TypeScript files under `src/data/`:
-
-- `raids.ts`: raids, item levels, gate notes
-- `classes.ts`: classes, engravings, build links
-- `resets.ts`: reset schedule and checklist tasks
-
-Item levels follow the global servers and can change between patches, so check them against current patch notes.
+- `src/data/raids.ts`: raid guides (summarised from the Maxroll gate guides; re-check them after balance patches)
+- `src/data/classes.ts`: classes, engravings, Lost Ark Nexus slugs and tools
+- `src/data/resets.ts`: reset schedule
+- `src/lib/planner.ts`: default planner activities
 
 ---
 
