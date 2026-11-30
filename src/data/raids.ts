@@ -1,5 +1,5 @@
 /**
- * Guides for the three newest raids. Summarised from the Maxroll gate guides
+ * Guides for the three newest raids, ordered oldest to newest release. Summarised from the Maxroll gate guides
  * (Sept–Oct 2026). Verify against the linked guides after balance patches.
  */
 
@@ -33,66 +33,6 @@ export interface RaidGuide {
 }
 
 export const RAID_GUIDES: RaidGuide[] = [
-  {
-    slug: "belgardin",
-    name: "Belgardin",
-    kind: "Shadow Raid",
-    labels: { hard: "Hard", nightmare: "Nightmare" },
-    ilvl: { normal: 1750, hard: 1770, nightmare: 1780 },
-    intro:
-      "The newest Shadow Raid. Built around guard timing, coffins and a lot of split-party staggers. Most wipes come from Chaos stacks and the Gate 2 slingshot.",
-    general: [
-      "Revives: Hard starts with 2, and you gain 1 more every 3 minutes. One player can use several. If everyone dies at once it's a wipe, even with revives left.",
-      "Chaos stacks come from failed guards and line explosions. On Hard you die at 10 stacks.",
-      "Each boss hit gives an attack-down debuff (-5% per stack on Hard, max 15).",
-      "Brawl phases: hold Guard as the circle reaches the inner ring, then do the 4-player co-op counter for extra time.",
-    ],
-    nightmareGeneral: [
-      "Item level 1780 (Hard is 1770).",
-      "You start with 0 revives instead of 2 (still +1 every 3 minutes).",
-      "Chaos stacks kill at 6 instead of 10. Treat every failed guard as serious.",
-      "Attack-down debuff is -10% per stack, max 7 (Hard: -5%, max 15).",
-    ],
-    gates: [
-      {
-        name: "Gate 1",
-        boss: "Belgardin",
-        hard: [
-          { at: "x270", name: "Coffins & ghosts", tip: "Stagger the coffin from your x3 spot and hide behind it. Aim the laser at the ghosts; if they reach the boss, run to the arena edge before the explosion." },
-          { at: "x240", name: "Guard & lines", tip: "Guard about 2 seconds after the yellow flash. Coffins go Counter, Counter, Guard, Counter. Don't stand on lines; failed guards and line hits add Chaos." },
-          { at: "x195", name: "Square DPS", tip: "Hold your skills until the orange line shows up. Dodge the lasers. The boss loops three attack sets in order, so learn the cycle." },
-          { at: "x120", name: "Three coffins", tip: "Dodge the lines, guard the expanding telegraph and stay hugging a coffin." },
-          { at: "x75", name: "Clone stagger", tip: "Stagger all three at once: Party 1 at 11 o'clock, Party 2 at 1 o'clock, two players at 6. Use the battle item in the center, do the co-op counters, then guard the orbs clockwise." },
-        ],
-        nightmare: [
-          "Chaos death threshold drops to 6 stacks and the attack-down debuff doubles (see general changes).",
-          "x75 clone counters become co-op counters, so coordinate the timing with your group.",
-          "Watch for fake counters, which can show up on any counter cue.",
-        ],
-      },
-      {
-        name: "Gate 2",
-        boss: "Kragma",
-        hard: [
-          { at: "x360", name: "Four targets", tip: "Party 1 left, Party 2 right. Counter at your clock spot to throw shapes at the orange targets, then guard each ball twice (center, then target)." },
-          { at: "x320", name: "Stagger & DPS", tip: "Kill the small adds at 11 and 1, then the big ones, then hit the boss. Re-stagger after every teleport. Pizza slices silence you; standing in a tether circle lifts you for 5s." },
-          { at: "x280", name: "Red arena", tip: "Damage shrinks the red zone. Guard the yellow flash, then counter; three cycles. Supports save Hyper Awakening and shields for the raid-wide laser." },
-          { at: "x240 / x140", name: "Three grabs", tip: "For side grabs stand opposite the glowing arm. For the AoE grab move fully out. Wind pushes you, and falling off the edge is death." },
-          { at: "x195", name: "Side-scroller", tip: "Stagger the boss to end it. Every move triggers a red-flash arm grab. Green lines cut healing; purple lines cut stagger by 20% each." },
-          { at: "x95", name: "Slingshot", tip: "Hold left-click at the end of the dial and aim away from the boss, then stagger when you land. Failing a second attempt wipes the raid." },
-        ],
-        nightmare: [
-          "No new Gate 2 mechanics are documented. The difference is the general Nightmare rules: 0 starting revives and the 1780 item level.",
-          "Holding Guard: 4+ guards is a perfect result, 1–3 gives a follow-up counter and 0 fails. Aim for all four.",
-        ],
-      },
-    ],
-    links: [
-      { label: "Nexus guide", href: "https://www.lostark.nexus/belgardin" },
-      { label: "Maxroll Gate 1", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-belgardin-gate-1-guide" },
-      { label: "Maxroll Gate 2", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-belgardin-gate-2-guide" },
-    ],
-  },
   {
     slug: "cathedral",
     name: "Horizon Cathedral",
@@ -142,6 +82,7 @@ export const RAID_GUIDES: RaidGuide[] = [
       { label: "Nexus guide", href: "https://www.lostark.nexus/horizoncathedral" },
       { label: "Maxroll Gate 1", href: "https://maxroll.gg/lost-ark/abyssal-dungeons/horizon-cathedral-gate-1-guide" },
       { label: "Maxroll Gate 2", href: "https://maxroll.gg/lost-ark/abyssal-dungeons/horizon-cathedral-gate-2-guide" },
+      { label: "Memorizer video guide", href: "https://www.youtube.com/watch?v=x1YOvmREC7A" },
     ],
   },
   {
@@ -209,6 +150,69 @@ export const RAID_GUIDES: RaidGuide[] = [
       { label: "Nexus guide", href: "https://www.lostark.nexus/serca" },
       { label: "Maxroll Gate 1", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-serca-gate-1-guide" },
       { label: "Maxroll Gate 2", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-serca-gate-2-guide" },
+      { label: "Memorizer Gate 1 video", href: "https://www.youtube.com/watch?v=-YYQWnehRTY" },
+      { label: "Memorizer Gate 2 video", href: "https://www.youtube.com/watch?v=dTFQ2z28_fg" },
+    ],
+  },
+  {
+    slug: "belgardin",
+    name: "Belgardin",
+    kind: "Shadow Raid",
+    labels: { hard: "Hard", nightmare: "Nightmare" },
+    ilvl: { normal: 1750, hard: 1770, nightmare: 1780 },
+    intro:
+      "The newest Shadow Raid. Built around guard timing, coffins and a lot of split-party staggers. Most wipes come from Chaos stacks and the Gate 2 slingshot.",
+    general: [
+      "Revives: Hard starts with 2, and you gain 1 more every 3 minutes. One player can use several. If everyone dies at once it's a wipe, even with revives left.",
+      "Chaos stacks come from failed guards and line explosions. On Hard you die at 10 stacks.",
+      "Each boss hit gives an attack-down debuff (-5% per stack on Hard, max 15).",
+      "Brawl phases: hold Guard as the circle reaches the inner ring, then do the 4-player co-op counter for extra time.",
+    ],
+    nightmareGeneral: [
+      "Item level 1780 (Hard is 1770).",
+      "You start with 0 revives instead of 2 (still +1 every 3 minutes).",
+      "Chaos stacks kill at 6 instead of 10. Treat every failed guard as serious.",
+      "Attack-down debuff is -10% per stack, max 7 (Hard: -5%, max 15).",
+    ],
+    gates: [
+      {
+        name: "Gate 1",
+        boss: "Belgardin",
+        hard: [
+          { at: "x270", name: "Coffins & ghosts", tip: "Stagger the coffin from your x3 spot and hide behind it. Aim the laser at the ghosts; if they reach the boss, run to the arena edge before the explosion." },
+          { at: "x240", name: "Guard & lines", tip: "Guard about 2 seconds after the yellow flash. Coffins go Counter, Counter, Guard, Counter. Don't stand on lines; failed guards and line hits add Chaos." },
+          { at: "x195", name: "Square DPS", tip: "Hold your skills until the orange line shows up. Dodge the lasers. The boss loops three attack sets in order, so learn the cycle." },
+          { at: "x120", name: "Three coffins", tip: "Dodge the lines, guard the expanding telegraph and stay hugging a coffin." },
+          { at: "x75", name: "Clone stagger", tip: "Stagger all three at once: Party 1 at 11 o'clock, Party 2 at 1 o'clock, two players at 6. Use the battle item in the center, do the co-op counters, then guard the orbs clockwise." },
+        ],
+        nightmare: [
+          "Chaos death threshold drops to 6 stacks and the attack-down debuff doubles (see general changes).",
+          "x75 clone counters become co-op counters, so coordinate the timing with your group.",
+          "Watch for fake counters, which can show up on any counter cue.",
+        ],
+      },
+      {
+        name: "Gate 2",
+        boss: "Kragma",
+        hard: [
+          { at: "x360", name: "Four targets", tip: "Party 1 left, Party 2 right. Counter at your clock spot to throw shapes at the orange targets, then guard each ball twice (center, then target)." },
+          { at: "x320", name: "Stagger & DPS", tip: "Kill the small adds at 11 and 1, then the big ones, then hit the boss. Re-stagger after every teleport. Pizza slices silence you; standing in a tether circle lifts you for 5s." },
+          { at: "x280", name: "Red arena", tip: "Damage shrinks the red zone. Guard the yellow flash, then counter; three cycles. Supports save Hyper Awakening and shields for the raid-wide laser." },
+          { at: "x240 / x140", name: "Three grabs", tip: "For side grabs stand opposite the glowing arm. For the AoE grab move fully out. Wind pushes you, and falling off the edge is death." },
+          { at: "x195", name: "Side-scroller", tip: "Stagger the boss to end it. Every move triggers a red-flash arm grab. Green lines cut healing; purple lines cut stagger by 20% each." },
+          { at: "x95", name: "Slingshot", tip: "Hold left-click at the end of the dial and aim away from the boss, then stagger when you land. Failing a second attempt wipes the raid." },
+        ],
+        nightmare: [
+          "No new Gate 2 mechanics are documented. The difference is the general Nightmare rules: 0 starting revives and the 1780 item level.",
+          "Holding Guard: 4+ guards is a perfect result, 1–3 gives a follow-up counter and 0 fails. Aim for all four.",
+        ],
+      },
+    ],
+    links: [
+      { label: "Nexus guide", href: "https://www.lostark.nexus/belgardin" },
+      { label: "Maxroll Gate 1", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-belgardin-gate-1-guide" },
+      { label: "Maxroll Gate 2", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-belgardin-gate-2-guide" },
+      { label: "Memorizer videos", href: "https://www.youtube.com/@memorizer92/search?query=belgardin" },
     ],
   },
 ];

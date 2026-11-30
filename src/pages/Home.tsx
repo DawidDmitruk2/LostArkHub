@@ -39,7 +39,6 @@ function Countdown(props: { label: string; next: Date; last: Date; period: numbe
     <article className="countdown" aria-label={`${props.label} in ${shown.map(([v, u]) => `${v}${u}`).join(" ")}`}>
       <div className="countdown__ring">
         <Ring pct={pct} />
-        <span className="countdown__pct">{Math.round(pct * 100)}%</span>
       </div>
       <div className="countdown__body">
         <p className="eyebrow">{props.label}</p>

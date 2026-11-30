@@ -114,7 +114,7 @@ export function Raids({ slug }: { slug?: string }) {
     <section className="page">
       <header className="page__head">
         <h1>Raid guides</h1>
-        <p className="muted">The three newest raids. Learn the Hard version first, then check what Nightmare changes.</p>
+        <p className="muted">The three newest raids, from oldest to newest release. Learn the Hard version first, then check what Nightmare changes.</p>
       </header>
       <nav className="raidtabs" aria-label="Raids">
         {RAID_GUIDES.map((r) => (

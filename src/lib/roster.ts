@@ -1,0 +1,119 @@
+/** Looks up a character's roster on lostark.bible (via its SvelteKit `__data.json` endpoint). */
+
+export const ROSTER_ORIGIN = "https://lostark.bible";
+export const ROSTER_REGIONS = ["NA", "CE"] as const;
+export type RosterRegion = (typeof ROSTER_REGIONS)[number];
+
+export interface RosterMember {
+  name: string;
+  className: string;
+  ilvl: number;
+}
+
+export interface RosterPayload {
+  region: RosterRegion;
+  name: string;
+  members: RosterMember[];
+}
+
+/** lostark.bible class ids -> in-game names. */
+const CLASS_NAMES: Record<string, string> = {
+  berserker: "Berserker",
+  destroyer: "Destroyer",
+  warlord: "Gunlancer",
+  holyknight: "Paladin",
+  berserker_female: "Slayer",
+  holyknight_female: "Valkyrie",
+  arcana: "Arcanist",
+  summoner: "Summoner",
+  bard: "Bard",
+  elemental_master: "Sorceress",
+  battle_master: "Wardancer",
+  infighter: "Scrapper",
+  force_master: "Soulfist",
+  lance_master: "Glaivier",
+  battle_master_male: "Striker",
+  infighter_male: "Breaker",
+  blade: "Deathblade",
+  demonic: "Shadowhunter",
+  reaper: "Reaper",
+  soul_eater: "Souleater",
+  hawk_eye: "Sharpshooter",
+  devil_hunter: "Deadeye",
+  blaster: "Artillerist",
+  scouter: "Machinist",
+  devil_hunter_female: "Gunslinger",
+  yinyangshi: "Artist",
+  weather_artist: "Aeromancer",
+  alchemist: "Wildsoul",
+  dimension_master: "Dimensionalist",
+  dragon_human: "Guardian Knight",
+  dragon_knight: "Guardian Knight",
+};
+
+export const className = (id: string) =>
+  CLASS_NAMES[id] ?? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+export const isRegion = (v: unknown): v is RosterRegion => ROSTER_REGIONS.includes(v as RosterRegion);
+
+/** Resolve SvelteKit's index-encoded ("devalue") node data for plain objects and arrays. */
+function hydrate(values: unknown[]): unknown {
+  const seen = new Map<number, unknown>();
+  const get = (i: number): unknown => {
+    if (i < 0) return undefined;
+    if (seen.has(i)) return seen.get(i);
+    const v = values[i];
+    if (Array.isArray(v)) {
+      const out: unknown[] = [];
+      seen.set(i, out);
+      for (const j of v) out.push(typeof j === "number" ? get(j) : undefined);
+      return out;
+    }
+    if (v && typeof v === "object") {
+      const out: Record<string, unknown> = {};
+      seen.set(i, out);
+      for (const [k, j] of Object.entries(v)) out[k] = typeof j === "number" ? get(j) : undefined;
+      return out;
+    }
+    seen.set(i, v);
+    return v;
+  };
+  return get(0);
+}
+
+type Parsed = { redirect: string } | { members: RosterMember[] };
+
+/** Parse a `/character/<region>/<name>/roster/__data.json` response. */
+export function parseRoster(body: unknown): Parsed {
+  const b = body as { type?: string; location?: string; nodes?: { data?: unknown[] }[] };
+  if (b?.type === "redirect" && typeof b.location === "string") return { redirect: b.location };
+  for (const node of b?.nodes ?? []) {
+    if (!Array.isArray(node?.data)) continue;
+    const root = hydrate(node.data) as { roster?: unknown } | undefined;
+    if (!root || !Array.isArray(root.roster)) continue;
+    const members = root.roster
+      .filter((m): m is { name: string; class: string; ilvl: number } => !!m && typeof m.name === "string")
+      .map((m) => ({ name: m.name, className: className(String(m.class ?? "")), ilvl: Number(m.ilvl) || 0 }))
+      .sort((a, b) => b.ilvl - a.ilvl);
+    return { members };
+  }
+  return { members: [] };
+}
+
+const dataUrl = (path: string) => `${ROSTER_ORIGIN}${path.replace(/\/$/, "")}/roster/__data.json`;
+
+/** Fetch and parse a roster, following lostark.bible's name-capitalisation redirects. */
+export async function fetchRoster(region: RosterRegion, name: string, f: typeof fetch = fetch): Promise<RosterMember[]> {
+  let path = `/character/${region}/${encodeURIComponent(name.trim())}`;
+  for (let hop = 0; hop < 3; hop++) {
+    const res = await f(dataUrl(path), { headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" } });
+    if (!res.ok) throw new Error(`lostark.bible responded ${res.status}`);
+    const parsed = parseRoster(await res.json());
+    if ("redirect" in parsed) {
+      path = parsed.redirect;
+      continue;
+    }
+    return parsed.members;
+  }
+  throw new Error("Too many redirects");
+}
