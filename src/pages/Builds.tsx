@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ARCHETYPES, CLASSES, NEXUS_TOOLS, nexusUrl, type Archetype } from "../data/classes";
-import { load, save } from "../lib/storage";
+import { useStored } from "../lib/store";
 
 interface SavedBuild {
   id: string;
@@ -19,12 +19,10 @@ function isHttpUrl(s: string) {
 }
 
 function MyBuilds() {
-  const [mine, setMine] = useState<SavedBuild[]>(() => load<SavedBuild[]>("lah.builds", []));
+  const [mine, setMine] = useStored<SavedBuild[]>("builds", () => [], (v) => (Array.isArray(v) ? (v as SavedBuild[]) : null));
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", className: CLASSES[0].name, url: "" });
   const [error, setError] = useState("");
-
-  useEffect(() => save("lah.builds", mine), [mine]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

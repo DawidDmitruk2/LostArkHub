@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Account } from "./components/Account";
 import { Starfield } from "./components/Starfield";
 import { linkHandler, usePath } from "./lib/router";
 import { Builds } from "./pages/Builds";
@@ -66,6 +67,7 @@ export default function App({ initialPath }: { initialPath?: string }) {
               </a>
             ))}
           </nav>
+          <Account />
         </div>
       </header>
 

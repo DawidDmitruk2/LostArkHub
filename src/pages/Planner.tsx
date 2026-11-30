@@ -18,10 +18,9 @@ import {
   type ResetKind,
 } from "../lib/planner";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
-import { load, save } from "../lib/storage";
+import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 
-const KEY = "lah.planner";
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
 
 function currentPeriods(now: Date) {
@@ -84,21 +83,19 @@ export function Planner() {
   const now = useNow();
   const periods = currentPeriods(now);
 
-  const [state, setState] = useState<PlannerState>(() => {
-    const stored = load<unknown>(KEY, null);
-    const p = currentPeriods(new Date());
-    return isPlannerState(stored) ? rollover(stored, p) : defaultState(p);
-  });
+  const [state, setState] = useStored<PlannerState>(
+    "planner",
+    () => defaultState(currentPeriods(new Date())),
+    (v) => (isPlannerState(v) ? rollover(v, currentPeriods(new Date())) : null),
+  );
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", gates: 2, reset: "weekly" as ResetKind });
   const [editingChar, setEditingChar] = useState<string | null>(null);
 
-  // Roll progress over when a reset passes while the page is open.
+  // Persist the rollover when a reset passes while the page is open.
   useEffect(() => {
     setState((s) => rollover(s, periods));
   }, [periods.daily, periods.weekly]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => save(KEY, state), [state]);
 
   const char = state.characters.find((c) => c.id === state.activeId) ?? state.characters[0];
   const totals = useMemo(() => {
