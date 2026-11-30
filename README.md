@@ -1,0 +1,2 @@
+# LostArkHub
+Lost Ark Hub
