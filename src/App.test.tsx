@@ -33,7 +33,7 @@ describe("routing", () => {
     for (const path of ["/extras/groups", "/extras/tldr", "/extras/notepad"]) expect(html).toContain(`href="${path}"`);
     expect(html).toContain('aria-label="Notepad"');
     expect(render("/extras/groups")).toContain("New raid group");
-    expect(render("/extras/tldr")).toContain("TL;DR");
+    expect(render("/extras/tldr")).toContain("TL;DR of latest news");
   });
 
   it("guides link to Lost Ark Nexus", () => {
