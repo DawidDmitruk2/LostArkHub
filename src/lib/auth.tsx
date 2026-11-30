@@ -16,10 +16,14 @@ interface AuthState {
   sync: SyncStatus;
   lastSynced: Date | null;
   clientId: string | null;
-  signInWithCredential: (credential: string) => Promise<void>;
+  /** Go to Google's sign-in page; the browser comes back to /auth/callback. */
+  startSignIn: () => void;
   signOut: () => Promise<void>;
   error: string | null;
 }
+
+const CALLBACK_PATH = "/auth/callback";
+const RETURN_KEY = "lah.signin.return";
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -62,6 +66,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         if (!cfg.enabled || !cfg.googleClientId) return setStatus("unavailable");
         setClientId(cfg.googleClientId);
+        if (window.location.pathname === CALLBACK_PATH) await finishRedirect();
+        if (!alive) return;
         const me = await api<{ user: User | null }>("/api/auth/me");
         if (!alive) return;
         setUser(me.user);
@@ -118,15 +124,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [status, push]);
 
-  const signInWithCredential = useCallback(async (credential: string) => {
-    setError(null);
+  /** Back from Google: post the ID token from the URL fragment, then return to the page sign-in started on. */
+  async function finishRedirect() {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const back = sessionStorage.getItem(RETURN_KEY) || "/";
+    sessionStorage.removeItem(RETURN_KEY);
+    window.history.replaceState(null, "", back);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    const credential = params.get("id_token");
+    if (!credential) {
+      if (params.get("error") && params.get("error") !== "access_denied") setError("Google sign-in failed");
+      return;
+    }
     try {
-      const res = await api<{ user: User }>("/api/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
-      setUser(res.user);
-      setStatus("signed-in");
+      await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential, state: params.get("state") ?? "" }) });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed");
     }
+  }
+
+  const startSignIn = useCallback(() => {
+    sessionStorage.setItem(RETURN_KEY, window.location.pathname);
+    window.location.assign("/api/auth/google/start");
   }, []);
 
   const signOut = useCallback(async () => {
@@ -135,7 +154,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await push();
     }
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-    window.google?.accounts.id.disableAutoSelect();
     setUser(null);
     setSync("idle");
     setLastSynced(null);
@@ -143,52 +161,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [push]);
 
   return (
-    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, signInWithCredential, signOut, error }}>
+    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, startSignIn, signOut, error }}>
       {children}
     </AuthContext.Provider>
   );
-}
-
-/* ---- Google Identity Services script ---- */
-
-interface GsiButtonOptions {
-  type?: "standard" | "icon";
-  theme?: "outline" | "filled_blue" | "filled_black";
-  size?: "large" | "medium" | "small";
-  shape?: "pill" | "rectangular" | "circle" | "square";
-  text?: "signin_with" | "signin" | "continue_with";
-  logo_alignment?: "left" | "center";
-  locale?: string;
-}
-
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize(opts: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: "popup"; use_fedcm_for_prompt?: boolean }): void;
-          renderButton(el: HTMLElement, opts: GsiButtonOptions): void;
-          disableAutoSelect(): void;
-        };
-      };
-    };
-  }
-}
-
-let gsiPromise: Promise<void> | null = null;
-
-export function loadGoogleScript(): Promise<void> {
-  if (window.google?.accounts) return Promise.resolve();
-  gsiPromise ??= new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => {
-      gsiPromise = null;
-      reject(new Error("Couldn't load Google sign-in"));
-    };
-    document.head.appendChild(s);
-  });
-  return gsiPromise;
 }

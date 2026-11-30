@@ -22,6 +22,12 @@ function Page({ path }: { path: string }) {
   if (path === "/raids" || path.startsWith("/raids/")) return <Raids slug={path.split("/")[2]} />;
   if (path === "/builds") return <Builds />;
   if (path === "/news") return <News />;
+  if (path === "/auth/callback")
+    return (
+      <section className="page page--center">
+        <p className="muted">Signing you in…</p>
+      </section>
+    );
   return (
     <section className="page page--center">
       <h1>Page not found</h1>

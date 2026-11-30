@@ -118,3 +118,25 @@ export async function fetchRoster(region: RosterRegion, name: string, f: typeof 
   }
   throw new Error("Too many redirects");
 }
+
+/**
+ * Parse text copied from a lostark.bible roster page (Ctrl+A, Ctrl+C). Each character shows up as its
+ * name followed by its item level; class isn't part of the copied text.
+ */
+export function parsePastedRoster(text: string): RosterMember[] {
+  const tokens = text.split(/[\n\t]+/).map((t) => t.trim()).filter(Boolean);
+  const seen = new Map<string, RosterMember>();
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const name = tokens[i];
+    const level = tokens[i + 1].replace(/,/g, "");
+    if (!/^\p{L}{2,16}$/u.test(name) || !/^\d{3,4}(\.\d+)?$/.test(level)) continue;
+    const ilvl = Number(level);
+    if (ilvl < 250 || ilvl > 2000) continue;
+    const key = name.toLowerCase();
+    if (!seen.has(key)) seen.set(key, { name, className: "", ilvl });
+  }
+  return [...seen.values()].sort((a, b) => b.ilvl - a.ilvl);
+}
+
+export const rosterPageUrl = (region: RosterRegion, name: string) =>
+  `${ROSTER_ORIGIN}/character/${region}/${encodeURIComponent(name.trim())}/roster`;

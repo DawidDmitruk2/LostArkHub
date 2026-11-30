@@ -55,3 +55,16 @@ describe("parseRoster", () => {
     ]);
   });
 });
+
+describe("parsePastedRoster", () => {
+  it("reads names and item levels from copied roster page text", async () => {
+    const { parsePastedRoster } = await import("./roster");
+    const text = "Roster\nMira\n1805\n≈9743.67\nLast updated 2 hours ago\nMïrà\t1780\t≈7542.34\nDragunovya\n1750.83\n≈5376.84\nMira\n1805\nGot feedback? Join the\nSettings";
+    expect(parsePastedRoster(text)).toEqual([
+      { name: "Mira", className: "", ilvl: 1805 },
+      { name: "Mïrà", className: "", ilvl: 1780 },
+      { name: "Dragunovya", className: "", ilvl: 1750.83 },
+    ]);
+    expect(parsePastedRoster("nothing useful here")).toEqual([]);
+  });
+});

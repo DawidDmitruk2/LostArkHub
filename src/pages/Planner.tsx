@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import {
@@ -22,10 +22,11 @@ import {
   toggleGate,
   type Character,
   type PlannerState,
+  type RaidSlot,
   type ResetKind,
 } from "../lib/planner";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
-import { ROSTER_REGIONS, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
+import { ROSTER_REGIONS, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 
@@ -92,63 +93,141 @@ function Row(props: {
   );
 }
 
-function raidOptions(char: Character, keep?: string) {
-  const taken = new Set(char.raids.map((r) => r.raidId).filter((id) => id !== keep));
-  return PLANNER_RAIDS.map((r) => (
-    <optgroup key={r.id} label={r.name}>
-      {r.modes.map((m, i) => (
-        <option key={i} value={`${r.id}:${i}`} disabled={taken.has(r.id)}>
-          {r.name} · {m.label} ({m.ilvl}){char.ilvl && m.ilvl > char.ilvl ? " ⚠" : ""}
-        </option>
+/** List of raids with a chip per difficulty. Raids already on the character are greyed out. */
+function RaidList(props: { char: Character; current?: RaidSlot; onPick: (slot: RaidSlot) => void }) {
+  const { char, current } = props;
+  const taken = new Set(char.raids.map((r) => r.raidId).filter((id) => id !== current?.raidId));
+  return (
+    <ul className="raidlist">
+      {PLANNER_RAIDS.map((r) => (
+        <li key={r.id} className={taken.has(r.id) ? "is-taken" : ""}>
+          <span className="raidlist__name">
+            {r.name}
+            {taken.has(r.id) && <small> · added</small>}
+          </span>
+          <span className="raidlist__modes">
+            {r.modes.map((m, i) => {
+              const active = current?.raidId === r.id && current.mode === i;
+              const tooHigh = !!char.ilvl && m.ilvl > char.ilvl;
+              return (
+                <button
+                  key={m.label}
+                  type="button"
+                  className={`modechip ${tooHigh ? "is-high" : ""}`}
+                  aria-pressed={active}
+                  disabled={taken.has(r.id)}
+                  title={`${m.label} · item level ${m.ilvl}${tooHigh ? " (above this character)" : ""}`}
+                  onClick={() => props.onPick({ raidId: r.id, mode: i })}
+                >
+                  {MODE_SHORT[m.label] ?? m.label}
+                  <small>{m.ilvl}</small>
+                </button>
+              );
+            })}
+          </span>
+        </li>
       ))}
-    </optgroup>
-  ));
+    </ul>
+  );
 }
 
-const parseSlot = (v: string) => {
-  const [raidId, mode] = v.split(":");
-  return { raidId, mode: Number(mode) };
-};
+const MODE_SHORT: Record<string, string> = { Normal: "NM", Hard: "HM", Nightmare: "Night", "Level 1": "L1", "Level 2": "L2", "Level 3": "L3" };
+
+/** Raid name that opens a small popover to swap the raid or its difficulty. */
+function RaidPicker(props: { char: Character; slot: RaidSlot; onPick: (slot: RaidSlot) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const raid = raidById(props.slot.raidId);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div className="raidpick" ref={box}>
+      <button className="raidpick__btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Change raid">
+        {raid?.name}
+        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="raidpop" role="dialog" aria-label="Choose a raid">
+          <p className="raidpop__head">Choose raid &amp; difficulty</p>
+          <RaidList
+            char={props.char}
+            current={props.slot}
+            onPick={(slot) => {
+              props.onPick(slot);
+              setOpen(false);
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
 function AddActivity({ char, setState }: { char: Character; setState: SetState }) {
-  const [open, setOpen] = useState(false);
-  const firstFree = PLANNER_RAIDS.find((r) => !char.raids.some((s) => s.raidId === r.id));
-  const blank = { kind: "custom", name: "", gates: 0, reset: "weekly" as ResetKind };
+  const [open, setOpen] = useState<"raid" | "custom" | null>(null);
+  const blank = { name: "", gates: 0, reset: "weekly" as ResetKind };
   const [form, setForm] = useState(blank);
 
   if (!open) {
     return (
-      <button className="addsquare" onClick={() => setOpen(true)} aria-label={`Add activity to ${char.name}`}>
+      <button className="addsquare" onClick={() => setOpen("raid")} aria-label={`Add activity to ${char.name}`}>
         <span aria-hidden="true">+</span>
         <span className="addsquare__label">Add activity</span>
       </button>
     );
   }
 
-  const isRaid = form.kind !== "custom";
+  const close = () => {
+    setForm(blank);
+    setOpen(null);
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (isRaid) setState((s) => addRaid(s, char.id, parseSlot(form.kind)));
-    else if (form.name.trim()) setState((s) => addActivity(s, char.id, { name: form.name, gates: form.gates || undefined, reset: form.reset }, uid()));
-    else return;
-    setForm(blank);
-    setOpen(false);
+    if (!form.name.trim()) return;
+    setState((s) => addActivity(s, char.id, { name: form.name, gates: form.gates || undefined, reset: form.reset }, uid()));
+    close();
   };
 
   return (
-    <form className="addform addform--card" onSubmit={submit}>
-      <label className="field">
-        <span className="small muted">Type</span>
-        <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} autoFocus>
-          <option value="custom">Custom activity</option>
-          {raidOptions(char)}
-        </select>
-      </label>
-      {!isRaid && (
-        <>
+    <div className="addform addform--card">
+      <div className="minitabs" role="tablist">
+        <button role="tab" aria-selected={open === "raid"} onClick={() => setOpen("raid")}>
+          Raid
+        </button>
+        <button role="tab" aria-selected={open === "custom"} onClick={() => setOpen("custom")}>
+          Custom
+        </button>
+        <button className="iconbtn minitabs__close" onClick={close} aria-label="Cancel">
+          ×
+        </button>
+      </div>
+      {open === "raid" ? (
+        <RaidList
+          char={char}
+          onPick={(slot) => {
+            setState((s) => addRaid(s, char.id, slot));
+            close();
+          }}
+        />
+      ) : (
+        <form className="addform__custom" onSubmit={submit}>
           <label className="field">
             <span className="small muted">Name</span>
-            <input maxLength={40} placeholder="e.g. Chaos Dungeon" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <input autoFocus maxLength={40} placeholder="e.g. Chaos Dungeon" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </label>
           <div className="addform__row">
             <label className="field">
@@ -170,18 +249,12 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
               </select>
             </label>
           </div>
-        </>
+          <button className="btn" type="submit" disabled={!form.name.trim()}>
+            Add
+          </button>
+        </form>
       )}
-      <div className="addform__buttons">
-        <button className="btn" type="submit" disabled={!isRaid && !form.name.trim()}>
-          Add
-        </button>
-        <button className="btn btn--ghost" type="button" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-      </div>
-      {firstFree === undefined && isRaid && <p className="muted small">Every raid is already on this character.</p>}
-    </form>
+    </div>
   );
 }
 
@@ -245,17 +318,8 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
             <Row
               key={slot.raidId}
               label={raid.name}
-              title={
-                <select
-                  className="raidpick"
-                  value={`${slot.raidId}:${slot.mode}`}
-                  aria-label={`Change ${raid.name}`}
-                  onChange={(e) => setState((s) => setRaid(s, char.id, index, parseSlot(e.target.value)))}
-                >
-                  {raidOptions(char, slot.raidId)}
-                </select>
-              }
-              meta={`${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "clear" : "gates"}`}
+              title={<RaidPicker char={char} slot={slot} onPick={(next) => setState((s) => setRaid(s, char.id, index, next))} />}
+              meta={`${mode.ilvl} · ${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "gate" : "gates"}`}
               gates={raid.gates}
               done={gatesOf(raid.id)}
               onGate={(g) => setState((s) => toggleGate(s, char.id, raid.id, g))}
@@ -327,7 +391,20 @@ function RosterImport(props: { existing: string[]; onImport: (members: RosterMem
   const [status, setStatus] = useState<{ loading?: boolean; error?: string }>({});
   const [members, setMembers] = useState<RosterMember[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [paste, setPaste] = useState<string | null>(null);
   const have = new Set(props.existing.map((n) => n.toLowerCase()));
+
+  const show = (list: RosterMember[]) => {
+    setMembers(list);
+    setPicked(new Set(list.filter((m) => !have.has(m.name.toLowerCase())).map((m) => m.name)));
+  };
+
+  const readPaste = () => {
+    const list = parsePastedRoster(paste ?? "");
+    if (list.length === 0) return setStatus({ error: "Couldn't find any characters in that text. Copy the whole roster page and try again." });
+    setStatus({});
+    show(list);
+  };
 
   const lookup = async (e: FormEvent) => {
     e.preventDefault();
@@ -338,11 +415,14 @@ function RosterImport(props: { existing: string[]; onImport: (members: RosterMem
       const res = await fetch(`/api/roster?region=${region}&name=${encodeURIComponent(name.trim())}`);
       const body = (await res.json()) as RosterPayload | { error: string };
       if (!res.ok || "error" in body) throw new Error("error" in body ? body.error : `Lookup failed (${res.status})`);
-      setMembers(body.members);
-      setPicked(new Set(body.members.filter((m) => !have.has(m.name.toLowerCase())).map((m) => m.name)));
+      show(body.members);
       setStatus({});
+      setPaste(null);
     } catch (err) {
-      setStatus({ error: err instanceof Error ? err.message : "Lookup failed" });
+      const msg = err instanceof Error ? err.message : "Lookup failed";
+      // lostark.bible blocks lookups from Cloudflare servers; fall back to pasting the roster page.
+      setStatus({ error: /No character named/.test(msg) ? msg : "Automatic lookup isn't available right now. Paste the roster page instead:" });
+      setPaste((p) => p ?? "");
     }
   };
 
@@ -385,9 +465,39 @@ function RosterImport(props: { existing: string[]; onImport: (members: RosterMem
         <a href="https://lostark.bible/" target="_blank" rel="noopener noreferrer">
           lostark.bible
         </a>
-        . The character must have been looked up there at least once. Raids are picked from each character's item level.
+        . The character must have been looked up there at least once. Raids are picked from each character's item level.{" "}
+        {paste === null && (
+          <button type="button" className="linkbtn" onClick={() => setPaste("")}>
+            Paste the roster instead
+          </button>
+        )}
       </p>
       {status.error && <p className="roster__error">{status.error}</p>}
+      {paste !== null && (
+        <div className="roster__paste">
+          <ol className="muted small">
+            <li>
+              Open{" "}
+              {name.trim() ? (
+                <a href={rosterPageUrl(region, name)} target="_blank" rel="noopener noreferrer">
+                  {name.trim()}'s roster on lostark.bible ↗
+                </a>
+              ) : (
+                <>your roster on lostark.bible (lostark.bible/character/{region}/&lt;name&gt;/roster)</>
+              )}
+              .
+            </li>
+            <li>Press Ctrl+A, then Ctrl+C to copy the whole page.</li>
+            <li>Paste it below.</li>
+          </ol>
+          <textarea rows={4} placeholder="Paste the roster page here" value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="Pasted roster" />
+          <div className="addform__buttons">
+            <button className="btn" type="button" disabled={!paste.trim()} onClick={readPaste}>
+              Read roster
+            </button>
+          </div>
+        </div>
+      )}
       {members && (
         <>
           <ul className="roster__list">
@@ -397,7 +507,7 @@ function RosterImport(props: { existing: string[]; onImport: (members: RosterMem
                   <input type="checkbox" checked={picked.has(m.name)} onChange={() => toggle(m.name)} />
                   <span className="roster__name">{m.name}</span>
                   <span className="muted small">
-                    {m.className} · {Math.floor(m.ilvl)}
+                    {[m.className, Math.floor(m.ilvl)].filter(Boolean).join(" · ")}
                     {have.has(m.name.toLowerCase()) && " · added"}
                   </span>
                 </label>
