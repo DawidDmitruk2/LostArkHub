@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { api, useAuth } from "../lib/auth";
-import { linkify } from "../lib/linkify";
+import { BULLET_PREFIX, HEADING_PREFIX, prefixLines, renderMarkdown, wrapSelection, type Edit } from "../lib/markdown";
 
 interface Note {
   id: string;
@@ -21,6 +21,52 @@ const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? cry
 function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: () => void; saving: boolean }) {
   const [title, setTitle] = useState(props.note.title);
   const [body, setBody] = useState(props.note.body);
+  const [preview, setPreview] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+
+  /** Apply a formatting edit to the textarea and keep the selection on the edited text. */
+  const apply = (fn: (text: string, start: number, end: number) => Edit) => {
+    const el = area.current;
+    if (!el) return;
+    const next = fn(body, el.selectionStart, el.selectionEnd);
+    setBody(next.text);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.start, next.end);
+    });
+  };
+  const bold = () => apply((t, a, b) => wrapSelection(t, a, b, "**", "bold text"));
+  const italic = () => apply((t, a, b) => wrapSelection(t, a, b, "*", "italic text"));
+  const heading = () => apply((t, a, b) => prefixLines(t, a, b, "## ", HEADING_PREFIX));
+  const dots = () => apply((t, a, b) => prefixLines(t, a, b, "- ", BULLET_PREFIX));
+
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "b") {
+      e.preventDefault();
+      bold();
+    } else if (mod && e.key.toLowerCase() === "i") {
+      e.preventDefault();
+      italic();
+    } else if (e.key === "Enter" && !e.shiftKey && !mod) {
+      // Continue a dot list on Enter; Enter on an empty dot ends the list.
+      const el = e.currentTarget;
+      const lineStart = body.lastIndexOf("\n", el.selectionStart - 1) + 1;
+      const line = body.slice(lineStart, el.selectionStart);
+      const m = /^(\s*[-*•]\s+)/.exec(line);
+      if (!m || el.selectionStart !== el.selectionEnd) return;
+      e.preventDefault();
+      if (line.trim() === m[1].trim()) {
+        apply((t, a) => ({ text: t.slice(0, lineStart) + t.slice(a), start: lineStart, end: lineStart }));
+      } else {
+        apply((t, a, b) => {
+          const ins = "\n" + m[1];
+          return { text: t.slice(0, a) + ins + t.slice(b), start: a + ins.length, end: a + ins.length };
+        });
+      }
+    }
+  };
+
   return (
     <form
       className="card tldr__note tldr__note--edit"
@@ -30,7 +76,48 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
       }}
     >
       <input className="tldr__titleinput" autoFocus value={title} maxLength={120} placeholder="Title" onChange={(e) => setTitle(e.target.value)} aria-label="Title" />
-      <textarea className="notepad notepad--short" value={body} maxLength={10_000} placeholder="Notes, links…" onChange={(e) => setBody(e.target.value)} aria-label="Note" />
+      <div className="fmtbar" role="toolbar" aria-label="Formatting">
+        <button type="button" className="fmtbtn" onClick={bold} title="Bold (Ctrl+B)" aria-label="Bold" disabled={preview}>
+          <strong>B</strong>
+        </button>
+        <button type="button" className="fmtbtn" onClick={italic} title="Italic (Ctrl+I)" aria-label="Italic" disabled={preview}>
+          <em>I</em>
+        </button>
+        <button type="button" className="fmtbtn" onClick={heading} title="Heading" aria-label="Heading" disabled={preview}>
+          H
+        </button>
+        <button type="button" className="fmtbtn fmtbtn--wide" onClick={dots} title="Dot list" aria-label="Dot list" disabled={preview}>
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <circle cx="4" cy="5" r="1.6" fill="currentColor" />
+            <circle cx="4" cy="10" r="1.6" fill="currentColor" />
+            <circle cx="4" cy="15" r="1.6" fill="currentColor" />
+            <path d="M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          Dots
+        </button>
+        <div className="minitabs fmtbar__mode" role="tablist">
+          <button type="button" role="tab" aria-selected={!preview} onClick={() => setPreview(false)}>
+            Write
+          </button>
+          <button type="button" role="tab" aria-selected={preview} onClick={() => setPreview(true)}>
+            Preview
+          </button>
+        </div>
+      </div>
+      {preview ? (
+        <div className="tldr__body tldr__preview">{body.trim() ? renderMarkdown(body) : <p className="muted">Nothing to preview.</p>}</div>
+      ) : (
+        <textarea
+          ref={area}
+          className="notepad notepad--editor"
+          value={body}
+          maxLength={10_000}
+          placeholder={"Notes, links…\n\n- Use Dots for a dot list\n**bold**, *italic*, ## Heading"}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={onKey}
+          aria-label="Note"
+        />
+      )}
       <div className="addform__buttons">
         <button className="btn" type="submit" disabled={props.saving || (!title.trim() && !body.trim())}>
           {props.saving ? "Saving…" : "Save"}
@@ -83,7 +170,7 @@ export function Tldr() {
   };
 
   return (
-    <section className="page page--narrow">
+    <section className="page page--narrow page--tldr">
       <header className="page__head">
         <h1>TL;DR</h1>
         <p className="muted">Short notes on what matters right now.</p>
@@ -112,7 +199,7 @@ export function Tldr() {
                   {n.updatedAt ? dateFmt.format(new Date(n.updatedAt)) : ""}
                 </time>
               </header>
-              {n.body && <p className="tldr__body">{linkify(n.body)}</p>}
+              {n.body && <div className="tldr__body">{renderMarkdown(n.body)}</div>}
               {canEdit && (
                 <div className="tldr__tools">
                   <button className="linkbtn small" onClick={() => setEditing(n.id)}>
