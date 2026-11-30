@@ -142,7 +142,7 @@ export async function handleFriends(req: Request, env: Env, deps: { newId?: () =
 }
 
 const MAX_NOTES = 100;
-export const MAX_IMAGES_PER_NOTE = 12;
+export const MAX_IMAGES_PER_NOTE = 30;
 export const MAX_IMAGE_BYTES = 1_500_000;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 const IMAGE_ID = /^[0-9a-f]{32}$/;
