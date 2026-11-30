@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Dark-themed Lost Ark hub: raid guides, reset timers and character build links.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "vite",
