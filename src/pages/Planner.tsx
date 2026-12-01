@@ -88,10 +88,8 @@ function Row(props: {
         </button>
         <div className="activity__main">
           {props.title}
-          <span className="activity__meta">
-            {props.meta}
-            {props.metaExtra}
-          </span>
+          <span className="activity__meta">{props.meta}</span>
+          {props.metaExtra && <span className="activity__gold">{props.metaExtra}</span>}
         </div>
         <button className="iconbtn activity__remove" onClick={props.onRemove} aria-label={`Remove ${props.label}`} title="Remove">
           ×
@@ -372,7 +370,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               key={slot.raidId}
               label={raid.name}
               title={<RaidPicker char={char} slot={slot} onPick={(next) => setState((s) => setRaid(s, char.id, index, next))} />}
-              meta={`${mode.ilvl} · ${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "gate" : "gates"} · `}
+              meta={`${mode.ilvl} · ${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "gate" : "gates"}`}
               metaExtra={
                 earns ? (
                   <GoldRatio gained={goldTotal(g.gained)} available={goldTotal(g.available)} className="goldval--sm" />
@@ -387,7 +385,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
                   disabled={blocked}
                   onClick={() => setState((s) => setRaidGold(s, char.id, raid.id, !earns))}
                   aria-label={earns ? `Stop taking gold from ${raid.name}` : `Take gold from ${raid.name}`}
-                  data-tip={earns ? "Switch to bound" : "Switch to unbound"}
+                  data-tip="Switch gold"
                 >
                   <CoinIcon size={15} />
                 </button>

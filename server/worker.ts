@@ -7,7 +7,7 @@ import { onRequestGet as logs } from "../functions/api/logs";
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
 import { handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
-import { handleFriends, handleTldr, handleTldrImage } from "./social";
+import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
 import { handleTranslateImage } from "./translate";
 
 interface Fetcher {
@@ -33,6 +33,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/logs": { GET: (request) => logs({ request }) },
   "/api/friends": { "*": (req, env) => handleFriends(req, env) },
   "/api/tldr": { "*": (req, env) => handleTldr(req, env) },
+  "/api/guides": { "*": (req, env) => handleGuides(req, env) },
   "/api/tldr/translate": { POST: (req, env) => handleTranslateImage(req, env) },
   "/api/auth/config": { GET: (_req, env) => handleConfig(env) },
   "/api/auth/google": { POST: (req, env) => handleLogin(req, env) },

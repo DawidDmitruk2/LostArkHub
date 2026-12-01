@@ -3,6 +3,7 @@ import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import { characterGold, defaultState, loadPlanner, progressKey, rollover, rosterGold, type PlannerState } from "../lib/planner";
 import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration } from "../lib/resets";
+import { useAuth } from "../lib/auth";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
@@ -102,14 +103,16 @@ function RosterSummary({ now }: { now: Date }) {
 
 export function Home() {
   const now = useNow();
+  const { user } = useAuth();
   const s = RESET_SCHEDULE;
 
   return (
     <section className="page page--home">
-      <header className="page__head page__head--center">
-        <h1>Reset timers</h1>
-        <p className="muted">NA &amp; EU servers · shown in your local time</p>
+      <header className="page__head page__head--center home__welcome">
+        <h1>{user?.name ? `Welcome back, ${user.name.split(" ")[0]}!` : "Welcome to Lost Ark Hub"}</h1>
+        <p className="muted">Reset timers, your weekly raids and gold, raid guides and the latest news, all in one place.</p>
       </header>
+      <p className="home__timers small muted">Reset timers · NA &amp; EU · your local time</p>
       <div className="countdowns">
         <Countdown label="Daily reset" now={now} next={nextDailyReset(now, s)} />
         <Countdown label="Weekly reset" now={now} next={nextWeeklyReset(now, s)} />

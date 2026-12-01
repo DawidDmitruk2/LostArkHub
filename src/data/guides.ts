@@ -91,3 +91,21 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
   },
 ];
+
+/** A link as shown and stored on the Guides page (the owner can edit the list; see /api/guides). */
+export interface PageGuideLink {
+  title: string;
+  blurb: string;
+  url: string;
+}
+
+export interface PageGuideSection {
+  title: string;
+  links: PageGuideLink[];
+}
+
+/** The built-in list, used until the owner saves their own. */
+export const DEFAULT_GUIDES: PageGuideSection[] = GUIDE_SECTIONS.map((s) => ({
+  title: s.title,
+  links: s.links.map((l) => ({ title: l.title, blurb: l.blurb, url: guideUrl(l.key) })),
+}));

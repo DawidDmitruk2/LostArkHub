@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COOKIE, handleMe, type Env, type KV } from "./api";
 import type { GoogleUser } from "./google";
-import { handleFriends, handleTldr, handleTldrImage } from "./social";
+import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
 
 const ORIGIN = "https://hub.example";
 
@@ -175,5 +175,24 @@ describe("TL;DR images", () => {
     expect((await put([{ id: "n1", title: "t", body: "", images: [{ id: "bad" }] }])).status).toBe(400);
     await put([{ id: "n1", title: "t", body: "" }]);
     expect(kv.map.has(`tldrimg:${id}`)).toBe(false);
+  });
+});
+
+describe("Guides API", () => {
+  const owner = user("o1", { email: "owner@example.com" });
+  const other = user("x9");
+  const sections = [{ title: "Tools", links: [{ title: "Logs", blurb: "Clear logs", url: "https://lostark.nexus/logs" }] }];
+
+  it("anyone can read; only the owner can save, and only http(s) links", async () => {
+    const { env } = await setup([owner, other], { ADMIN_EMAILS: "owner@example.com" });
+    expect(await (await handleGuides(req("/api/guides", null), env)).json()).toEqual({ sections: null, updatedAt: null, canEdit: false });
+
+    const put = (as: GoogleUser, body: unknown) => handleGuides(req("/api/guides", as, { method: "PUT", body: JSON.stringify(body) }), env, { now: () => 0 });
+    expect((await put(other, { sections })).status).toBe(403);
+    expect((await put(owner, { sections: [{ title: "X", links: [{ title: "Bad", url: "javascript:alert(1)" }] }] })).status).toBe(400);
+    expect((await put(owner, { sections })).status).toBe(200);
+
+    const read = await (await handleGuides(req("/api/guides", owner), env)).json();
+    expect(read).toEqual({ sections, updatedAt: new Date(0).toISOString(), canEdit: true });
   });
 });
