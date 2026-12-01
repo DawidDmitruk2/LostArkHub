@@ -169,6 +169,8 @@ main > .page { flex: 0 0 auto; }
 }
 .field input:focus, .field select:focus, .search:focus { border-color: var(--gold); outline: none; }
 .field select option { background: var(--surface-solid); }
+/* A dropdown sizes the field to its own width (otherwise its arrow sticks out over the next field). */
+.field select { width: auto; min-width: 100%; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -1056,3 +1058,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .rolebtn--support { color: #4ade80; }
 .rolebtn--dps { color: #f87171; }
 .rolebtn:hover { background: rgb(255 255 255 / 0.06); }
+
+/* ---------- Planner: add a character, with the lostark.bible suggestion ---------- */
+.addform--newchar .field:has(select) { flex: 0 0 auto; }
+.addform--newchar .newchar__class { min-width: 168px; }
+.bibleprompt {
+  flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-radius: 10px;
+  border: 1px dashed rgb(127 176 255 / 0.45); background: rgb(127 176 255 / 0.07); font-size: 0.86rem; color: var(--text);
+}
+.bibleprompt.is-found { border-style: solid; border-color: rgb(95 208 138 / 0.4); background: var(--green-soft); }
+.bibleprompt__btn { padding: 4px 12px; font-size: 0.84rem; }

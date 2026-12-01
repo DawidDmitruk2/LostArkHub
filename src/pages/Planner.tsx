@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CLASSES } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import {
@@ -33,6 +34,7 @@ import {
   toggleAll,
   toggleGate,
   type Character,
+  type CharacterInfo,
   type PlannerState,
   type RaidSlot,
   type ResetKind,
@@ -424,35 +426,135 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
   );
 }
 
-function NewCharacterForm({ onAdd, onClose }: { onAdd: (name: string, ilvl?: number) => void; onClose: () => void }) {
+type NewCharacterInfo = { name: string } & CharacterInfo;
+
+/**
+ * Add one character by hand. Once a name is typed, it offers to pull the class, item level and combat power from
+ * lostark.bible; otherwise pick the class and type the item level yourself.
+ */
+function NewCharacterForm(props: { region?: RosterRegion; onAdd: (info: NewCharacterInfo) => void; onClose: () => void }) {
+  const [region, setRegion] = useState<RosterRegion>(props.region ?? "NA");
   const [name, setName] = useState("");
+  const [cls, setCls] = useState("");
   const [ilvl, setIlvl] = useState("");
+  const [lookup, setLookup] = useState<{ state: "idle" | "loading" | "found" | "missing" | "error"; for?: string; message?: string; member?: RosterMember }>({ state: "idle" });
   const n = Number(ilvl);
   const preview = Number.isFinite(n) && n > 0 ? PLANNER_RAIDS.filter((r) => !r.extreme && bestMode(r.id, n) >= 0).length : 0;
+  const typed = name.trim();
+  // The lookup result only applies to the name it was made for.
+  const found = lookup.state === "found" && lookup.for === `${region}:${typed.toLowerCase()}` ? lookup.member : undefined;
+
+  const pull = async () => {
+    if (!typed) return;
+    const key = `${region}:${typed.toLowerCase()}`;
+    setLookup({ state: "loading", for: key });
+    try {
+      const res = await fetch(`/api/character?region=${region}&name=${encodeURIComponent(typed)}`);
+      const body = (await res.json().catch(() => ({}))) as { character?: RosterMember; error?: string };
+      if (res.status === 404) return setLookup({ state: "missing", for: key, message: body.error });
+      if (!res.ok || !body.character) throw new Error(body.error ?? `Lookup failed (${res.status})`);
+      const c = body.character;
+      setName(c.name);
+      if (c.className) setCls(c.className);
+      if (c.ilvl) setIlvl(String(Math.floor(c.ilvl)));
+      setLookup({ state: "found", for: `${region}:${c.name.toLowerCase()}`, member: c });
+    } catch (e) {
+      setLookup({ state: "error", for: key, message: e instanceof Error ? e.message : "Lookup failed" });
+    }
+  };
+
+  const asked = lookup.for === `${region}:${typed.toLowerCase()}`;
+  const cp = found ? combatPowerFor(found) : null;
+
   return (
     <form
-      className="addform"
+      className="addform addform--newchar"
       onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim()) onAdd(name, n > 0 ? n : undefined);
+        if (!typed) return;
+        props.onAdd({
+          name: typed,
+          ...(cls ? { className: cls } : {}),
+          ...(n > 0 ? { ilvl: n } : {}),
+          ...(found?.combatPower && found.className === cls ? { combatPower: found.combatPower } : {}),
+          ...(found?.cpByRole && found.className === cls ? { cpByRole: found.cpByRole } : {}),
+          ...(found?.role && found.className === cls ? { role: found.role } : {}),
+        });
       }}
     >
+      <label className="field">
+        <span className="small muted">Region</span>
+        <select value={region} onChange={(e) => setRegion(e.target.value as RosterRegion)}>
+          {ROSTER_REGIONS.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="field field--grow">
         <span className="small muted">Name</span>
         <input autoFocus maxLength={24} placeholder="Character name" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="field">
+        <span className="small muted">Class</span>
+        <select className="newchar__class" value={cls} onChange={(e) => setCls(e.target.value)}>
+          <option value="">Pick a class</option>
+          {[...CLASSES]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+        </select>
       </label>
       <label className="field">
         <span className="small muted">Item level</span>
         <input inputMode="numeric" placeholder="e.g. 1730" value={ilvl} onChange={(e) => setIlvl(e.target.value.replace(/[^\d.]/g, ""))} />
       </label>
       <div className="addform__buttons">
-        <button className="btn" type="submit" disabled={!name.trim()}>
+        <button className="btn" type="submit" disabled={!typed}>
           Add
         </button>
-        <button className="btn btn--ghost" type="button" onClick={onClose}>
+        <button className="btn btn--ghost" type="button" onClick={props.onClose}>
           Cancel
         </button>
       </div>
+
+      {typed.length >= 2 && (
+        <div className={`bibleprompt ${found ? "is-found" : ""}`} role="status">
+          {found ? (
+            <>
+              <span>
+                ✓ Filled from lostark.bible: <strong>{found.name}</strong> · {found.className} · {Math.floor(found.ilvl)}
+              </span>
+              {cp && <CombatPowerValue cp={cp} />}
+            </>
+          ) : asked && lookup.state === "loading" ? (
+            <span>Looking up {typed} on lostark.bible…</span>
+          ) : asked && lookup.state === "missing" ? (
+            <span>{lookup.message ?? `${typed} isn't on lostark.bible yet`}. Pick the class and item level above instead.</span>
+          ) : asked && lookup.state === "error" ? (
+            <span>
+              Couldn't reach lostark.bible right now. Pick the class and item level above instead.{" "}
+              <button type="button" className="linkbtn" onClick={() => void pull()}>
+                Try again
+              </button>
+            </span>
+          ) : (
+            <>
+              <span>
+                Pull <strong>{typed}</strong>'s class, item level and combat power from lostark.bible?
+              </span>
+              <button type="button" className="btn btn--ghost bibleprompt__btn" onClick={() => void pull()}>
+                Look up
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       <p className="muted small addform__hint">
         {preview ? "The top 3 raids for this item level are added automatically. You can change them later." : "Enter an item level to get raids picked automatically."}
       </p>
@@ -784,9 +886,10 @@ export function Planner() {
 
       {panel === "add" && (
         <NewCharacterForm
+          region={state.region}
           onClose={() => setPanel("none")}
-          onAdd={(name, ilvl) => {
-            setState((s) => addCharacter(s, newCharacter(uid(), name, { ilvl })));
+          onAdd={({ name, ...info }) => {
+            setState((s) => addCharacter(s, newCharacter(uid(), name, info)));
             setPanel("none");
           }}
         />

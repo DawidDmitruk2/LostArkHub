@@ -99,3 +99,46 @@ describe("combat power per role", () => {
     expect(parseCharacterCp({ nodes: [] })).toBeNull();
   });
 });
+
+describe("single character lookup", () => {
+  const encode = (root: unknown): unknown[] => {
+    const out: unknown[] = [];
+    const put = (v: unknown): number => {
+      const i = out.length;
+      out.push(null);
+      if (Array.isArray(v)) out[i] = v.map(put);
+      else if (v && typeof v === "object") out[i] = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, put(x)]));
+      else out[i] = v;
+      return i;
+    };
+    put(root);
+    return out;
+  };
+
+  it("follows the capitalisation redirect and reads class, item level and per-role combat power", async () => {
+    const { fetchCharacter } = await import("./roster");
+    const urls: string[] = [];
+    const f = (async (url: string) => {
+      urls.push(url);
+      if (url.includes("/bardy/")) return new Response(JSON.stringify({ type: "redirect", location: "/character/NA/Bardy" }));
+      return new Response(
+        JSON.stringify({ nodes: [{ data: encode({ header: { class: "bard", ilvl: 1745.83, combatPower: { id: 2, score: 1812.72 }, maxCombatPower: { id: 1, score: 3758.78 } } }) }] }),
+      );
+    }) as typeof fetch;
+    expect(await fetchCharacter("NA", "bardy", f)).toEqual({
+      name: "Bardy",
+      className: "Bard",
+      ilvl: 1745.83,
+      combatPower: { score: 1812.72, support: true },
+      cpByRole: { support: 1812.72, dps: 3758.78 },
+      role: "support",
+    });
+    expect(urls[1]).toBe("https://lostark.bible/character/NA/Bardy/__data.json");
+  });
+
+  it("returns null for a character lostark.bible doesn't know", async () => {
+    const { fetchCharacter } = await import("./roster");
+    const f = (async () => new Response(JSON.stringify({ nodes: [{ data: encode({ header: null }) }] }))) as unknown as typeof fetch;
+    expect(await fetchCharacter("NA", "Nobody", f)).toBeNull();
+  });
+});
