@@ -5,13 +5,13 @@
   "main": "server/worker.ts",
   "compatibility_date": "2026-10-01",
 
-  // Vite builds the site into dist/. /api/* runs the Worker; every other path is served as a
+  // Vite builds the site into dist/. /api/* and /share/* (link previews) run the Worker; every other path is served as a
   // static file, with unknown paths falling back to index.html for the client-side router.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/share/*"]
   },
 
   // Rate limits (Cloudflare's built-in limiter, no dashboard setup needed). See server/worker.ts for what each covers.
