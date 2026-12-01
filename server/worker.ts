@@ -6,7 +6,7 @@ import { balance, streams } from "../functions/api/feeds";
 import { onRequestGet as logs } from "../functions/api/logs";
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
-import { handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
+import { COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
 import { handleDiscordCallback, handleDiscordStart } from "./discord";
 import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
 import { handleTranslateImage } from "./translate";
@@ -19,8 +19,40 @@ interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+/** Cloudflare's built-in rate limiter (the `ratelimits` bindings in wrangler.jsonc). */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface WorkerEnv extends Env {
   ASSETS: Fetcher;
+  /** Saves and edits (any non-GET /api request): 30 per minute per signed-in user, or per IP when signed out. */
+  WRITE_LIMITER?: RateLimiter;
+  /** Lookups that call other sites (lostark.bible, sign-in redirects): 20 per minute per IP. */
+  LOOKUP_LIMITER?: RateLimiter;
+}
+
+const LOOKUP_PATHS = new Set(["/api/roster", "/api/logs", "/api/auth/google/start", "/api/auth/discord/start", "/api/auth/discord/callback"]);
+
+function cookieValue(req: Request, name: string): string | null {
+  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return v.join("=") || null;
+  }
+  return null;
+}
+
+/** Which limiter (and key) a request counts against, or null when it isn't limited. */
+export function limitFor(req: Request, path: string, env: WorkerEnv): { limiter: RateLimiter; key: string } | null {
+  const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    if (!env.WRITE_LIMITER) return null;
+    // Limit per account when signed in, so people sharing an IP don't block each other.
+    const session = cookieValue(req, COOKIE);
+    return { limiter: env.WRITE_LIMITER, key: session ? `s:${session.slice(0, 16)}` : `ip:${ip}` };
+  }
+  if (LOOKUP_PATHS.has(path) && env.LOOKUP_LIMITER) return { limiter: env.LOOKUP_LIMITER, key: `ip:${ip}` };
+  return null;
 }
 
 type Handler = (req: Request, env: WorkerEnv, ctx: ExecutionContext) => Response | Promise<Response>;
@@ -52,6 +84,12 @@ const json = (body: unknown, status: number, headers: Record<string, string> = {
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/api/")) {
+      const rule = limitFor(request, pathname.replace(/\/+$/, ""), env);
+      if (rule && !(await rule.limiter.limit({ key: rule.key })).success) {
+        return json({ error: "Too many requests. Please wait a minute and try again." }, 429, { "retry-after": "60", "cache-control": "no-store" });
+      }
+    }
     if (pathname.startsWith("/api/tldr/images")) return handleTldrImage(request, env);
     const route = ROUTES[pathname.replace(/\/+$/, "")];
     if (route) {
