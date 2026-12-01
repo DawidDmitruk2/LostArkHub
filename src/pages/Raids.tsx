@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { CoinIcon, fmtGold } from "../components/Gold";
+import { modeGold, raidById } from "../data/plannerRaids";
 import { RAID_GUIDES, type RaidGuide } from "../data/raids";
 import { linkHandler } from "../lib/router";
 
@@ -6,6 +8,7 @@ type Mode = "hard" | "nightmare";
 
 function Guide({ raid }: { raid: RaidGuide }) {
   const [mode, setMode] = useState<Mode>("hard");
+  const gold = (raidById(raid.slug)?.modes ?? []).slice(0, 3).map((m) => modeGold(m));
   return (
     <article className="guide">
       <header className="guide__head">
@@ -14,20 +17,28 @@ function Guide({ raid }: { raid: RaidGuide }) {
           <h2>{raid.name}</h2>
           <p className="muted">{raid.intro}</p>
         </div>
-        <dl className="ilvls">
-          <div>
-            <dt>Normal</dt>
-            <dd>{raid.ilvl.normal}</dd>
-          </div>
-          <div className={mode === "hard" ? "is-on" : ""}>
-            <dt>{raid.labels.hard}</dt>
-            <dd>{raid.ilvl.hard}</dd>
-          </div>
-          <div className={mode === "nightmare" ? "is-on is-nm" : ""}>
-            <dt>{raid.labels.nightmare}</dt>
-            <dd>{raid.ilvl.nightmare}</dd>
-          </div>
-        </dl>
+        <div className="ilvls__wrap">
+          <dl className="ilvls">
+            {(["normal", "hard", "nightmare"] as const).map((key, i) => {
+              const label = key === "normal" ? "Normal" : raid.labels[key];
+              const on = key === "hard" ? mode === "hard" : key === "nightmare" ? mode === "nightmare" : false;
+              const g = gold[i];
+              return (
+                <div key={key} className={on ? `is-on ${key === "nightmare" ? "is-nm" : ""}` : ""}>
+                  <dt>{label}</dt>
+                  <dd>{raid.ilvl[key]}</dd>
+                  {g && (
+                    <dd className="ilvls__gold" title={g.bound ? `${fmtGold(g.unbound)} unbound + ${fmtGold(g.bound)} bound` : "All unbound (tradable)"}>
+                      <CoinIcon size={12} />
+                      {fmtGold(g.bound + g.unbound)}
+                    </dd>
+                  )}
+                  {g && g.bound > 0 && <dd className="ilvls__bound">{g.unbound === 0 ? "all bound" : `${fmtGold(g.bound)} bound`}</dd>}
+                </div>
+              );
+            })}
+          </dl>
+        </div>
       </header>
 
       <div className="segmented" role="tablist" aria-label="Difficulty">

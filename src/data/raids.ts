@@ -45,7 +45,6 @@ export const RAID_GUIDES: RaidGuide[] = [
       "Revives are unlimited, but you can only revive 10 seconds after dying. If the whole party is down at once it's a wipe.",
       "Monster type Humanoid, weak to Dark. Both bosses can be taunted.",
       "Depleting the purple stagger bar gives a long damage window. Save burst for it.",
-      "Gold: 40,000 for Level 2, 50,000 for Level 3 (whole raid).",
     ],
     nightmareGeneral: [
       "Item level 1750 (Level 2 is 1720).",

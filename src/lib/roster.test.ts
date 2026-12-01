@@ -16,10 +16,14 @@ const sample = {
         "Alt",
         "devil_hunter_female",
         1701.6666,
-        { id: 3, name: 8, class: 9, ilvl: 10 },
+        { id: 3, name: 8, class: 9, ilvl: 10, combatPower: 11, combatPowerIsEstimate: 13 },
         "Main",
         "demonic",
         1805,
+        { id: 12, score: 14 },
+        2,
+        true,
+        3758.78,
       ],
       uses: { parent: 1 },
     },
@@ -30,7 +34,7 @@ describe("parseRoster", () => {
   it("resolves members, maps class ids and sorts by item level", () => {
     expect(parseRoster(sample)).toEqual({
       members: [
-        { name: "Main", className: "Shadowhunter", ilvl: 1805 },
+        { name: "Main", className: "Shadowhunter", ilvl: 1805, combatPower: { score: 3758.78, support: true, estimate: true } },
         { name: "Alt", className: "Gunslinger", ilvl: 1701.6666 },
       ],
     });

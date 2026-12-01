@@ -15,6 +15,8 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   /** Comma-separated Google account emails allowed to edit site-wide content (the TL;DR page). */
   ADMIN_EMAILS?: string;
+  /** Google Cloud API key (Vision + Translation) used to translate Korean text in TL;DR images. Set as a secret. */
+  GOOGLE_TRANSLATE_KEY?: string;
 }
 
 export interface Deps {
