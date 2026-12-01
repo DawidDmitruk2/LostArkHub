@@ -482,7 +482,7 @@ function NewCharacterForm(props: { region?: RosterRegion; onAdd: (info: NewChara
         });
       }}
     >
-      <label className="field">
+      <label className="field field--region">
         <span className="small muted">Region</span>
         <select value={region} onChange={(e) => setRegion(e.target.value as RosterRegion)}>
           {ROSTER_REGIONS.map((r) => (
@@ -496,9 +496,9 @@ function NewCharacterForm(props: { region?: RosterRegion; onAdd: (info: NewChara
         <span className="small muted">Name</span>
         <input autoFocus maxLength={24} placeholder="Character name" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <label className="field">
+      <label className="field field--class">
         <span className="small muted">Class</span>
-        <select className="newchar__class" value={cls} onChange={(e) => setCls(e.target.value)}>
+        <select value={cls} onChange={(e) => setCls(e.target.value)}>
           <option value="">Pick a class</option>
           {[...CLASSES]
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -509,7 +509,7 @@ function NewCharacterForm(props: { region?: RosterRegion; onAdd: (info: NewChara
             ))}
         </select>
       </label>
-      <label className="field">
+      <label className="field field--ilvl">
         <span className="small muted">Item level</span>
         <input inputMode="numeric" placeholder="e.g. 1730" value={ilvl} onChange={(e) => setIlvl(e.target.value.replace(/[^\d.]/g, ""))} />
       </label>
@@ -619,7 +619,7 @@ function RosterImport(props: {
   return (
     <div className="roster card">
       <form className="addform" onSubmit={lookup}>
-        <label className="field">
+        <label className="field field--region">
           <span className="small muted">Region</span>
           <select value={region} onChange={(e) => setRegion(e.target.value as RosterRegion)}>
             {ROSTER_REGIONS.map((r) => (

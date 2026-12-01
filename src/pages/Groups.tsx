@@ -7,6 +7,8 @@ import { periodsNow, useFriends } from "../lib/friends";
 import { blockReason, loadGroups, memberIsSupport, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
 import { canSwitchRole, loadPlanner, raidsLeft, roleOf, rollover, type PlannerState } from "../lib/planner";
 import { RoleToggle } from "../components/RoleToggle";
+import { ShareDialog } from "../components/ShareDialog";
+import { getValue } from "../lib/store";
 import { useStored } from "../lib/store";
 
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -229,10 +231,34 @@ function Slot(props: {
   );
 }
 
+const ShareIcon = (
+  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+    <circle cx="15" cy="4.5" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    <circle cx="5" cy="10" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    <circle cx="15" cy="15.5" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    <path d="M7 9 13 5.6M7 11l6 3.4" stroke="currentColor" strokeWidth="1.6" />
+  </svg>
+);
+
+/** What a share link saves: the groups plus the lostark.bible region (from the planner) for the name links. */
+const sharePayload = (groups: RaidGroup[]) => ({
+  region: (getValue("planner") as { region?: string } | undefined)?.region === "CE" ? "CE" : "NA",
+  // Only what the shared page shows: no friend codes or where a player came from.
+  groups: groups.map((g) => ({
+    raidId: g.raidId,
+    mode: g.mode,
+    size: g.size,
+    title: g.title,
+    when: g.when,
+    slots: g.slots.map((m) => (m ? { name: m.name, className: m.className, ilvl: m.ilvl, role: memberIsSupport(m) ? "support" : canSwitchRole(m.className) ? "dps" : undefined } : null)),
+  })),
+});
+
 function GroupCard(props: {
   group: RaidGroup;
   onChange: (g: RaidGroup) => void;
   onDelete: () => void;
+  onShare: () => void;
   onDragStart: StartDrag;
   drag: { from: SlotRef; over: SlotRef | null } | null;
 }) {
@@ -263,6 +289,9 @@ function GroupCard(props: {
         <span className={`charcard__count ${filled === group.size ? "is-done" : ""}`}>
           {filled}/{group.size}
         </span>
+        <button className="iconbtn groupcard__share" onClick={props.onShare} aria-label="Share this group" title="Share this group">
+          {ShareIcon}
+        </button>
         <button className="iconbtn" onClick={onDelete} aria-label="Delete group" title="Delete group">
           ×
         </button>
@@ -322,6 +351,7 @@ export function Groups() {
 
   const [drag, setDrag] = useState<{ from: SlotRef; member: GroupMember; over: SlotRef | null; x: number; y: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<{ title: string; payload: unknown } | null>(null);
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
 
@@ -374,7 +404,12 @@ export function Groups() {
 
   return (
     <section className="page">
-      <header className="page__head">
+      <header className="page__head groups__head">
+        {groups.length > 0 && (
+          <button className="btn btn--ghost groups__shareall" onClick={() => setSharing({ title: "Share all raid groups", payload: sharePayload(groups) })}>
+            {ShareIcon} Share all
+          </button>
+        )}
         <h1>Raid groups</h1>
         <p className="muted">
           Plan 4- or 8-player groups from your roster, your friends' rosters, or any name you type in. One character per roster in each
@@ -391,6 +426,7 @@ export function Groups() {
             onDelete={() => setGroups((gs) => gs.filter((x) => x.id !== g.id))}
             onDragStart={startDrag}
             drag={drag}
+            onShare={() => setSharing({ title: `Share ${g.title || raidById(g.raidId)?.name || "group"}`, payload: sharePayload([g]) })}
           />
         ))}
         <button className="bigplus" onClick={() => setCreating(true)} aria-label="New raid group" title="New raid group">
@@ -400,6 +436,7 @@ export function Groups() {
       </div>
 
       {creating && <NewGroupDialog onCreate={create} onClose={() => setCreating(false)} />}
+      {sharing && <ShareDialog title={sharing.title} payload={sharing.payload} onClose={() => setSharing(null)} />}
       {drag && (
         <div className="dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
           <span className={`dot ${memberIsSupport(drag.member) ? "dot--support" : ""}`} />
