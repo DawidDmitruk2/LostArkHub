@@ -27,13 +27,13 @@ describe("routing", () => {
     expect(html).toMatch(/aria-current="page"[^>]*>Raids</);
   });
 
-  it("has an Extras menu with the group planner, TL;DR and notepad", () => {
+  it("has an Extras menu with the group planner and notepad", () => {
     const html = render("/extras/notepad");
     expect(html).toMatch(/aria-current="page"[^>]*>Extras/);
-    for (const path of ["/extras/groups", "/extras/tldr", "/extras/notepad"]) expect(html).toContain(`href="${path}"`);
+    for (const path of ["/extras/groups", "/extras/notepad"]) expect(html).toContain(`href="${path}"`);
+    expect(html).not.toContain('href="/extras/tldr"');
     expect(html).toContain('aria-label="Notepad"');
     expect(render("/extras/groups")).toContain("New raid group");
-    expect(render("/extras/tldr")).toContain("Short notes of the latest news");
   });
 
   it("guides link to Lost Ark Nexus", () => {
@@ -41,8 +41,11 @@ describe("routing", () => {
     for (const s of GUIDE_SECTIONS) for (const l of s.links) expect(html).toContain(`href="${guideUrl(l.key)}"`);
   });
 
-  it("news has official, Korea livestream and balance tabs", () => {
-    for (const path of ["/news", "/news/korea-live", "/news/balance"]) {
+  it("news has official, Korea livestream, TL;DR and balance tabs", () => {
+    expect(render("/news")).toMatch(/Korea livestreams<\/a><a href="\/news\/tldr"/);
+    expect(render("/news/tldr")).toContain("Short notes of the latest news");
+    expect(render("/extras/tldr")).toContain("Short notes of the latest news");
+    for (const path of ["/news", "/news/korea-live", "/news/tldr", "/news/balance"]) {
       const html = render(path);
       expect(html).toContain('href="/news/korea-live"');
       expect(html).toMatch(new RegExp(`href="${path}"[^>]*aria-current="page"`));
@@ -64,6 +67,10 @@ describe("routing", () => {
     const html = render("/planner");
     expect(html).toContain("No characters yet");
     expect(html).toContain("Import roster");
+  });
+
+  it("raid guides show the gold for each difficulty under the item levels", () => {
+    expect(render("/raids/serca")).toMatch(/ilvls__gold[^>]*>.*54,000/);
   });
 
   it("renders a raid guide per slug and defaults to the first", () => {

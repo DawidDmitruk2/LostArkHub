@@ -21,11 +21,11 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
   <tr>
     <td width="50%" valign="top">
       <h3>⏳ Home: reset timers</h3>
-      Live countdowns to the <b>daily</b> (10:00 UTC) and <b>weekly</b> (Wednesday) reset for NA &amp; EU, with progress rings, shown in your own timezone.
+      Live countdowns to the <b>daily</b> (10:00 UTC) and <b>weekly</b> (Wednesday) reset for NA &amp; EU, shown in your own timezone, plus a quick look at your roster.
     </td>
     <td width="50%" valign="top">
       <h3>✅ Planner: raid checklist</h3>
-      Tick off raids gate by gate for every character on your roster, or <b>sync clears from public lostark.bible logs</b>. Add your own weekly or daily activities. Everything <b>clears itself at reset</b>.
+      Tick off raids gate by gate for every character on your roster, or <b>sync clears from public lostark.bible logs</b>. Track <b>gold per raid, per character and for the whole roster</b>, split into bound and unbound gold, and pick which 3 raids pay gold. Add your own weekly or daily activities. Everything <b>clears itself at reset</b>.
     </td>
   </tr>
   <tr>
@@ -41,7 +41,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
   <tr>
     <td width="50%" valign="top">
       <h3>📰 News: straight from the source</h3>
-      The latest posts from <b>playlostark.com</b>, plus tabs for the latest <b>Korean livestreams</b> and <b>balance patches</b>.
+      The latest posts from <b>playlostark.com</b>, plus tabs for the latest <b>Korean livestreams</b>, short <b>TL;DR</b> notes and <b>balance patches</b>.
     </td>
     <td width="50%" valign="top">
       <h3>🔐 Sign in with Google</h3>
@@ -55,7 +55,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
     </td>
     <td width="50%" valign="top">
       <h3>📚 Guides &amp; extras</h3>
-      System guides from <b>Lost Ark Nexus</b>, a <b>raid group planner</b> for 4- and 8-player groups, a TL;DR page and a personal notepad.
+      System guides from <b>Lost Ark Nexus</b>, a <b>raid group planner</b> for 4- and 8-player groups and a personal notepad.
     </td>
   </tr>
 </table>
@@ -77,5 +77,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
 ---
 
 <div align="center">
+<sub>TL;DR image translation needs a Google Cloud API key with the Vision and Translation APIs enabled: <code>wrangler secret put GOOGLE_TRANSLATE_KEY</code>.</sub>
+
 <sub>Fan-made, not affiliated with Smilegate RPG or Amazon Games. Guides summarised from Maxroll and Lost Ark Nexus; news from playlostark.com.</sub>
 </div>

@@ -9,7 +9,10 @@ import {
   addRaid,
   applyClears,
   bestMode,
+  characterGold,
   defaultState,
+  goldRaidCount,
+  GOLD_RAIDS,
   importCharacters,
   loadPlanner,
   newCharacter,
@@ -19,7 +22,10 @@ import {
   removeRaid,
   renameCharacter,
   rollover,
+  rosterGold,
   setRaid,
+  setRaidGold,
+  slotGold,
   toggleAll,
   toggleGate,
   type Character,
@@ -27,7 +33,8 @@ import {
   type RaidSlot,
   type ResetKind,
 } from "../lib/planner";
-import { clearsSince, type LogsPayload } from "../lib/logs";
+import { CoinIcon, CombatPowerValue, GoldRatio, fmtGold, goldTotal } from "../components/Gold";
+import { clearModesSince, clearsSince, type LogsPayload } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
@@ -57,6 +64,10 @@ function Row(props: {
   label: string;
   title: ReactNode;
   meta: string;
+  /** Extra content after the meta text (gold amount). */
+  metaExtra?: ReactNode;
+  /** Buttons shown before the remove button (gold toggle). */
+  aside?: ReactNode;
   gates: number;
   done: number[];
   onGate: (g: number) => void;
@@ -77,8 +88,12 @@ function Row(props: {
         </button>
         <div className="activity__main">
           {props.title}
-          <span className="activity__meta">{props.meta}</span>
+          <span className="activity__meta">
+            {props.meta}
+            {props.metaExtra}
+          </span>
         </div>
+        {props.aside}
         <button className="iconbtn activity__remove" onClick={props.onRemove} aria-label={`Remove ${props.label}`} title="Remove">
           ×
         </button>
@@ -279,6 +294,8 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
     ...char.extras.map((a) => ({ id: a.id, gates: activityGates(a) })),
   ];
   const finished = items.filter((i) => gatesOf(i.id).length >= i.gates).length;
+  const gold = characterGold(state, char);
+  const goldFull = goldRaidCount(char) >= GOLD_RAIDS;
 
   return (
     <article className="charcard">
@@ -305,7 +322,20 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               {char.name}
             </h2>
           )}
-          <p className="muted small">{[char.className, char.ilvl && `${char.ilvl} ilvl`].filter(Boolean).join(" · ") || "No item level set"}</p>
+          <p className="muted small charcard__info">
+            <span>{[char.className, char.ilvl && `${char.ilvl} ilvl`].filter(Boolean).join(" · ") || "No item level set"}</span>
+            {char.combatPower && <CombatPowerValue cp={char.combatPower} />}
+          </p>
+          {goldTotal(gold.available) > 0 && (
+            <p className="charcard__gold small" title={`Unbound ${fmtGold(gold.gained.unbound)} / ${fmtGold(gold.available.unbound)} · Bound ${fmtGold(gold.gained.bound)} / ${fmtGold(gold.available.bound)}`}>
+              <CoinIcon />
+              <GoldRatio gained={goldTotal(gold.gained)} available={goldTotal(gold.available)} />
+              <span className="charcard__split muted">
+                Unbound {fmtGold(gold.gained.unbound)}
+                {gold.available.bound > 0 && <> · Bound {fmtGold(gold.gained.bound)}</>}
+              </span>
+            </p>
+          )}
         </div>
         <span className={`charcard__count ${items.length && finished === items.length ? "is-done" : ""}`}>
           {finished}/{items.length}
@@ -325,12 +355,41 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           const raid = raidById(slot.raidId);
           if (!raid) return null;
           const mode = raid.modes[slot.mode] ?? raid.modes[0];
+          const earns = slot.gold !== false;
+          const g = slotGold(state, char.id, slot);
+          const blocked = !earns && goldFull && !raid.extreme;
+          const full = mode.gold.reduce((a, b) => a + b, 0);
           return (
             <Row
               key={slot.raidId}
               label={raid.name}
               title={<RaidPicker char={char} slot={slot} onPick={(next) => setState((s) => setRaid(s, char.id, index, next))} />}
-              meta={`${mode.ilvl} · ${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "gate" : "gates"}`}
+              meta={`${mode.ilvl} · ${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "gate" : "gates"} · `}
+              metaExtra={
+                earns ? (
+                  <GoldRatio gained={goldTotal(g.gained)} available={goldTotal(g.available)} className="goldval--sm" />
+                ) : (
+                  <span className="goldval goldval--off">no gold</span>
+                )
+              }
+              aside={
+                <button
+                  className={`goldbtn ${earns ? "is-on" : ""}`}
+                  aria-pressed={earns}
+                  disabled={blocked}
+                  onClick={() => setState((s) => setRaidGold(s, char.id, raid.id, !earns))}
+                  aria-label={earns ? `Stop taking gold from ${raid.name}` : `Take gold from ${raid.name}`}
+                  title={
+                    earns
+                      ? `Gold raid: ${fmtGold(full)} gold${mode.bound ? ` (${Math.round(mode.bound * 100)}% bound)` : ""}. Click to take no gold.`
+                      : blocked
+                        ? `Already ${GOLD_RAIDS} gold raids. Turn gold off on another raid first.`
+                        : `No gold from this raid. Click to take ${fmtGold(full)} gold.`
+                  }
+                >
+                  <CoinIcon size={15} />
+                </button>
+              }
               gates={raid.gates}
               done={gatesOf(raid.id)}
               onGate={(g) => setState((s) => toggleGate(s, char.id, raid.id, g))}
@@ -526,6 +585,7 @@ function RosterImport(props: {
                     {[m.className, Math.floor(m.ilvl)].filter(Boolean).join(" · ")}
                     {have.has(m.name.toLowerCase()) && " · added"}
                   </span>
+                  {m.combatPower && <CombatPowerValue cp={m.combatPower} />}
                 </label>
               </li>
             ))}
@@ -573,20 +633,36 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
         const since = currentPeriods(new Date()).weekly;
         const byName = new Map(Object.entries(body.results).map(([n, r]) => [n.toLowerCase(), r]));
         const clears: Record<string, Record<string, number[]>> = {};
+        const modes: Record<string, Record<string, string>> = {};
         const misses: string[] = [];
         let added = 0;
+        let raidsAdded = 0;
         setState((s) => {
           for (const c of s.characters) {
             const r = byName.get(c.name.toLowerCase());
             if (!r || "error" in r) misses.push(c.name);
-            else clears[c.id] = clearsSince(r.logs, since);
+            else {
+              clears[c.id] = clearsSince(r.logs, since);
+              modes[c.id] = clearModesSince(r.logs, since);
+            }
           }
-          const out = applyClears({ ...s, region }, clears);
+          const out = applyClears({ ...s, region }, clears, modes);
           added = out.added;
+          raidsAdded = out.raidsAdded;
           return out.state;
         });
         setStatus({
-          message: added ? `Marked ${added} gate${added === 1 ? "" : "s"} done from lostark.bible logs.` : quiet ? undefined : "Up to date. No new clears in the logs since reset.",
+          message:
+            added || raidsAdded
+              ? [
+                  added && `Marked ${added} gate${added === 1 ? "" : "s"} done from lostark.bible logs.`,
+                  raidsAdded && `Added ${raidsAdded} cleared raid${raidsAdded === 1 ? "" : "s"} that ${raidsAdded === 1 ? "wasn't" : "weren't"} on the list.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+              : quiet
+                ? undefined
+                : "Up to date. No new clears in the logs since reset.",
           misses: misses.length && !quiet ? misses : undefined,
         });
       } catch (err) {
@@ -626,6 +702,33 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
           {status.misses && <span className="muted"> No public logs for {status.misses.join(", ")}.</span>}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Roster-wide gold this week: total, plus unbound (tradable) and bound gold as their own stats. */
+export function GoldSummary({ state, compact }: { state: PlannerState; compact?: boolean }) {
+  const g = rosterGold(state);
+  const stats = [
+    { key: "total", label: "Gold gained", gained: goldTotal(g.gained), available: goldTotal(g.available) },
+    { key: "unbound", label: "Unbound gold", gained: g.gained.unbound, available: g.available.unbound },
+    { key: "bound", label: "Bound gold", gained: g.gained.bound, available: g.available.bound },
+  ];
+  return (
+    <div className={`goldstats ${compact ? "goldstats--compact" : ""}`}>
+      {stats.map((s) => (
+        <div key={s.key} className={`goldstat goldstat--${s.key}`}>
+          <p className="goldstat__label">
+            <CoinIcon /> {s.label}
+          </p>
+          <p className="goldstat__value">
+            <GoldRatio gained={s.gained} available={s.available} />
+          </p>
+          <div className="goldstat__bar" aria-hidden="true">
+            <span style={{ width: `${s.available ? Math.min(100, (s.gained / s.available) * 100) : 0}%` }} />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -690,6 +793,8 @@ export function Planner() {
           }}
         />
       )}
+
+      {state.characters.length > 0 && <GoldSummary state={state} />}
 
       {state.characters.length === 0 ? (
         <div className="card planner__empty">

@@ -3,6 +3,7 @@ import snapshot from "../data/news-snapshot.json";
 import { KR_YOUTUBE_STREAMS, MAXROLL_NEWS, type BalancePatch, type FeedPayload, type Video } from "../lib/feeds";
 import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
+import { Tldr } from "./Tldr";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const fmtDate = (iso: string) => (iso ? dateFmt.format(new Date(`${iso}T12:00:00Z`)) : "");
@@ -216,13 +217,16 @@ function BalancePatches() {
 const NEWS_TABS = [
   { path: "/news", label: "Official news" },
   { path: "/news/korea-live", label: "Korea livestreams" },
+  { path: "/news/tldr", label: "TL;DR" },
   { path: "/news/balance", label: "Balance patches" },
 ];
+
+export const NEWS_PATHS = NEWS_TABS.map((t) => t.path);
 
 export function News({ path = "/news" }: { path?: string }) {
   const tab = NEWS_TABS.find((t) => t.path === path) ?? NEWS_TABS[0];
   return (
-    <section className="page">
+    <section className={`page ${tab.path === "/news/tldr" ? "page--tldrtab" : ""}`}>
       <header className="page__head">
         <h1>News</h1>
       </header>
@@ -233,7 +237,15 @@ export function News({ path = "/news" }: { path?: string }) {
           </a>
         ))}
       </nav>
-      {tab.path === "/news/korea-live" ? <KoreaLive /> : tab.path === "/news/balance" ? <BalancePatches /> : <OfficialNews />}
+      {tab.path === "/news/korea-live" ? (
+        <KoreaLive />
+      ) : tab.path === "/news/tldr" ? (
+        <Tldr embedded />
+      ) : tab.path === "/news/balance" ? (
+        <BalancePatches />
+      ) : (
+        <OfficialNews />
+      )}
     </section>
   );
 }

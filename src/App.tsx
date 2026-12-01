@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Account } from "./components/Account";
 import { Starfield } from "./components/Starfield";
 import { linkHandler, usePath } from "./lib/router";
@@ -7,11 +7,10 @@ import { Friends } from "./pages/Friends";
 import { Groups } from "./pages/Groups";
 import { Guides } from "./pages/Guides";
 import { Home } from "./pages/Home";
-import { News } from "./pages/News";
+import { NEWS_PATHS, News } from "./pages/News";
 import { Notepad } from "./pages/Notepad";
 import { Planner } from "./pages/Planner";
 import { Raids } from "./pages/Raids";
-import { Tldr } from "./pages/Tldr";
 
 const TABS = [
   { path: "/", label: "Home" },
@@ -24,12 +23,12 @@ const TABS = [
 
 const EXTRAS = [
   { path: "/extras/groups", label: "Raid group planner", hint: "Build 4- or 8-player groups" },
-  { path: "/extras/tldr", label: "TL;DR", hint: "TL;DR of latest news" },
   { path: "/extras/notepad", label: "Notepad", hint: "Your own notes and links" },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
   "/friends": "Friends",
+  "/news/tldr": "TL;DR",
   ...Object.fromEntries(EXTRAS.map((e) => [e.path, e.label])),
 };
 
@@ -39,10 +38,11 @@ function Page({ path }: { path: string }) {
   if (path === "/raids" || path.startsWith("/raids/")) return <Raids slug={path.split("/")[2]} />;
   if (path === "/builds") return <Builds />;
   if (path === "/guides") return <Guides />;
-  if (path === "/news" || path === "/news/korea-live" || path === "/news/balance") return <News path={path} />;
+  if (NEWS_PATHS.includes(path)) return <News path={path} />;
+  // TL;DR used to live under Extras.
+  if (path === "/extras/tldr") return <News path="/news/tldr" />;
   if (path === "/friends") return <Friends />;
   if (path === "/extras" || path === "/extras/groups") return <Groups />;
-  if (path === "/extras/tldr") return <Tldr />;
   if (path === "/extras/notepad") return <Notepad />;
   if (path === "/auth/callback")
     return (
@@ -66,7 +66,33 @@ export default function App({ initialPath }: { initialPath?: string }) {
   const path = initialPath ?? livePath;
   const active = TABS.find((t) => (t.path === "/" ? path === "/" : path.startsWith(t.path)));
   const inExtras = path === "/extras" || path.startsWith("/extras/");
-  const title = active && active.path !== "/" ? active.label : (PAGE_TITLES[path] ?? (inExtras ? EXTRAS[0].label : null));
+  const title = PAGE_TITLES[path] ?? (active && active.path !== "/" ? active.label : inExtras ? EXTRAS[0].label : null);
+
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  const extrasBox = useRef<HTMLDivElement>(null);
+
+  // The Extras menu opens on hover (mouse) or tap/click; it closes on navigation, outside taps and Escape.
+  useEffect(() => setExtrasOpen(false), [path]);
+  useEffect(() => {
+    if (!extrasOpen) return;
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !extrasBox.current?.contains(e.target as Node)) setExtrasOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [extrasOpen]);
+
+  // Old link: TL;DR moved from Extras to a News tab.
+  useEffect(() => {
+    if (!initialPath && livePath === "/extras/tldr") {
+      window.history.replaceState(null, "", "/news/tldr");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+  }, [initialPath, livePath]);
 
   useEffect(() => {
     document.title = title ? `${title} · Lost Ark Hub` : "Lost Ark Hub";
@@ -96,19 +122,20 @@ export default function App({ initialPath }: { initialPath?: string }) {
                 {t.label}
               </a>
             ))}
-            <div className="tabmenu">
-              <a
-                href={EXTRAS[0].path}
-                onClick={linkHandler(EXTRAS[0].path)}
+            <div className={`tabmenu ${extrasOpen ? "is-open" : ""}`} ref={extrasBox}>
+              <button
+                type="button"
+                onClick={() => setExtrasOpen((o) => !o)}
                 className="tab tabmenu__btn"
                 aria-haspopup="true"
+                aria-expanded={extrasOpen}
                 aria-current={inExtras ? "page" : undefined}
               >
                 Extras
                 <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
                   <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-              </a>
+              </button>
               <div className="tabmenu__list">
                 {EXTRAS.map((e) => (
                   <a
@@ -116,6 +143,7 @@ export default function App({ initialPath }: { initialPath?: string }) {
                     href={e.path}
                     onClick={(ev) => {
                       linkHandler(e.path)(ev);
+                      setExtrasOpen(false);
                       (document.activeElement as HTMLElement | null)?.blur();
                     }}
                     className="tabmenu__item"

@@ -8,6 +8,8 @@ export interface RosterMember {
   name: string;
   className: string;
   ilvl: number;
+  /** lostark.bible combat power; `support` when it's a support score (shown green there, DPS red). */
+  combatPower?: { score: number; support?: boolean; estimate?: boolean };
 }
 
 export interface RosterPayload {
@@ -91,9 +93,20 @@ export function parseRoster(body: unknown): Parsed {
     if (!Array.isArray(node?.data)) continue;
     const root = hydrate(node.data) as { roster?: unknown } | undefined;
     if (!root || !Array.isArray(root.roster)) continue;
+    type Raw = { name: string; class: string; ilvl: number; combatPower?: { id?: number; score?: number }; combatPowerIsEstimate?: boolean };
     const members = root.roster
-      .filter((m): m is { name: string; class: string; ilvl: number } => !!m && typeof m.name === "string")
-      .map((m) => ({ name: m.name, className: className(String(m.class ?? "")), ilvl: Number(m.ilvl) || 0 }))
+      .filter((m): m is Raw => !!m && typeof m.name === "string")
+      .map((m): RosterMember => {
+        const score = Number(m.combatPower?.score);
+        return {
+          name: m.name,
+          className: className(String(m.class ?? "")),
+          ilvl: Number(m.ilvl) || 0,
+          ...(score > 0
+            ? { combatPower: { score, ...(m.combatPower?.id === 2 ? { support: true } : {}), ...(m.combatPowerIsEstimate ? { estimate: true } : {}) } }
+            : {}),
+        };
+      })
       .sort((a, b) => b.ilvl - a.ilvl);
     return { members };
   }

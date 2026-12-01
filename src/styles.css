@@ -448,9 +448,10 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 
 /* ---------- Extras dropdown ---------- */
 .tabmenu { position: relative; }
-.tabmenu__btn { display: inline-flex; align-items: center; gap: 5px; }
+.tabmenu__btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; cursor: pointer; font-family: inherit; }
 .tabmenu__btn svg { transition: transform 0.2s; }
-.tabmenu:hover .tabmenu__btn svg, .tabmenu:focus-within .tabmenu__btn svg { transform: rotate(180deg); }
+.tabmenu.is-open .tabmenu__btn svg { transform: rotate(180deg); }
+@media (hover: hover) { .tabmenu:hover .tabmenu__btn svg { transform: rotate(180deg); } }
 .tabmenu__list {
   position: absolute; left: 50%; top: 100%; z-index: 30; width: 250px; padding: 8px;
   display: flex; flex-direction: column; gap: 2px;
@@ -462,9 +463,15 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 }
 /* An invisible bridge so the pointer can travel from the tab to the list. */
 .tabmenu__list::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
-.tabmenu:hover .tabmenu__list, .tabmenu:focus-within .tabmenu__list {
+.tabmenu.is-open .tabmenu__list {
   opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 8px) scaleY(1);
   transition: opacity 0.16s ease, transform 0.18s ease, visibility 0s;
+}
+@media (hover: hover) {
+  .tabmenu:hover .tabmenu__list {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 8px) scaleY(1);
+    transition: opacity 0.16s ease, transform 0.18s ease, visibility 0s;
+  }
 }
 .tabmenu__item { display: flex; flex-direction: column; padding: 8px 12px; border-radius: 10px; color: var(--text); font-size: 0.9rem; font-weight: 500; }
 .tabmenu__item small { color: var(--muted); font-size: 0.76rem; font-weight: 400; }
@@ -765,3 +772,144 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .charcard { position: relative; }
+
+/* ---------- Gold & combat power ---------- */
+.coin { flex: none; color: var(--gold); }
+.goldval { color: var(--gold-2); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.goldval__of { color: rgb(224 183 90 / 0.7); font-weight: 500; }
+.goldval--sm { font-size: 1em; }
+.goldval--off { color: var(--muted); font-weight: 500; font-style: italic; }
+.goldbtn {
+  flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--muted); opacity: 0.6;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+.goldbtn .coin { color: currentColor; }
+.goldbtn:hover:not(:disabled) { opacity: 1; border-color: rgb(224 183 90 / 0.5); }
+.goldbtn.is-on { opacity: 1; color: var(--gold); border-color: rgb(224 183 90 / 0.45); background: var(--gold-soft); }
+.goldbtn:disabled { cursor: not-allowed; opacity: 0.3; }
+.charcard__info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.charcard__gold { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 4px; }
+.charcard__split { flex-basis: 100%; font-size: 0.78rem; }
+.cp { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Same colours as lostark.bible (Tailwind red-400 / green-400). */
+.cp--dps { color: #f87171; }
+.cp--support { color: #4ade80; }
+
+.goldstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.goldstat { padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid rgb(224 183 90 / 0.22); background: linear-gradient(180deg, rgb(224 183 90 / 0.09), rgb(224 183 90 / 0.03)); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.goldstat__label { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.goldstat__value { font-size: 1.15rem; overflow-wrap: anywhere; }
+.goldstat__value .goldval { white-space: normal; }
+.goldstat__bar { height: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.06); overflow: hidden; }
+.goldstat__bar span { display: block; height: 100%; background: var(--gold); border-radius: inherit; transition: width 0.3s; }
+.goldstat--unbound { border-color: rgb(243 213 143 / 0.35); }
+.goldstat--bound .goldval, .goldstat--bound .coin { color: #d9b26a; }
+.goldstat--bound .goldstat__bar span { background: #b8913f; }
+
+.ilvls__wrap { display: flex; flex-direction: column; gap: 6px; align-self: flex-start; }
+.ilvls__gold { display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgb(224 183 90 / 0.18); color: var(--gold-2); font-size: 0.8rem; font-weight: 700; }
+.ilvls__bound { margin: 0; font-size: 0.66rem; color: rgb(224 183 90 / 0.7); font-weight: 500; }
+
+/* ---------- Home: roster ---------- */
+.homeroster { max-width: 820px; width: 100%; margin-inline: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.homeroster__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.homeroster__head h2 { font-size: 1rem; margin-right: auto; }
+.homeroster__gold { display: inline-flex; align-items: center; gap: 5px; }
+.homeroster__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.homeroster__list li {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 44px minmax(0, 1.3fr); align-items: center; gap: 10px;
+  padding: 7px 4px; border-top: 1px solid var(--border);
+}
+.homeroster__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.homeroster__info { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.homeroster__raids { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.homeroster__list li.is-done .homeroster__raids { color: var(--green); font-weight: 600; }
+.homeroster__cgold { text-align: right; font-size: 0.8rem; }
+
+/* ---------- TL;DR inside News ---------- */
+.tldr__page { display: flex; flex-direction: column; gap: 20px; max-width: 900px; width: 100%; }
+.tldr__translate { display: flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
+.tldr__translate input { accent-color: var(--gold); }
+
+/* ---------- Phones & small tablets ---------- */
+@media (max-width: 860px) {
+  .topbar__inner { grid-template-columns: 1fr auto; gap: 6px 12px; padding: 8px 0; min-height: 0; }
+  .topbar__inner > .tabs { grid-column: 1 / -1; grid-row: 2; }
+  .tabs { position: relative; flex-wrap: wrap; justify-content: center; gap: 2px; }
+  .tab { padding: 6px 11px; font-size: 0.86rem; }
+  /* The menu drops below the tab rows, full width, so it never runs off the screen. */
+  .tabmenu { position: static; }
+  .tabmenu__list { left: 0; right: 0; width: auto; transform: translateY(-6px) scaleY(0.92); }
+  .tabmenu.is-open .tabmenu__list { transform: translateY(6px) scaleY(1); }
+  .tabmenu__list::before { display: none; }
+  .newscard--featured { grid-template-columns: 1fr; }
+  .newscard--featured .newscard__img { min-height: 0; aspect-ratio: 16 / 9; }
+  .newscard--featured .newscard__body { padding: 18px; }
+}
+@media (max-width: 860px) and (hover: hover) {
+  .tabmenu:hover .tabmenu__list { transform: translateY(6px) scaleY(1); }
+}
+
+@media (max-width: 640px) {
+  .wrap { width: min(1120px, 100% - 24px); }
+  main { padding: 20px 0 36px; }
+  .page { gap: 16px; }
+  .page__head h1 { font-size: 1.55rem; }
+  .brand { font-size: 0.95rem; }
+  .signin { height: 32px; font-size: 0.84rem; padding-right: 12px; }
+  .signin__logo { width: 22px; height: 22px; }
+  .avatarbtn { width: 32px; height: 32px; }
+  .menu { width: min(290px, calc(100vw - 24px)); }
+
+  /* Both timers side by side, so the roster below is visible without scrolling. */
+  .countdowns { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .countdown { padding: 14px 8px; border-radius: 16px; gap: 4px; }
+  .countdown .eyebrow { font-size: 0.64rem; letter-spacing: 0.1em; }
+  .countdown__time { font-size: clamp(1.05rem, 12cqi, 1.6rem); }
+  .page__head--center p { font-size: 0.9rem; }
+  .homeroster__head { gap: 6px 10px; }
+  .homeroster__head h2 { margin-right: 0; flex: 1; }
+  .homeroster__head .pill-link { order: 2; }
+  .homeroster__gold { order: 3; flex-basis: 100%; }
+
+  .planner__toolbar .btn { flex: 1 1 auto; }
+  .logsync { margin-left: 0; width: 100%; align-items: stretch; }
+  .logsync__controls .btn { flex: 1; }
+  .logsync__status { text-align: left; max-width: none; }
+  .goldstats { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .goldstat--total { grid-column: 1 / -1; }
+  .goldstat { padding: 10px 12px; }
+  .goldstat__value { font-size: 1rem; }
+  .charcards { gap: 12px; }
+
+  .homeroster { padding: 12px; }
+  .homeroster__list li { grid-template-columns: minmax(0, 1fr) auto 40px; grid-template-areas: "name cp raids" "info gold gold"; gap: 0 10px; }
+  .homeroster__name { grid-area: name; }
+  .homeroster__info { grid-area: info; }
+  .homeroster__list li > .cp, .homeroster__list li > span:nth-child(3) { grid-area: cp; justify-self: end; }
+  .homeroster__raids { grid-area: raids; }
+  .homeroster__cgold { grid-area: gold; }
+
+  .raidtabs { grid-template-columns: 1fr; gap: 6px; }
+  .guide__head h2 { font-size: 1.35rem; }
+  .ilvls__wrap { width: 100%; }
+  .ilvls { width: 100%; }
+  .ilvls div { flex: 1; min-width: 0; padding: 8px 6px; }
+  .segmented { align-self: stretch; }
+  .segmented button { flex: 1; padding: 8px 10px; }
+
+  .noticelist li { flex-wrap: wrap; }
+  .noticelist__date { width: auto; }
+
+  .editor { grid-template-columns: 1fr; }
+  .fmtbar { position: static; flex-direction: row; flex-wrap: wrap; }
+  .fmtbar__sep { display: none; }
+  .tldr__note { padding: 14px; }
+  .tldr__head { flex-wrap: wrap; }
+  .tldr__preview { min-height: 240px; }
+
+  .roster__list { grid-template-columns: 1fr; }
+  .addform__row { flex-wrap: wrap; }
+  .friendadd { flex-direction: column; align-items: stretch; }
+}

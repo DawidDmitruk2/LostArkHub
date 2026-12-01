@@ -13,7 +13,10 @@ import {
   removeCharacter,
   removeRaid,
   rollover,
+  characterGold,
+  rosterGold,
   setRaid,
+  setRaidGold,
   toggleAll,
   toggleGate,
   type PlannerState,
@@ -147,5 +150,39 @@ describe("loadPlanner", () => {
     expect(s.characters[0].extras).toEqual([{ id: "x", name: "Chaos", reset: "daily" }]);
     expect(s.characters[1].raids.find((r) => r.raidId === "serca")).toEqual({ raidId: "serca", mode: 1 });
     expect(s.done["main:serca"]).toEqual([0]);
+  });
+});
+
+describe("gold", () => {
+  it("counts gold per gate, split into bound and unbound, only for gold raids", () => {
+    // At 1740 the three newest raids it can enter are Kazeros, Cathedral and Serca.
+    let s = withChar(1740);
+    const char = () => s.characters[0];
+    expect(char().raids.map((r) => r.raidId)).toEqual(["kazeros", "cathedral", "serca"]);
+    const full = characterGold(s, char());
+    // Kazeros HM 48,000 unbound + Cathedral L2 40,000 bound + Serca NM 54,000 unbound.
+    expect(full.available).toEqual({ bound: 40000, unbound: 102000 });
+    expect(full.gained).toEqual({ bound: 0, unbound: 0 });
+
+    s = toggleGate(s, "c1", "serca", 0);
+    s = toggleGate(s, "c1", "cathedral", 1);
+    expect(characterGold(s, char()).gained).toEqual({ bound: 24000, unbound: 21000 });
+
+    s = setRaidGold(s, "c1", "serca", false);
+    expect(characterGold(s, char()).available).toEqual({ bound: 40000, unbound: 48000 });
+    expect(rosterGold(s).gained).toEqual({ bound: 24000, unbound: 0 });
+  });
+
+  it("allows only 3 gold raids; a 4th raid is added without gold", () => {
+    let s = withChar(1740);
+    s = addRaid(s, "c1", { raidId: "armoche", mode: 1 });
+    expect(s.characters[0].raids.find((r) => r.raidId === "armoche")?.gold).toBe(false);
+    expect(setRaidGold(s, "c1", "armoche", true)).toEqual(s);
+    s = setRaidGold(s, "c1", "kazeros", false);
+    s = setRaidGold(s, "c1", "armoche", true);
+    expect(s.characters[0].raids.find((r) => r.raidId === "armoche")?.gold).toBeUndefined();
+    // Extreme raids pay on top of the 3.
+    s = addRaid(s, "c1", { raidId: "kazeros-extreme", mode: 0 });
+    expect(s.characters[0].raids.find((r) => r.raidId === "kazeros-extreme")?.gold).toBeUndefined();
   });
 });

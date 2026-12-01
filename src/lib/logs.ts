@@ -67,6 +67,17 @@ export function clearsSince(logs: LogEntry[], since: number): Record<string, num
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort((a, b) => a - b)]));
 }
 
+/** Difficulty of the most recent clear of each raid since `since`, as raid id -> difficulty name. */
+export function clearModesSince(logs: LogEntry[], since: number): Record<string, string> {
+  const out: Record<string, { difficulty: string; at: number }> = {};
+  for (const log of logs) {
+    if (!(log.timestamp >= since)) continue;
+    const g = gateForLog(log);
+    if (g && (!out[g.raidId] || log.timestamp > out[g.raidId].at)) out[g.raidId] = { difficulty: log.difficulty, at: log.timestamp };
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.difficulty]));
+}
+
 /** Parse a `/character/<region>/<name>/logs/__data.json` response. */
 export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: string } | { error: string } {
   const b = body as { type?: string; location?: string; nodes?: ({ data?: unknown[] } | null)[] };

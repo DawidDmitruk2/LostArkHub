@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyClears, defaultState, addCharacter, newCharacter, progressKey, addRaid } from "./planner";
-import { clearsSince, fetchLogs, gateForLog, parseLogs } from "./logs";
+import { clearModesSince, clearsSince, fetchLogs, gateForLog, parseLogs } from "./logs";
 
 /** SvelteKit devalue encoding: every value lives in a flat array and objects point at indexes. */
 function encode(root: unknown): unknown[] {
@@ -74,15 +74,37 @@ describe("lostark.bible logs", () => {
 });
 
 describe("applyClears", () => {
-  it("ticks only raids on the character's list and never unticks", () => {
+  it("ticks gates, adds cleared raids missing from the list (without gold past 3) and never unticks", () => {
     let s = addCharacter(defaultState({ daily: 1, weekly: 1 }), newCharacter("c1", "Main", { ilvl: 1740 }));
     s = addRaid(s, "c1", { raidId: "mordum-extreme", mode: 1 });
     s = { ...s, done: { [progressKey("c1", "serca")]: [1] } };
-    const { state, added } = applyClears(s, { c1: { serca: [0, 1], "mordum-extreme": [0], belgardin: [0, 1] } });
-    expect(added).toBe(2);
+    const before = s.characters[0].raids.map((r) => r.raidId);
+    const { state, added, raidsAdded } = applyClears(s, { c1: { serca: [0, 1], "mordum-extreme": [0], belgardin: [0, 1] } }, { c1: { belgardin: "Normal" } });
+    expect(added).toBe(4);
+    expect(raidsAdded).toBe(1);
     expect(state.done[progressKey("c1", "serca")]).toEqual([0, 1]);
     expect(state.done[progressKey("c1", "mordum-extreme")]).toEqual([0]);
-    expect(state.done[progressKey("c1", "belgardin")]).toBeUndefined();
-    expect(applyClears(state, { c1: { serca: [0] } })).toEqual({ state, added: 0 });
+    expect(state.done[progressKey("c1", "belgardin")]).toEqual([0, 1]);
+    const belg = state.characters[0].raids.find((r) => r.raidId === "belgardin");
+    expect(belg).toEqual({ raidId: "belgardin", mode: 0, gold: false });
+    expect(state.characters[0].raids.map((r) => r.raidId)).toEqual(expect.arrayContaining(before));
+    expect(applyClears(state, { c1: { serca: [0] } })).toEqual({ state, added: 0, raidsAdded: 0 });
+  });
+
+  it("uses the logged difficulty for added raids", () => {
+    const s = addCharacter(defaultState({ daily: 1, weekly: 1 }), { ...newCharacter("c1", "Alt", {}), raids: [] });
+    const { state } = applyClears(s, { c1: { serca: [0] } }, { c1: { serca: "Nightmare" } });
+    expect(state.characters[0].raids).toEqual([{ raidId: "serca", mode: 2 }]);
+  });
+});
+
+describe("clearModesSince", () => {
+  it("keeps the latest clear's difficulty per raid", () => {
+    const logs = [
+      { boss: "Witch of Agony, Serca", difficulty: "Hard", timestamp: 10 },
+      { boss: "Corvus Tul Rak", difficulty: "Nightmare", timestamp: 20 },
+      { boss: "Archbishop Arcenos", difficulty: "Level 2", timestamp: 1 },
+    ];
+    expect(clearModesSince(logs, 5)).toEqual({ serca: "Nightmare" });
   });
 });

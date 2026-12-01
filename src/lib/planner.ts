@@ -1,4 +1,4 @@
-import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
+import { PLANNER_RAIDS, modeGold, raidById } from "../data/plannerRaids";
 
 export type ResetKind = "weekly" | "daily";
 
@@ -14,6 +14,19 @@ export interface Activity {
 export interface RaidSlot {
   raidId: string;
   mode: number;
+  /** false when the character doesn't take gold from this raid (only 3 raids a week pay gold). */
+  gold?: false;
+}
+
+/** How many (non-Extreme) raids a character can earn gold from each week. */
+export const GOLD_RAIDS = 3;
+
+/** Combat power as shown on lostark.bible: red for DPS, green for supports. */
+export interface CombatPower {
+  score: number;
+  support?: boolean;
+  /** lostark.bible estimated it (shown with "≈"). */
+  estimate?: boolean;
 }
 
 export interface Character {
@@ -22,6 +35,7 @@ export interface Character {
   /** Filled in when imported from a lostark.bible roster or typed in by hand. */
   className?: string;
   ilvl?: number;
+  combatPower?: CombatPower;
   raids: RaidSlot[];
   extras: Activity[];
 }
@@ -61,9 +75,32 @@ export function pickRaids(ilvl: number | undefined): RaidSlot[] {
     .map((r) => ({ raidId: r.id, mode: bestMode(r.id, ilvl) }));
 }
 
-export function newCharacter(id: string, name: string, info: { className?: string; ilvl?: number } = {}): Character {
+export interface CharacterInfo {
+  className?: string;
+  ilvl?: number;
+  combatPower?: CombatPower;
+}
+
+export function newCharacter(id: string, name: string, info: CharacterInfo = {}): Character {
   const ilvl = info.ilvl ? Math.floor(info.ilvl) : undefined;
-  return { id, name: name.trim(), ...(info.className ? { className: info.className } : {}), ...(ilvl ? { ilvl } : {}), raids: pickRaids(ilvl), extras: [] };
+  return {
+    id,
+    name: name.trim(),
+    ...(info.className ? { className: info.className } : {}),
+    ...(ilvl ? { ilvl } : {}),
+    ...(info.combatPower ? { combatPower: info.combatPower } : {}),
+    raids: pickRaids(ilvl),
+    extras: [],
+  };
+}
+
+/** Raids on the list that currently pay gold and count toward the weekly limit (Extreme raids don't). */
+export const goldRaidCount = (char: Character) => char.raids.filter((r) => r.gold !== false && !raidById(r.raidId)?.extreme).length;
+
+/** A new slot earns gold unless the character already has its 3 gold raids. */
+function withGoldDefault(char: Character, slot: RaidSlot): RaidSlot {
+  const { gold: _, ...plain } = slot;
+  return raidById(slot.raidId)?.extreme || goldRaidCount(char) < GOLD_RAIDS ? plain : { ...plain, gold: false };
 }
 
 export function defaultState(periods: PlannerState["periods"]): PlannerState {
@@ -124,7 +161,10 @@ export function setRaid(state: PlannerState, charId: string, index: number, slot
   const old = char?.raids[index];
   if (!char || !old || !raidById(slot.raidId)) return state;
   if (char.raids.some((r, i) => i !== index && r.raidId === slot.raidId)) return state;
-  const next = mapChar(state, charId, (c) => ({ ...c, raids: c.raids.map((r, i) => (i === index ? slot : r)) }));
+  // Swapping keeps the old slot's gold setting.
+  const { gold: _, ...plain } = slot;
+  const keep: RaidSlot = old.gold === false ? { ...plain, gold: false } : plain;
+  const next = mapChar(state, charId, (c) => ({ ...c, raids: c.raids.map((r, i) => (i === index ? keep : r)) }));
   return old.raidId === slot.raidId ? next : { ...next, done: dropDone(next.done, (cid, iid) => cid === charId && iid === old.raidId) };
 }
 
@@ -133,9 +173,64 @@ export function addRaid(state: PlannerState, charId: string, slot: RaidSlot): Pl
   if (!raid) return state;
   return mapChar(state, charId, (c) => {
     if (c.raids.some((r) => r.raidId === slot.raidId)) return c;
-    const raids = [...c.raids, slot].sort((a, b) => (raidById(a.raidId)?.release ?? 0) - (raidById(b.raidId)?.release ?? 0));
+    const raids = [...c.raids, withGoldDefault(c, slot)].sort((a, b) => (raidById(a.raidId)?.release ?? 0) - (raidById(b.raidId)?.release ?? 0));
     return { ...c, raids };
   });
+}
+
+/** Turn gold from one raid on or off. Turning it on is refused while the character already has 3 gold raids. */
+export function setRaidGold(state: PlannerState, charId: string, raidId: string, on: boolean): PlannerState {
+  return mapChar(state, charId, (c) => {
+    const slot = c.raids.find((r) => r.raidId === raidId);
+    if (!slot || (slot.gold !== false) === on) return c;
+    if (on && !raidById(raidId)?.extreme && goldRaidCount(c) >= GOLD_RAIDS) return c;
+    return {
+      ...c,
+      raids: c.raids.map((r) => {
+        if (r.raidId !== raidId) return r;
+        const { gold: _, ...plain } = r;
+        return on ? plain : { ...plain, gold: false };
+      }),
+    };
+  });
+}
+
+export interface GoldSplit {
+  bound: number;
+  unbound: number;
+}
+
+const addGold = (a: GoldSplit, b: GoldSplit): GoldSplit => ({ bound: a.bound + b.bound, unbound: a.unbound + b.unbound });
+const NO_GOLD: GoldSplit = { bound: 0, unbound: 0 };
+
+/** Gold a raid slot pays for a full clear (`available`) and for the gates done so far (`gained`). Zero when gold is off. */
+export function slotGold(state: PlannerState, charId: string, slot: RaidSlot): { gained: GoldSplit; available: GoldSplit } {
+  const raid = raidById(slot.raidId);
+  const mode = raid?.modes[slot.mode] ?? raid?.modes[0];
+  if (!mode || slot.gold === false) return { gained: NO_GOLD, available: NO_GOLD };
+  return { gained: modeGold(mode, state.done[progressKey(charId, slot.raidId)] ?? []), available: modeGold(mode) };
+}
+
+/** Gold earned so far this week and the most a character (or the whole roster) can earn. */
+export function characterGold(state: PlannerState, char: Character): { gained: GoldSplit; available: GoldSplit } {
+  let gained = NO_GOLD;
+  let available = NO_GOLD;
+  for (const slot of char.raids) {
+    const g = slotGold(state, char.id, slot);
+    gained = addGold(gained, g.gained);
+    available = addGold(available, g.available);
+  }
+  return { gained, available };
+}
+
+export function rosterGold(state: PlannerState): { gained: GoldSplit; available: GoldSplit } {
+  return state.characters.reduce(
+    (sum, c) => {
+      const g = characterGold(state, c);
+      return { gained: addGold(sum.gained, g.gained), available: addGold(sum.available, g.available) };
+    },
+    { gained: NO_GOLD, available: NO_GOLD },
+  );
 }
 
 export function removeRaid(state: PlannerState, charId: string, raidId: string): PlannerState {
@@ -164,27 +259,61 @@ export function addCharacter(state: PlannerState, char: Character): PlannerState
  */
 export function importCharacters(
   state: PlannerState,
-  incoming: { name: string; className: string; ilvl: number }[],
+  incoming: { name: string; className: string; ilvl: number; combatPower?: CombatPower }[],
   makeId: () => string,
 ): PlannerState {
   let characters = [...state.characters];
   for (const m of incoming) {
     const i = characters.findIndex((c) => c.name.toLowerCase() === m.name.toLowerCase());
-    if (i >= 0) characters[i] = { ...characters[i], ...(m.className ? { className: m.className } : {}), ilvl: Math.floor(m.ilvl) };
+    if (i >= 0)
+      characters[i] = {
+        ...characters[i],
+        ...(m.className ? { className: m.className } : {}),
+        ...(m.combatPower ? { combatPower: m.combatPower } : {}),
+        ilvl: Math.floor(m.ilvl),
+      };
     else characters = [...characters, newCharacter(makeId(), m.name, m)];
   }
   return { ...state, characters };
 }
 
+/** Difficulty index for a log's difficulty name ("Hard", "Nightmare", "Extreme Hard", "Level 2"…), or -1. */
+export function modeIndex(raidId: string, difficulty: string | undefined): number {
+  const raid = raidById(raidId);
+  if (!raid || !difficulty) return -1;
+  const d = difficulty.replace(/^extreme\s*/i, "").trim().toLowerCase();
+  return raid.modes.findIndex((m) => m.label.toLowerCase() === d);
+}
+
 /**
  * Mark gates cleared according to logs (`clears`: character id -> raid id -> gate indexes).
- * Only raids already on the character's list are touched, and nothing is ever unticked.
- * Returns the new state and how many gates were newly marked.
+ * A cleared raid that isn't on the character's list yet is added (at the difficulty from `modes` when known);
+ * it only earns gold if the character has fewer than 3 gold raids. Nothing is ever unticked.
+ * Returns the new state, how many gates were newly marked and how many raids were added.
  */
-export function applyClears(state: PlannerState, clears: Record<string, Record<string, number[]>>): { state: PlannerState; added: number } {
+export function applyClears(
+  state: PlannerState,
+  clears: Record<string, Record<string, number[]>>,
+  modes: Record<string, Record<string, string>> = {},
+): { state: PlannerState; added: number; raidsAdded: number } {
   let added = 0;
+  let raidsAdded = 0;
   const done = { ...state.done };
-  for (const char of state.characters) {
+  const characters = state.characters.map((char) => {
+    const byRaid = clears[char.id];
+    if (!byRaid) return char;
+    let c = char;
+    for (const raidId of Object.keys(byRaid)) {
+      const raid = raidById(raidId);
+      if (!raid || c.raids.some((r) => r.raidId === raidId) || !byRaid[raidId]?.length) continue;
+      const fromLog = modeIndex(raidId, modes[char.id]?.[raidId]);
+      const mode = fromLog >= 0 ? fromLog : c.ilvl ? Math.max(0, bestMode(raidId, c.ilvl)) : 0;
+      c = addRaid({ ...state, characters: [c] }, c.id, { raidId, mode }).characters[0];
+      raidsAdded++;
+    }
+    return c;
+  });
+  for (const char of characters) {
     const byRaid = clears[char.id];
     if (!byRaid) continue;
     for (const slot of char.raids) {
@@ -199,7 +328,8 @@ export function applyClears(state: PlannerState, clears: Record<string, Record<s
       done[key] = [...cur, ...fresh].sort((a, b) => a - b);
     }
   }
-  return added ? { state: { ...state, done }, added } : { state, added };
+  if (!added && !raidsAdded) return { state, added, raidsAdded };
+  return { state: { ...state, characters, done }, added, raidsAdded };
 }
 
 /** Raids on a character's list with gates still to clear this week. */
