@@ -82,6 +82,18 @@ export function Guides() {
     }))
     .filter((s) => edit || s.links.length);
 
+  /** Move an item one place within a list (dir -1 = earlier, 1 = later). */
+  const shift = <T,>(list: T[], i: number, dir: number) => {
+    const j = i + dir;
+    if (j < 0 || j >= list.length) return list;
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    return next;
+  };
+  const moveSection = (si: number, dir: number) => void save(shift(sections, si, dir));
+  const moveLink = (si: number, li: number, dir: number) =>
+    void save(sections.map((s, i) => (i === si ? { ...s, links: shift(s.links, li, dir) } : s)));
+
   const removeLink = (si: number, li: number) => save(sections.map((s, i) => (i === si ? { ...s, links: s.links.filter((_, j) => j !== li) } : s)));
   const removeSection = (si: number) => {
     if (window.confirm(`Delete the “${sections[si].title}” section and its ${sections[si].links.length} links?`)) void save(sections.filter((_, i) => i !== si));
@@ -119,6 +131,16 @@ export function Guides() {
           <h2 className="classgroup__title">
             {s.title}
             {edit && (
+              <span className="guides__move" role="group" aria-label={`Move section ${s.title}`}>
+                <button onClick={() => moveSection(s.si, -1)} disabled={saving || s.si === 0} aria-label="Move section up" title="Move section up">
+                  ↑
+                </button>
+                <button onClick={() => moveSection(s.si, 1)} disabled={saving || s.si === sections.length - 1} aria-label="Move section down" title="Move section down">
+                  ↓
+                </button>
+              </span>
+            )}
+            {edit && (
               <button className="guides__del guides__del--section" onClick={() => removeSection(s.si)} disabled={saving} aria-label={`Delete section ${s.title}`}>
                 Delete section
               </button>
@@ -136,6 +158,21 @@ export function Guides() {
                     ↗
                   </span>
                 </a>
+                {edit && (
+                  <span className="guides__move guides__move--tile" role="group" aria-label={`Move ${l.title}`}>
+                    <button onClick={() => moveLink(s.si, l.li, -1)} disabled={saving || l.li === 0} aria-label="Move left" title="Move earlier">
+                      ←
+                    </button>
+                    <button
+                      onClick={() => moveLink(s.si, l.li, 1)}
+                      disabled={saving || l.li === sections[s.si].links.length - 1}
+                      aria-label="Move right"
+                      title="Move later"
+                    >
+                      →
+                    </button>
+                  </span>
+                )}
                 {edit && (
                   <button className="guides__del" onClick={() => void removeLink(s.si, l.li)} disabled={saving} aria-label={`Delete ${l.title}`} title="Delete">
                     ×
