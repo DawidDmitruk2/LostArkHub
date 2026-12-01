@@ -29,9 +29,15 @@ export interface CombatPower {
   estimate?: boolean;
 }
 
+export type Role = "dps" | "support";
+
 export interface Character {
   id: string;
   name: string;
+  /** Support or DPS, for classes that can play both (Paladin, Valkyrie, Bard, Artist). */
+  role?: Role;
+  /** Best combat power per role, read from lostark.bible for support-capable classes. */
+  cpByRole?: { dps?: number; support?: number };
   /** Filled in when imported from a lostark.bible roster or typed in by hand. */
   className?: string;
   ilvl?: number;
@@ -80,6 +86,31 @@ export interface CharacterInfo {
   className?: string;
   ilvl?: number;
   combatPower?: CombatPower;
+  cpByRole?: { dps?: number; support?: number };
+  role?: Role;
+}
+
+const FLEX = new Set(["Paladin", "Valkyrie", "Bard", "Artist"]);
+/** True for classes that can be played as support or DPS. */
+export const canSwitchRole = (className?: string) => !!className && FLEX.has(className);
+
+/** The role a character plays: what you picked, else what lostark.bible last saw, else support for support classes. */
+export function roleOf(c: Pick<Character, "className" | "role" | "combatPower">): Role {
+  if (!canSwitchRole(c.className)) return "dps";
+  return c.role ?? (c.combatPower ? (c.combatPower.support ? "support" : "dps") : "support");
+}
+
+/** Combat power for the role the character plays, or null when lostark.bible has none for that role. */
+export function combatPowerFor(c: Pick<Character, "className" | "role" | "combatPower" | "cpByRole">): CombatPower | null {
+  const role = roleOf(c);
+  const byRole = c.cpByRole?.[role];
+  if (byRole) return { score: byRole, ...(role === "support" ? { support: true } : {}) };
+  if (c.combatPower && !!c.combatPower.support === (role === "support")) return c.combatPower;
+  return null;
+}
+
+export function setRole(state: PlannerState, charId: string, role: Role): PlannerState {
+  return mapChar(state, charId, (c) => ({ ...c, role }));
 }
 
 export function newCharacter(id: string, name: string, info: CharacterInfo = {}): Character {
@@ -90,6 +121,8 @@ export function newCharacter(id: string, name: string, info: CharacterInfo = {})
     ...(info.className ? { className: info.className } : {}),
     ...(ilvl ? { ilvl } : {}),
     ...(info.combatPower ? { combatPower: info.combatPower } : {}),
+    ...(info.cpByRole ? { cpByRole: info.cpByRole } : {}),
+    ...(info.role && canSwitchRole(info.className) ? { role: info.role } : {}),
     raids: pickRaids(ilvl),
     extras: [],
   };
@@ -260,7 +293,7 @@ export function addCharacter(state: PlannerState, char: Character): PlannerState
  */
 export function importCharacters(
   state: PlannerState,
-  incoming: { name: string; className: string; ilvl: number; combatPower?: CombatPower }[],
+  incoming: { name: string; className: string; ilvl: number; combatPower?: CombatPower; cpByRole?: { dps?: number; support?: number }; role?: Role }[],
   makeId: () => string,
 ): PlannerState {
   let characters = [...state.characters];
@@ -271,6 +304,9 @@ export function importCharacters(
         ...characters[i],
         ...(m.className ? { className: m.className } : {}),
         ...(m.combatPower ? { combatPower: m.combatPower } : {}),
+        ...(m.cpByRole ? { cpByRole: m.cpByRole } : {}),
+        // Keep a role you picked by hand; otherwise take the one lostark.bible saw last.
+        ...(!characters[i].role && m.role && canSwitchRole(m.className || characters[i].className) ? { role: m.role } : {}),
         ilvl: Math.floor(m.ilvl),
       };
     else characters = [...characters, newCharacter(makeId(), m.name, m)];

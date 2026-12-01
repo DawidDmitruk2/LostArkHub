@@ -9,7 +9,9 @@ import {
   addRaid,
   applyClears,
   bestMode,
+  canSwitchRole,
   characterGold,
+  combatPowerFor,
   defaultState,
   goldRaidCount,
   GOLD_RAIDS,
@@ -22,8 +24,10 @@ import {
   removeRaid,
   renameCharacter,
   rollover,
+  roleOf,
   rosterGold,
   setRaid,
+  setRole,
   setRaidGold,
   slotGold,
   toggleAll,
@@ -34,6 +38,7 @@ import {
   type ResetKind,
 } from "../lib/planner";
 import { CoinIcon, CombatPowerValue, GoldRatio, fmtG, goldTotal } from "../components/Gold";
+import { RoleToggle } from "../components/RoleToggle";
 import { clearModesSince, clearsSince, type LogsPayload } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
@@ -331,6 +336,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           )}
           <p className="muted small charcard__info">
             <span>{[char.className, char.ilvl && `${char.ilvl} ilvl`].filter(Boolean).join(" · ") || "No item level set"}</span>
+            {canSwitchRole(char.className) && <RoleToggle role={roleOf(char)} name={char.name} onChange={(r) => setState((s) => setRole(s, char.id, r))} />}
           </p>
           {goldTotal(gold.available) > 0 && (
             <p className="charcard__gold small" title={`Unbound ${fmtG(gold.gained.unbound)} / ${fmtG(gold.available.unbound)} · Bound ${fmtG(gold.gained.bound)} / ${fmtG(gold.available.bound)}`}>
@@ -582,7 +588,12 @@ function RosterImport(props: {
                   <span className="roster__name">{m.name}</span>
                   <span className="roster__class muted small">{m.className || "—"}</span>
                   <span className="roster__ilvl small">{Math.floor(m.ilvl)}</span>
-                  <span className="roster__cp">{m.combatPower ? <CombatPowerValue cp={m.combatPower} /> : <span className="muted small">—</span>}</span>
+                  <span className="roster__cp">
+                    {(() => {
+                      const cp = combatPowerFor(m);
+                      return cp ? <CombatPowerValue cp={cp} /> : <span className="muted small">—</span>;
+                    })()}
+                  </span>
                   <span className="roster__added small">{have.has(m.name.toLowerCase()) ? "added" : ""}</span>
                 </label>
               </li>

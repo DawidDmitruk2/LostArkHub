@@ -12,6 +12,8 @@ export interface GroupMember {
   owner?: string;
   /** Which roster the character belongs to ("me", or "friend:<code>"). Only one character per roster can be in a group. */
   roster?: string;
+  /** Support or DPS for classes that can play both; otherwise taken from the class. */
+  role?: "dps" | "support";
 }
 
 export interface RaidGroup {
@@ -27,6 +29,9 @@ export interface RaidGroup {
 
 const SUPPORT_CLASSES = new Set(CLASSES.filter((c) => c.roles[0] === "Support").map((c) => c.name));
 export const isSupport = (className?: string) => !!className && SUPPORT_CLASSES.has(className);
+/** Whether a group member counts as a support: their chosen role, else their class. */
+export const memberIsSupport = (m: Pick<GroupMember, "className" | "role"> | null | undefined) =>
+  !!m && (m.role ? m.role === "support" : isSupport(m.className));
 
 /** Party size of a raid (8 when unknown). */
 export const raidSize = (raidId: string): GroupSize => raidById(raidId)?.players ?? 8;

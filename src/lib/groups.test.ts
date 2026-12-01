@@ -96,3 +96,12 @@ describe("moving players by dragging", () => {
     expect(moved.groups[1].slots[1]).toBeNull();
   });
 });
+
+describe("member roles", () => {
+  it("a chosen role overrides the class", async () => {
+    const { memberIsSupport } = await import("./groups");
+    expect(memberIsSupport({ className: "Bard" })).toBe(true);
+    expect(memberIsSupport({ className: "Bard", role: "dps" })).toBe(false);
+    expect(memberIsSupport({ className: "Deadeye" })).toBe(false);
+  });
+});

@@ -1,7 +1,7 @@
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
-import { characterGold, defaultState, loadPlanner, progressKey, rollover, rosterGold, type PlannerState } from "../lib/planner";
+import { characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, rollover, rosterGold, type PlannerState } from "../lib/planner";
 import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
@@ -85,7 +85,11 @@ function RosterSummary({ now }: { now: Date }) {
             <li key={c.id} className={done ? "is-done" : ""}>
               <span className="homeroster__name">{c.name}</span>
               <span className="homeroster__info muted small">{[c.className, c.ilvl].filter(Boolean).join(" · ")}</span>
-              {c.combatPower ? <CombatPowerValue cp={c.combatPower} /> : <span />}
+              {(() => {
+                // Combat power for the role this character plays (support characters show their support score).
+                const cp = combatPowerFor(c);
+                return cp ? <CombatPowerValue cp={cp} /> : <span />;
+              })()}
               <span className="homeroster__raids small" title="Raids cleared this week">
                 {cleared}/{raids.length}
               </span>

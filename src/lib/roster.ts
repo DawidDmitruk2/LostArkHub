@@ -10,6 +10,42 @@ export interface RosterMember {
   ilvl: number;
   /** lostark.bible combat power; `support` when it's a support score (shown green there, DPS red). */
   combatPower?: { score: number; support?: boolean; estimate?: boolean };
+  /** For classes that can play either role: best combat power seen per role, and the role played most recently. */
+  cpByRole?: { dps?: number; support?: number };
+  role?: "dps" | "support";
+}
+
+/** Classes that can be played as support or DPS. */
+export const FLEX_CLASSES = new Set(["Paladin", "Valkyrie", "Bard", "Artist"]);
+
+type CpRaw = { id?: number; score?: number } | null | undefined;
+
+/**
+ * Per-role combat power from a character page (`/character/<region>/<name>/__data.json`): the current loadout's
+ * score and role, the max ever seen, and every saved loadout. lostark.bible ids: 1 = DPS, 2 = support.
+ */
+export function parseCharacterCp(body: unknown): { cpByRole: { dps?: number; support?: number }; role?: "dps" | "support" } | null {
+  const b = body as { nodes?: ({ data?: unknown[] } | null)[] };
+  const scores: CpRaw[] = [];
+  let current: CpRaw;
+  for (const node of b?.nodes ?? []) {
+    if (!Array.isArray(node?.data)) continue;
+    const root = hydrate(node.data) as { header?: { combatPower?: CpRaw; maxCombatPower?: CpRaw }; loadouts?: { combatPower?: CpRaw }[] } | undefined;
+    if (root?.header?.combatPower) {
+      current = root.header.combatPower;
+      scores.push(root.header.combatPower, root.header.maxCombatPower);
+    }
+    if (Array.isArray(root?.loadouts)) for (const l of root.loadouts) scores.push(l?.combatPower);
+  }
+  const cpByRole: { dps?: number; support?: number } = {};
+  for (const c of scores) {
+    const score = Number(c?.score);
+    if (!(score > 0) || (c?.id !== 1 && c?.id !== 2)) continue;
+    const role = c.id === 2 ? "support" : "dps";
+    cpByRole[role] = Math.max(cpByRole[role] ?? 0, score);
+  }
+  if (!cpByRole.dps && !cpByRole.support) return null;
+  return { cpByRole, ...(current?.id === 1 || current?.id === 2 ? { role: current.id === 2 ? ("support" as const) : ("dps" as const) } : {}) };
 }
 
 export interface RosterPayload {
@@ -127,9 +163,31 @@ export async function fetchRoster(region: RosterRegion, name: string, f: typeof 
       path = parsed.redirect;
       continue;
     }
-    return parsed.members;
+    return withRoleCp(region, parsed.members, f);
   }
   throw new Error("Too many redirects");
+}
+
+/** For support-capable classes, read each character page to get combat power per role (best effort, 4 at a time). */
+async function withRoleCp(region: RosterRegion, members: RosterMember[], f: typeof fetch): Promise<RosterMember[]> {
+  const out = [...members];
+  const queue = out.map((_, i) => i).filter((i) => FLEX_CLASSES.has(out[i].className));
+  const worker = async () => {
+    for (let i = queue.shift(); i !== undefined; i = queue.shift()) {
+      try {
+        const res = await f(`${ROSTER_ORIGIN}/character/${region}/${encodeURIComponent(out[i].name)}/__data.json`, {
+          headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" },
+        });
+        if (!res.ok) continue;
+        const cp = parseCharacterCp(await res.json());
+        if (cp) out[i] = { ...out[i], ...cp };
+      } catch {
+        /* keep the roster value */
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+  return out;
 }
 
 /**
