@@ -167,8 +167,9 @@ export default function App({ initialPath }: { initialPath?: string }) {
       <footer className="footer">
         <div className="wrap">
           <p className="muted small">
-            Fan-made site, not affiliated with Smilegate RPG or Amazon Games. Guide links go to Lost Ark Nexus and Maxroll;
-            news comes from playlostark.com.
+            Fan-made site, not affiliated with Smilegate RPG or Amazon Games. Lost Ark is a trademark of Smilegate RPG. Guide links
+            go to Lost Ark Nexus and Maxroll; news comes from playlostark.com; character data from lostark.bible; raid gold from
+            the community Tylobic rewards sheet and minimum DPS from the community boss-data sheet.
           </p>
         </div>
       </footer>

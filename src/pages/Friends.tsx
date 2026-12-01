@@ -12,6 +12,14 @@ const ago = (iso: string | null) => {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
 };
 
+/** A colour picked from the friend's code: looks random, but each friend always keeps the same one. */
+export function avatarColor(seed: string): string {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  // 12 well-separated hues so neighbouring friends rarely look alike.
+  return `hsl(${(h % 12) * 30 + 8} 55% 42%)`;
+}
+
 function FriendCard({ friend, onRemove, onRename }: { friend: Friend; onRemove: () => void; onRename: (name: string) => void }) {
   const [editing, setEditing] = useState(false);
   const p = friend.planner;
@@ -22,8 +30,8 @@ function FriendCard({ friend, onRemove, onRename }: { friend: Friend; onRemove: 
   return (
     <article className="charcard friendcard">
       <header className="charcard__head">
-        <span className="friendcard__avatar" aria-hidden="true">
-          {friend.picture ? <img src={friend.picture} alt="" referrerPolicy="no-referrer" /> : friend.displayName.charAt(0)}
+        <span className="friendcard__avatar" aria-hidden="true" style={{ background: avatarColor(friend.code) }}>
+          {(friend.displayName.trim().charAt(0) || "?").toUpperCase()}
         </span>
         <div className="charcard__title">
           {editing ? (
@@ -95,7 +103,7 @@ function FriendCard({ friend, onRemove, onRename }: { friend: Friend; onRemove: 
 }
 
 export function Friends() {
-  const { status, startSignIn } = useAuth();
+  const { status, startSignIn, providers } = useAuth();
   const { code, friends, loading, error, add, remove, refresh, rename } = useFriends();
   const [input, setInput] = useState("");
   const [copied, setCopied] = useState(false);
@@ -106,9 +114,18 @@ export function Friends() {
         <h1>Friends</h1>
         <p className="muted">Sign in to add friends and see which raids they still have left this week.</p>
         {status === "signed-out" && (
-          <button className="btn" onClick={startSignIn}>
-            Sign in with Google
-          </button>
+          <div className="addform__buttons">
+            {providers.google && (
+              <button className="btn" onClick={() => startSignIn("google")}>
+                Sign in with Google
+              </button>
+            )}
+            {providers.discord && (
+              <button className="btn btn--ghost" onClick={() => startSignIn("discord")}>
+                Sign in with Discord
+              </button>
+            )}
+          </div>
         )}
       </section>
     );

@@ -10,6 +10,7 @@ export interface User {
 }
 
 export type SyncStatus = "idle" | "syncing" | "synced" | "error";
+export type Provider = "google" | "discord";
 
 interface AuthState {
   /** "unavailable" when the backend isn't configured (e.g. plain `vite dev`). */
@@ -18,8 +19,10 @@ interface AuthState {
   sync: SyncStatus;
   lastSynced: Date | null;
   clientId: string | null;
-  /** Go to Google's sign-in page; the browser comes back to /auth/callback. */
-  startSignIn: () => void;
+  /** Which sign-in providers this server offers. */
+  providers: { google: boolean; discord: boolean };
+  /** Go to Google's or Discord's sign-in page; the browser comes back to /auth/callback. */
+  startSignIn: (provider?: Provider) => void;
   signOut: () => Promise<void>;
   error: string | null;
 }
@@ -54,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthState["status"]>("loading");
   const [user, setUser] = useState<User | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
+  const [providers, setProviders] = useState({ google: false, discord: false });
   const [sync, setSync] = useState<SyncStatus>("idle");
   const [lastSynced, setLastSynced] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,10 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let alive = true;
     (async () => {
       try {
-        const cfg = await api<{ enabled: boolean; googleClientId: string | null }>("/api/auth/config");
+        const cfg = await api<{ enabled: boolean; googleClientId: string | null; discord?: boolean }>("/api/auth/config");
         if (!alive) return;
-        if (!cfg.enabled || !cfg.googleClientId) return setStatus("unavailable");
+        if (!cfg.enabled || (!cfg.googleClientId && !cfg.discord)) return setStatus("unavailable");
         setClientId(cfg.googleClientId);
+        setProviders({ google: !!cfg.googleClientId, discord: !!cfg.discord });
         if (window.location.pathname === CALLBACK_PATH) await finishRedirect();
         if (!alive) return;
         const me = await api<{ user: User | null }>("/api/auth/me");
@@ -126,13 +131,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [status, push]);
 
-  /** Back from Google: post the ID token from the URL fragment, then return to the page sign-in started on. */
+  /**
+   * Back from sign-in, then return to the page sign-in started on. Google: post the ID token from the URL fragment.
+   * Discord: the server already started the session; the fragment only carries an error, if any.
+   */
   async function finishRedirect() {
     const params = new URLSearchParams(window.location.hash.slice(1));
     const back = sessionStorage.getItem(RETURN_KEY) || "/";
     sessionStorage.removeItem(RETURN_KEY);
     window.history.replaceState(null, "", back);
     window.dispatchEvent(new PopStateEvent("popstate"));
+    if (params.get("provider") === "discord") {
+      if (params.get("error")) setError(params.get("error"));
+      return;
+    }
     const credential = params.get("id_token");
     if (!credential) {
       if (params.get("error") && params.get("error") !== "access_denied") setError("Google sign-in failed");
@@ -145,9 +157,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const startSignIn = useCallback(() => {
+  const startSignIn = useCallback((provider: Provider = "google") => {
     sessionStorage.setItem(RETURN_KEY, window.location.pathname);
-    window.location.assign("/api/auth/google/start");
+    window.location.assign(provider === "discord" ? "/api/auth/discord/start" : "/api/auth/google/start");
   }, []);
 
   const signOut = useCallback(async () => {
@@ -163,7 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [push]);
 
   return (
-    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, startSignIn, signOut, error }}>
+    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, providers, startSignIn, signOut, error }}>
       {children}
     </AuthContext.Provider>
   );

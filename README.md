@@ -44,7 +44,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
       The latest posts from <b>playlostark.com</b>, plus tabs for the latest <b>Korean livestreams</b>, short <b>TL;DR</b> notes and <b>balance patches</b>.
     </td>
     <td width="50%" valign="top">
-      <h3>🔐 Sign in with Google</h3>
+      <h3>🔐 Sign in with Google or Discord</h3>
       Optional. Sign in once and your <b>characters, planner progress and saved builds</b> sync between your PC, laptop and phone.
     </td>
   </tr>

@@ -17,6 +17,9 @@ export interface Env {
   ADMIN_EMAILS?: string;
   /** Google Cloud API key (Vision + Translation) used to translate Korean text in TL;DR images. Set as a secret. */
   GOOGLE_TRANSLATE_KEY?: string;
+  /** Discord OAuth app (sign in with Discord). The client id is public; the secret must be set as a secret. */
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
 }
 
 export interface Deps {
@@ -68,10 +71,23 @@ export function sameOrigin(req: Request): boolean {
   return !!origin && origin === new URL(req.url).origin;
 }
 
-export type ReadyEnv = Env & { LAH_KV: KV; GOOGLE_CLIENT_ID: string };
+/** Sessions and user data need KV plus at least one sign-in provider (Google and/or Discord). */
+export type ReadyEnv = Env & { LAH_KV: KV };
+
+const hasDiscord = (env: Env) => !!env.DISCORD_CLIENT_ID && !!env.DISCORD_CLIENT_SECRET;
 
 export function configured(env: Env): env is ReadyEnv {
-  return !!env.LAH_KV && !!env.GOOGLE_CLIENT_ID;
+  return !!env.LAH_KV && (!!env.GOOGLE_CLIENT_ID || hasDiscord(env));
+}
+
+const googleReady = (env: Env): env is ReadyEnv & { GOOGLE_CLIENT_ID: string } => !!env.LAH_KV && !!env.GOOGLE_CLIENT_ID;
+
+/** Store a new session and return headers that set its cookie (used by every sign-in provider). */
+export async function sessionHeaders(env: ReadyEnv, id: string, session: Session, req: Request): Promise<Headers> {
+  await env.LAH_KV.put(`session:${id}`, JSON.stringify(session), { expirationTtl: SESSION_TTL });
+  const headers = new Headers({ "cache-control": "no-store" });
+  headers.append("set-cookie", sessionCookie(id, SESSION_TTL, isSecure(req)));
+  return headers;
 }
 
 export const randomId = () => {
@@ -94,7 +110,11 @@ export async function getSession(req: Request, env: ReadyEnv): Promise<{ id: str
 
 /** GET /api/auth/config: tells the client whether sign-in is available. */
 export function handleConfig(env: Env): Response {
-  return json({ enabled: configured(env), googleClientId: configured(env) ? env.GOOGLE_CLIENT_ID : null });
+  return json({
+    enabled: configured(env),
+    googleClientId: googleReady(env) ? env.GOOGLE_CLIENT_ID : null,
+    discord: !!env.LAH_KV && hasDiscord(env),
+  });
 }
 
 /**
@@ -102,7 +122,7 @@ export function handleConfig(env: Env): Response {
  * Google returns to /auth/callback with an ID token in the URL fragment, which the app posts to /api/auth/google.
  */
 export function handleLoginStart(req: Request, env: Env, deps: Deps = {}): Response {
-  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  if (!googleReady(env)) return json({ error: "Google sign-in is not configured" }, 503);
   const newId = deps.newId ?? randomId;
   const state = newId();
   const nonce = newId();
@@ -125,7 +145,7 @@ export function handleLoginStart(req: Request, env: Env, deps: Deps = {}): Respo
  * With `state` (redirect sign-in) the state and nonce must match the cookie set by /api/auth/google/start.
  */
 export async function handleLogin(req: Request, env: Env, deps: Deps = {}): Promise<Response> {
-  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  if (!googleReady(env)) return json({ error: "Google sign-in is not configured" }, 503);
   if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
 
   let body: { credential?: unknown; state?: unknown };
@@ -155,9 +175,8 @@ export async function handleLogin(req: Request, env: Env, deps: Deps = {}): Prom
 
   const id = deps.newId?.() ?? randomId();
   const session: Session = { user, created: deps.now?.() ?? Date.now() };
-  await env.LAH_KV.put(`session:${id}`, JSON.stringify(session), { expirationTtl: SESSION_TTL });
-  const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-  headers.append("set-cookie", sessionCookie(id, SESSION_TTL, isSecure(req)));
+  const headers = await sessionHeaders(env, id, session, req);
+  headers.set("content-type", "application/json; charset=utf-8");
   if (state !== undefined) headers.append("set-cookie", `${OAUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
   return new Response(JSON.stringify({ user: publicUser(user) }), { status: 200, headers });
 }
@@ -172,9 +191,12 @@ export async function handleLogout(req: Request, env: Env): Promise<Response> {
   return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0, isSecure(req)) });
 }
 
-/** True when the user may edit site-wide content: a verified email listed in ADMIN_EMAILS. */
+/**
+ * True when the user may edit site-wide content: signed in with Google, with a verified email listed in ADMIN_EMAILS.
+ * Discord sign-ins never get owner rights, even with the same email.
+ */
 export function isAdmin(env: Env, user: GoogleUser | undefined): boolean {
-  if (!user?.email || !user.emailVerified) return false;
+  if (!user?.email || !user.emailVerified || user.sub.startsWith("discord:")) return false;
   const admins = (env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return admins.includes(user.email.toLowerCase());
 }
