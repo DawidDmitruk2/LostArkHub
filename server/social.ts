@@ -7,6 +7,7 @@
  *   friends:<sub>  string[] of subs          people this user added
  *   tldr           { notes, updatedAt }      site-wide notes, editable by ADMIN_EMAILS only
  *   tldrimg:<id>   { type, data }            an image attached to a note (base64), deleted when no note uses it
+ *   guides         { sections, updatedAt }   the Guides page links, editable by ADMIN_EMAILS only
  */
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api";
 import type { GoogleUser } from "./google";
@@ -258,4 +259,84 @@ export async function handleTldrImage(req: Request, env: Env, deps: { newId?: ()
   }
 
   return json({ error: "Method not allowed" }, 405, { allow: "GET, POST" });
+}
+
+/* ---------- Guides page (admin-editable link list) ---------- */
+
+export interface StoredGuideLink {
+  title: string;
+  blurb: string;
+  url: string;
+}
+
+export interface StoredGuideSection {
+  title: string;
+  links: StoredGuideLink[];
+}
+
+const MAX_GUIDE_SECTIONS = 30;
+const MAX_GUIDE_LINKS = 60;
+const MAX_GUIDES_BYTES = 128 * 1024;
+
+const isHttpUrl = (u: string) => {
+  try {
+    const p = new URL(u).protocol;
+    return p === "https:" || p === "http:";
+  } catch {
+    return false;
+  }
+};
+
+export function cleanGuides(input: unknown): StoredGuideSection[] | null {
+  if (!Array.isArray(input) || input.length > MAX_GUIDE_SECTIONS) return null;
+  const out: StoredGuideSection[] = [];
+  for (const s of input) {
+    const { title, links } = (s ?? {}) as Record<string, unknown>;
+    if (typeof title !== "string" || !title.trim() || title.length > 60) return null;
+    if (!Array.isArray(links) || links.length > MAX_GUIDE_LINKS) return null;
+    const clean: StoredGuideLink[] = [];
+    for (const l of links) {
+      const { title: lt, blurb, url } = (l ?? {}) as Record<string, unknown>;
+      if (typeof lt !== "string" || !lt.trim() || lt.length > 60) return null;
+      if (blurb !== undefined && (typeof blurb !== "string" || blurb.length > 120)) return null;
+      if (typeof url !== "string" || url.length > 500 || !isHttpUrl(url)) return null;
+      clean.push({ title: lt.trim(), blurb: typeof blurb === "string" ? blurb.trim() : "", url });
+    }
+    out.push({ title: title.trim(), links: clean });
+  }
+  return out;
+}
+
+/**
+ * GET (anyone) / PUT { sections } (admins only)  /api/guides
+ * `sections` is null until the owner first edits the page; the site then shows its built-in list.
+ */
+export async function handleGuides(req: Request, env: Env, deps: { now?: () => number } = {}): Promise<Response> {
+  const s = configured(env) ? await getSession(req, env) : null;
+  const canEdit = configured(env) && isAdmin(env, s?.session.user);
+
+  if (req.method === "GET") {
+    const stored = configured(env) ? await readJson<{ sections?: StoredGuideSection[]; updatedAt?: string }>(env, "guides") : null;
+    return json({ sections: stored?.sections ?? null, updatedAt: stored?.updatedAt ?? null, canEdit });
+  }
+
+  if (req.method === "PUT") {
+    if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    if (!canEdit) return json({ error: "Only the site owner can edit guides" }, 403);
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_GUIDES_BYTES) return json({ error: "Too large" }, 413);
+    let sections: StoredGuideSection[] | null = null;
+    try {
+      sections = cleanGuides((JSON.parse(text) as { sections?: unknown }).sections);
+    } catch {
+      /* fall through */
+    }
+    if (!sections) return json({ error: "Expected { sections: [{ title, links: [{ title, blurb, url }] }] } with http(s) links" }, 400);
+    const record = { sections, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
+    await env.LAH_KV.put("guides", JSON.stringify(record));
+    return json({ ...record, canEdit });
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
 }
