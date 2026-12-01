@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COOKIE, handleMe, type Env, type KV } from "./api";
 import type { GoogleUser } from "./google";
-import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
+import { handleFriends, handleGuides, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
 
 const ORIGIN = "https://hub.example";
 
@@ -194,5 +194,34 @@ describe("Guides API", () => {
 
     const read = await (await handleGuides(req("/api/guides", owner), env)).json();
     expect(read).toEqual({ sections, updatedAt: new Date(0).toISOString(), canEdit: true });
+  });
+});
+
+describe("Raid guide text API", () => {
+  const owner = user("o1", { email: "owner@example.com" });
+  const other = user("x9");
+  const text = {
+    general: ["Revives are limited", "  "],
+    nightmareGeneral: ["Item level 1780"],
+    gates: [{ name: "Gate 1", boss: "Boss", hard: [{ at: "x100", name: "Wipe", tip: "Dodge" }, { name: "", tip: "" }], nightmare: ["Faster"] }],
+  };
+
+  it("anyone reads edits; only the owner saves or resets a guide", async () => {
+    const { env } = await setup([owner, other], { ADMIN_EMAILS: "owner@example.com" });
+    const put = (as: GoogleUser, body: unknown) => handleRaidGuides(req("/api/raidguides", as, { method: "PUT", body: JSON.stringify(body) }), env, { now: () => 0 });
+    expect((await put(other, { slug: "serca", text })).status).toBe(403);
+    expect((await put(owner, { slug: "../x", text })).status).toBe(400);
+    expect((await put(owner, { slug: "serca", text: { ...text, general: ["x".repeat(700)] } })).status).toBe(400);
+    expect((await put(owner, { slug: "serca", text })).status).toBe(200);
+    const read = await (await handleRaidGuides(req("/api/raidguides", null), env)).json();
+    // Blank lines and empty mechanics are dropped.
+    expect(read.guides.serca).toEqual({
+      general: ["Revives are limited"],
+      nightmareGeneral: ["Item level 1780"],
+      gates: [{ name: "Gate 1", boss: "Boss", hard: [{ at: "x100", name: "Wipe", tip: "Dodge" }], nightmare: ["Faster"] }],
+    });
+    expect(read.canEdit).toBe(false);
+    expect((await put(owner, { slug: "serca", text: null })).status).toBe(200);
+    expect((await (await handleRaidGuides(req("/api/raidguides", null), env)).json()).guides).toEqual({});
   });
 });

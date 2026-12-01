@@ -8,6 +8,7 @@
  *   tldr           { notes, updatedAt }      site-wide notes, editable by ADMIN_EMAILS only
  *   tldrimg:<id>   { type, data }            an image attached to a note (base64), deleted when no note uses it
  *   guides         { sections, updatedAt }   the Guides page links, editable by ADMIN_EMAILS only
+ *   raidguides     { guides, updatedAt }     edited raid guide text by raid slug, editable by ADMIN_EMAILS only
  */
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api";
 import type { GoogleUser } from "./google";
@@ -336,6 +337,106 @@ export async function handleGuides(req: Request, env: Env, deps: { now?: () => n
     if (!sections) return json({ error: "Expected { sections: [{ title, links: [{ title, blurb, url }] }] } with http(s) links" }, 400);
     const record = { sections, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
     await env.LAH_KV.put("guides", JSON.stringify(record));
+    return json({ ...record, canEdit });
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
+}
+
+/* ---------- Raid guide text (admin-editable) ---------- */
+
+export interface GuideMechanicText {
+  at?: string;
+  name: string;
+  tip: string;
+}
+
+export interface GuideGateText {
+  name: string;
+  boss: string;
+  hard: GuideMechanicText[];
+  nightmare: string[];
+}
+
+/** The editable text of one raid guide. Item levels, gold and minimum DPS stay in the site's data. */
+export interface GuideText {
+  general: string[];
+  nightmareGeneral: string[];
+  gates: GuideGateText[];
+}
+
+const RAID_SLUG = /^[a-z0-9-]{1,40}$/;
+const MAX_RAIDGUIDES_BYTES = 256 * 1024;
+
+const cleanLines = (v: unknown, max = 40, len = 600): string[] | null => {
+  if (!Array.isArray(v) || v.length > max) return null;
+  const out: string[] = [];
+  for (const s of v) {
+    if (typeof s !== "string" || s.length > len) return null;
+    if (s.trim()) out.push(s.trim());
+  }
+  return out;
+};
+
+export function cleanGuideText(v: unknown): GuideText | null {
+  const t = v as Record<string, unknown> | null;
+  if (!t || typeof t !== "object") return null;
+  const general = cleanLines(t.general);
+  const nightmareGeneral = cleanLines(t.nightmareGeneral);
+  if (!general || !nightmareGeneral || !Array.isArray(t.gates) || t.gates.length === 0 || t.gates.length > 6) return null;
+  const gates: GuideGateText[] = [];
+  for (const g of t.gates) {
+    const x = (g ?? {}) as Record<string, unknown>;
+    if (typeof x.name !== "string" || typeof x.boss !== "string" || x.name.length > 60 || x.boss.length > 80) return null;
+    const nightmare = cleanLines(x.nightmare);
+    if (!nightmare || !Array.isArray(x.hard) || x.hard.length > 40) return null;
+    const hard: GuideMechanicText[] = [];
+    for (const m of x.hard) {
+      const y = (m ?? {}) as Record<string, unknown>;
+      if (typeof y.name !== "string" || typeof y.tip !== "string" || y.name.length > 100 || y.tip.length > 800) return null;
+      if (y.at !== undefined && (typeof y.at !== "string" || y.at.length > 24)) return null;
+      if (!y.name.trim() && !y.tip.trim()) continue;
+      hard.push({ ...(typeof y.at === "string" && y.at.trim() ? { at: y.at.trim() } : {}), name: y.name.trim(), tip: y.tip.trim() });
+    }
+    gates.push({ name: x.name.trim(), boss: x.boss.trim(), hard, nightmare });
+  }
+  return { general, nightmareGeneral, gates };
+}
+
+/**
+ * GET (anyone) / PUT { slug, text } (admins only)  /api/raidguides
+ * `text: null` resets that guide to the site's built-in text. GET returns only the guides that were edited.
+ */
+export async function handleRaidGuides(req: Request, env: Env, deps: { now?: () => number } = {}): Promise<Response> {
+  const s = configured(env) ? await getSession(req, env) : null;
+  const canEdit = configured(env) && isAdmin(env, s?.session.user);
+  const read = async () => (configured(env) ? await readJson<{ guides?: Record<string, GuideText>; updatedAt?: string }>(env, "raidguides") : null);
+
+  if (req.method === "GET") {
+    const stored = await read();
+    return json({ guides: stored?.guides ?? {}, updatedAt: stored?.updatedAt ?? null, canEdit });
+  }
+
+  if (req.method === "PUT") {
+    if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    if (!canEdit) return json({ error: "Only the site owner can edit raid guides" }, 403);
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_RAIDGUIDES_BYTES) return json({ error: "Too large" }, 413);
+    let body: { slug?: unknown; text?: unknown } = {};
+    try {
+      body = JSON.parse(text) as typeof body;
+    } catch {
+      return json({ error: "Invalid JSON" }, 400);
+    }
+    if (typeof body.slug !== "string" || !RAID_SLUG.test(body.slug)) return json({ error: "Unknown raid" }, 400);
+    const clean = body.text === null ? null : cleanGuideText(body.text);
+    if (body.text !== null && !clean) return json({ error: "Some text is too long, or a gate is missing its name" }, 400);
+    const guides = { ...((await read())?.guides ?? {}) };
+    if (clean) guides[body.slug] = clean;
+    else delete guides[body.slug];
+    const record = { guides, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
+    await env.LAH_KV.put("raidguides", JSON.stringify(record));
     return json({ ...record, canEdit });
   }
 

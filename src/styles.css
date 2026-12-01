@@ -1091,3 +1091,43 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .slot--open { justify-content: center; border-style: dashed; min-height: 48px; }
 .rolebtn--static { cursor: default; }
 .rolebtn--static:hover { background: transparent; }
+
+/* ---------- Raid guide editor (owner only) ---------- */
+.guide__edit { margin-left: auto; }
+.guide__bar .mindps + .guide__edit { margin-left: 0; }
+.ged { display: flex; flex-direction: column; gap: 20px; }
+.ged input, .ged textarea {
+  width: 100%; min-width: 0; font: inherit; font-size: 0.92rem; color: var(--text); line-height: 1.45;
+  background: rgb(0 0 0 / 0.3); border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 10px; resize: none;
+}
+.ged textarea { overflow: hidden; }
+.ged input:focus, .ged textarea:focus { border-color: var(--gold); outline: none; }
+.ged__lines { display: flex; flex-direction: column; gap: 6px; }
+.ged__line { display: flex; gap: 6px; align-items: flex-start; }
+.ged__line .iconbtn { margin-top: 4px; }
+.ged__add {
+  align-self: flex-start; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 0.84rem; font-weight: 600;
+  border: 1px dashed var(--border-strong); background: transparent; color: var(--muted);
+}
+.ged__add:hover { color: var(--gold-2); border-color: rgb(224 183 90 / 0.5); background: var(--gold-soft); }
+.ged__gate { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: rgb(0 0 0 / 0.15); }
+.ged__gatehead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.ged__gatehead input { font-weight: 700; font-size: 1rem; }
+.ged__sub { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 4px; }
+.ged__mechs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ged__mech { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: rgb(0 0 0 / 0.18); }
+.ged__mechhead { display: flex; gap: 6px; align-items: center; }
+.ged__mechhead .ged__at { flex: 0 0 90px; color: var(--gold-2); font-weight: 700; text-align: center; }
+.ged__mechhead input:not(.ged__at) { flex: 1; font-weight: 600; }
+.ged__mechhead .iconbtn { font-size: 0.95rem; }
+.ged__mechhead .iconbtn:disabled { opacity: 0.3; cursor: default; }
+.ged__actions { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: 0; padding: 12px 0; background: linear-gradient(transparent, var(--surface-solid) 35%); }
+.ged__reset { margin-left: auto; }
+@media (max-width: 640px) {
+  .ged__gatehead { grid-template-columns: 1fr; }
+  .ged__mechhead { flex-wrap: wrap; }
+  .ged__mechhead .ged__at { flex-basis: 80px; margin-right: auto; }
+  /* The mechanic name gets its own full-width row under the marker and buttons. */
+  .ged__mechhead input:not(.ged__at) { order: 5; flex-basis: 100%; }
+  .guide__edit { flex: 1 1 100%; }
+}

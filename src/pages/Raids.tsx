@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CoinIcon, fmtG } from "../components/Gold";
 import { modeGold, raidById } from "../data/plannerRaids";
 import { MIN_DPS_SHEET, RAID_GUIDES, type Gate, type RaidGuide } from "../data/raids";
+import { GuideEditor } from "../components/GuideEditor";
+import { api, useAuth } from "../lib/auth";
+import { applyText, textOf, type GuideText } from "../lib/raidGuideText";
 import { linkHandler } from "../lib/router";
 
 type Mode = "hard" | "nightmare";
@@ -38,8 +41,29 @@ function GateDps({ gate, raid, mode }: { gate: Gate; raid: RaidGuide; mode: Mode
   );
 }
 
-function Guide({ raid }: { raid: RaidGuide }) {
+interface GuideEdit {
+  canEdit: boolean;
+  edited: boolean;
+  onSave: (text: GuideText | null) => Promise<void>;
+}
+
+function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
   const [mode, setMode] = useState<Mode>("hard");
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (text: GuideText | null) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await edit.onSave(text);
+      setEditing(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save");
+    } finally {
+      setSaving(false);
+    }
+  };
   const planned = raidById(raid.slug);
   const regular = (planned?.modes ?? []).filter((m) => !m.solo);
   const solo = planned?.modes.find((m) => m.solo);
@@ -92,27 +116,46 @@ function Guide({ raid }: { raid: RaidGuide }) {
           </svg>
           Minimum DPS ↗
         </a>
+        {edit.canEdit && !editing && (
+          <button className="btn btn--ghost guide__edit" onClick={() => setEditing(true)}>
+            Edit text
+          </button>
+        )}
       </div>
 
-      {mode === "hard" ? (
+      {editing ? (
+        <GuideEditor
+          initial={textOf(raid)}
+          labels={raid.labels}
+          edited={edit.edited}
+          saving={saving}
+          error={error}
+          onSave={(t) => void save(t)}
+          onReset={() => void save(null)}
+          onCancel={() => {
+            setEditing(false);
+            setError(null);
+          }}
+        />
+      ) : mode === "hard" ? (
         <>
           <section className="guide__block">
             <h3>Good to know</h3>
             <ul className="bullets">
-              {raid.general.map((g) => (
-                <li key={g}>{g}</li>
+              {raid.general.map((g, i) => (
+                <li key={i}>{g}</li>
               ))}
             </ul>
           </section>
-          {raid.gates.map((gate) => (
-            <section key={gate.name} className="guide__block">
+          {raid.gates.map((gate, gi) => (
+            <section key={gi} className="guide__block">
               <h3>
                 {gate.name} <span className="muted">· {gate.boss}</span>
               </h3>
               <GateDps gate={gate} raid={raid} mode={mode} />
               <ol className="mechs">
-                {gate.hard.map((m) => (
-                  <li key={m.name}>
+                {gate.hard.map((m, mi) => (
+                  <li key={mi}>
                     {m.at && <span className="mechs__at">{m.at}</span>}
                     <div>
                       <strong>{m.name}</strong>
@@ -132,20 +175,20 @@ function Guide({ raid }: { raid: RaidGuide }) {
           <section className="guide__block">
             <h3>General changes</h3>
             <ul className="bullets bullets--nm">
-              {raid.nightmareGeneral.map((g) => (
-                <li key={g}>{g}</li>
+              {raid.nightmareGeneral.map((g, i) => (
+                <li key={i}>{g}</li>
               ))}
             </ul>
           </section>
-          {raid.gates.map((gate) => (
-            <section key={gate.name} className="guide__block">
+          {raid.gates.map((gate, gi) => (
+            <section key={gi} className="guide__block">
               <h3>
                 {gate.name} <span className="muted">· {gate.boss}</span>
               </h3>
               <GateDps gate={gate} raid={raid} mode={mode} />
               <ul className="bullets bullets--nm">
-                {gate.nightmare.map((n) => (
-                  <li key={n}>{n}</li>
+                {gate.nightmare.map((n, i) => (
+                  <li key={i}>{n}</li>
                 ))}
               </ul>
             </section>
@@ -166,7 +209,26 @@ function Guide({ raid }: { raid: RaidGuide }) {
 }
 
 export function Raids({ slug }: { slug?: string }) {
-  const raid = RAID_GUIDES.find((r) => r.slug === slug) ?? RAID_GUIDES[0];
+  const { status } = useAuth();
+  const [edits, setEdits] = useState<{ guides: Record<string, GuideText>; canEdit: boolean }>({ guides: {}, canEdit: false });
+  const original = RAID_GUIDES.find((r) => r.slug === slug) ?? RAID_GUIDES[0];
+  const raid = applyText(original, edits.guides[original.slug]);
+
+  // Load edited text (and, once sign-in settles, whether you may edit).
+  useEffect(() => {
+    if (status === "loading") return;
+    api<{ guides: Record<string, GuideText>; canEdit: boolean }>("/api/raidguides")
+      .then((d) => setEdits({ guides: d.guides ?? {}, canEdit: d.canEdit }))
+      .catch(() => undefined); // Keep the built-in text if the API isn't reachable.
+  }, [status]);
+
+  const onSave = async (text: GuideText | null) => {
+    const d = await api<{ guides: Record<string, GuideText>; canEdit: boolean }>("/api/raidguides", {
+      method: "PUT",
+      body: JSON.stringify({ slug: original.slug, text }),
+    });
+    setEdits({ guides: d.guides ?? {}, canEdit: d.canEdit });
+  };
   return (
     <section className="page">
       <header className="page__head">
@@ -189,7 +251,7 @@ export function Raids({ slug }: { slug?: string }) {
           </a>
         ))}
       </nav>
-      <Guide key={raid.slug} raid={raid} />
+      <Guide key={raid.slug} raid={raid} edit={{ canEdit: edits.canEdit, edited: !!edits.guides[original.slug], onSave }} />
     </section>
   );
 }

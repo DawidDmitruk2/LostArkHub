@@ -9,7 +9,7 @@ import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
 import { COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
 import { handleDiscordCallback, handleDiscordStart } from "./discord";
-import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
+import { handleFriends, handleGuides, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
 import { handleShare } from "./share";
 import { handleSharePage } from "./sharePage";
 import { handleTranslateImage } from "./translate";
@@ -71,6 +71,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/friends": { "*": (req, env) => handleFriends(req, env) },
   "/api/tldr": { "*": (req, env) => handleTldr(req, env) },
   "/api/guides": { "*": (req, env) => handleGuides(req, env) },
+  "/api/raidguides": { "*": (req, env) => handleRaidGuides(req, env) },
   "/api/tldr/translate": { POST: (req, env) => handleTranslateImage(req, env) },
   "/api/auth/config": { GET: (_req, env) => handleConfig(env) },
   "/api/auth/google": { POST: (req, env) => handleLogin(req, env) },
