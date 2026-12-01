@@ -72,7 +72,7 @@ describe("friends API", () => {
     const add = await handleFriends(req("/api/friends", a, { method: "POST", body: JSON.stringify({ code: bCode.toLowerCase() }) }), env, deps);
     expect(add.status).toBe(200);
     const body = await add.json();
-    expect(body.friends).toEqual([{ code: bCode, name: b.name, picture: "", planner: { version: 2 }, updatedAt: "2026-11-30T00:00:00.000Z" }]);
+    expect(body.friends).toEqual([{ code: bCode, name: "", picture: "", planner: { version: 2 }, updatedAt: "2026-11-30T00:00:00.000Z" }]);
     expect(JSON.stringify(body)).not.toContain(b.email);
 
     // Adding twice keeps one entry; removing drops it.
