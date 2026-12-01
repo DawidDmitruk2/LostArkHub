@@ -169,8 +169,7 @@ main > .page { flex: 0 0 auto; }
 }
 .field input:focus, .field select:focus, .search:focus { border-color: var(--gold); outline: none; }
 .field select option { background: var(--surface-solid); }
-/* A dropdown sizes the field to its own width (otherwise its arrow sticks out over the next field). */
-.field select { width: auto; min-width: 100%; }
+
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -1060,11 +1059,33 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .rolebtn:hover { background: rgb(255 255 255 / 0.06); }
 
 /* ---------- Planner: add a character, with the lostark.bible suggestion ---------- */
-.addform--newchar .field:has(select) { flex: 0 0 auto; }
-.addform--newchar .newchar__class { min-width: 168px; }
+/* Fixed widths for dropdown fields so they never spill over the next field (Chrome and Firefox size selects differently). */
+.addform .field.field--region { flex: 0 0 92px; }
+.addform .field.field--class { flex: 0 0 190px; }
+.addform .field.field--ilvl { flex: 0 1 120px; min-width: 96px; }
 .bibleprompt {
   flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-radius: 10px;
   border: 1px dashed rgb(127 176 255 / 0.45); background: rgb(127 176 255 / 0.07); font-size: 0.86rem; color: var(--text);
 }
 .bibleprompt.is-found { border-style: solid; border-color: rgb(95 208 138 / 0.4); background: var(--green-soft); }
 .bibleprompt__btn { padding: 4px 12px; font-size: 0.84rem; }
+
+/* ---------- Raid group sharing ---------- */
+.groups__head { position: relative; }
+.groups__shareall { float: right; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
+.groupcard__share { color: var(--muted); }
+.groupcard__share:hover { color: var(--gold-2); background: var(--surface-3); }
+.sharebox { display: flex; flex-direction: column; gap: 10px; }
+.sharebox__row { display: flex; gap: 8px; }
+.sharebox__row input {
+  flex: 1; min-width: 0; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: rgb(0 0 0 / 0.3); color: var(--text); font: inherit; font-size: 0.9rem;
+}
+.sharebox__ok { color: var(--green); }
+.sharebox .pill-link { align-self: flex-start; }
+.slot__link { color: var(--text); text-decoration: none; }
+.slot__link:hover { color: var(--gold-2); text-decoration: underline; }
+.slot__link span { font-size: 0.75em; color: var(--muted); }
+.slot--open { justify-content: center; border-style: dashed; min-height: 48px; }
+.rolebtn--static { cursor: default; }
+.rolebtn--static:hover { background: transparent; }

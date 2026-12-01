@@ -11,6 +11,7 @@ import { NEWS_PATHS, News } from "./pages/News";
 import { Notepad } from "./pages/Notepad";
 import { Planner } from "./pages/Planner";
 import { Raids } from "./pages/Raids";
+import { Shared } from "./pages/Shared";
 
 const TABS = [
   { path: "/", label: "Home" },
@@ -42,6 +43,7 @@ function Page({ path }: { path: string }) {
   // TL;DR used to live under Extras.
   if (path === "/extras/tldr") return <News path="/news/tldr" />;
   if (path === "/friends") return <Friends />;
+  if (path.startsWith("/share/")) return <Shared id={path.slice("/share/".length)} />;
   if (path === "/extras" || path === "/extras/groups") return <Groups />;
   if (path === "/extras/notepad") return <Notepad />;
   if (path === "/auth/callback")
@@ -66,7 +68,7 @@ export default function App({ initialPath }: { initialPath?: string }) {
   const path = initialPath ?? livePath;
   const active = TABS.find((t) => (t.path === "/" ? path === "/" : path.startsWith(t.path)));
   const inExtras = path === "/extras" || path.startsWith("/extras/");
-  const title = PAGE_TITLES[path] ?? (active && active.path !== "/" ? active.label : inExtras ? EXTRAS[0].label : null);
+  const title = path.startsWith("/share/") ? "Shared raid groups" : PAGE_TITLES[path] ?? (active && active.path !== "/" ? active.label : inExtras ? EXTRAS[0].label : null);
 
   const [extrasOpen, setExtrasOpen] = useState(false);
   const extrasBox = useRef<HTMLDivElement>(null);

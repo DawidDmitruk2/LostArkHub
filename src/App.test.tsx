@@ -94,6 +94,12 @@ describe("routing", () => {
     expect(render("/news")).toContain("playlostark.com/en-us/news/articles/");
   });
 
+  it("shared raid group links open a read-only page", () => {
+    const html = render("/share/0123456789ab");
+    expect(html).toContain("Click a name to open that character on lostark.bible");
+    expect(html).not.toContain("Page not found");
+  });
+
   it("unknown paths show a not-found page", () => {
     expect(render("/nope")).toContain("Page not found");
   });

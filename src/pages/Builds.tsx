@@ -50,7 +50,7 @@ function MyBuilds() {
             <span className="small muted">Name</span>
             <input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Main: Igniter" />
           </label>
-          <label className="field">
+          <label className="field field--class">
             <span className="small muted">Class</span>
             <select value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })}>
               {CLASSES.map((c) => (

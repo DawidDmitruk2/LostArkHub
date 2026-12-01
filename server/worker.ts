@@ -10,6 +10,7 @@ import { onRequestGet as roster } from "../functions/api/roster";
 import { COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
 import { handleDiscordCallback, handleDiscordStart } from "./discord";
 import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
+import { handleShare } from "./share";
 import { handleTranslateImage } from "./translate";
 
 interface Fetcher {
@@ -93,6 +94,7 @@ export default {
       }
     }
     if (pathname.startsWith("/api/tldr/images")) return handleTldrImage(request, env);
+    if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return handleShare(request, env);
     const route = ROUTES[pathname.replace(/\/+$/, "")];
     if (route) {
       const method = request.method === "HEAD" ? "GET" : request.method;
