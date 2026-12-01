@@ -1046,3 +1046,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .signinmenu__item:hover:not(:disabled) { border-color: rgb(224 183 90 / 0.55); background: var(--gold-soft); }
 .signinmenu__item:disabled { opacity: 0.45; cursor: not-allowed; }
 .signinmenu__logo { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; }
+
+/* ---------- Support / DPS switch ---------- */
+.rolebtn {
+  flex: none; padding: 1px 8px; border-radius: 999px; cursor: pointer; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.02em;
+  border: 1px solid currentColor; background: transparent; line-height: 1.5; transition: background 0.15s;
+}
+/* Same colours lostark.bible uses for support (green) and DPS (red) combat power. */
+.rolebtn--support { color: #4ade80; }
+.rolebtn--dps { color: #f87171; }
+.rolebtn:hover { background: rgb(255 255 255 / 0.06); }

@@ -4,8 +4,9 @@ import { CLASSES } from "../data/classes";
 import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
 import { useAuth } from "../lib/auth";
 import { periodsNow, useFriends } from "../lib/friends";
-import { blockReason, isSupport, loadGroups, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
-import { loadPlanner, raidsLeft, rollover, type PlannerState } from "../lib/planner";
+import { blockReason, loadGroups, memberIsSupport, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
+import { canSwitchRole, loadPlanner, raidsLeft, roleOf, rollover, type PlannerState } from "../lib/planner";
+import { RoleToggle } from "../components/RoleToggle";
 import { useStored } from "../lib/store";
 
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -47,7 +48,8 @@ function candidatesFrom(planner: PlannerState | null, group: RaidGroup, source: 
       const planned = c.raids.some((r) => r.raidId === group.raidId);
       const ilvlOk = !c.ilvl || c.ilvl >= need;
       const note = !ilvlOk ? "item level too low" : planned && !left ? "already cleared this week" : undefined;
-      return { key: `${roster}:${c.id}`, name: c.name, className: c.className, ilvl: c.ilvl, source, owner, roster, note, ready: ilvlOk && (!planned || left) };
+      const role = canSwitchRole(c.className) ? roleOf(c) : undefined;
+      return { key: `${roster}:${c.id}`, name: c.name, className: c.className, ilvl: c.ilvl, source, owner, roster, role, note, ready: ilvlOk && (!planned || left) };
     })
     .sort((a, b) => Number(b.ready) - Number(a.ready) || (b.ilvl ?? 0) - (a.ilvl ?? 0));
 }
@@ -68,14 +70,22 @@ function MemberPicker(props: { group: RaidGroup; index: number; onPick: (m: Grou
     cands.length === 0 ? null : (
       <ul className="pickerlist">
         {cands.map((c) => {
-          const member: GroupMember = { name: c.name, className: c.className, ilvl: c.ilvl, source: c.source, ...(c.owner ? { owner: c.owner } : {}), ...(c.roster ? { roster: c.roster } : {}) };
+          const member: GroupMember = {
+            name: c.name,
+            className: c.className,
+            ilvl: c.ilvl,
+            source: c.source,
+            ...(c.owner ? { owner: c.owner } : {}),
+            ...(c.roster ? { roster: c.roster } : {}),
+            ...(c.role ? { role: c.role } : {}),
+          };
           const here = inGroup.has(c.name.toLowerCase());
           // One character per roster: someone else from this roster is already in the group.
           const blocked = !here && !!blockReason(group, member, props.index);
           return (
             <li key={c.key}>
               <button className={`pickerlist__btn ${c.ready && !blocked ? "" : "is-dim"}`} disabled={here || blocked} onClick={() => props.onPick(member)}>
-                <span className={`dot ${isSupport(c.className) ? "dot--support" : ""}`} />
+                <span className={`dot ${memberIsSupport(c) ? "dot--support" : ""}`} />
                 <span className="pickerlist__name">{c.name}</span>
                 <span className="muted small">
                   {[c.className, c.ilvl].filter(Boolean).join(" · ")}
@@ -172,6 +182,7 @@ function Slot(props: {
   dragging: boolean;
   onAdd: () => void;
   onRemove: () => void;
+  onRole: (role: "dps" | "support") => void;
   onDragStart: StartDrag;
 }) {
   const m = props.member;
@@ -189,7 +200,7 @@ function Slot(props: {
   return (
     <li
       {...slotAttrs}
-      className={`slot slot--member ${isSupport(m.className) ? "slot--support" : ""} ${props.dragging ? "is-dragging" : ""}`}
+      className={`slot slot--member ${memberIsSupport(m) ? "slot--support" : ""} ${props.dragging ? "is-dragging" : ""}`}
       // With a mouse the whole row can be dragged; touch screens use the grip so the page still scrolls.
       onPointerDown={(e) => e.pointerType === "mouse" && props.onDragStart(e, props.at, m)}
     >
@@ -201,7 +212,7 @@ function Slot(props: {
       >
         ⋮⋮
       </span>
-      <span className={`dot ${isSupport(m.className) ? "dot--support" : ""}`} />
+      <span className={`dot ${memberIsSupport(m) ? "dot--support" : ""}`} />
       <div className="slot__main">
         <span className="slot__name">{m.name}</span>
         <span className="muted small">
@@ -210,6 +221,7 @@ function Slot(props: {
           {m.source === "friend" && m.owner ? ` · ${m.owner}` : ""}
         </span>
       </div>
+      {canSwitchRole(m.className) && <RoleToggle role={memberIsSupport(m) ? "support" : "dps"} name={m.name} onChange={props.onRole} />}
       <button className="iconbtn slot__remove" onClick={props.onRemove} aria-label={`Remove ${m.name}`} title="Remove from group">
         ×
       </button>
@@ -260,7 +272,7 @@ function GroupCard(props: {
         <span className="groupcard__size small muted">{group.size} players</span>
       </div>
       {parties(group).map((party, p) => {
-        const supports = party.filter((m) => isSupport(m?.className)).length;
+        const supports = party.filter((m) => memberIsSupport(m)).length;
         return (
           <section key={p} className="party">
             <p className="party__head small muted">
@@ -280,6 +292,7 @@ function GroupCard(props: {
                     dragging={isAt(props.drag?.from, index)}
                     onAdd={() => setPicking(index)}
                     onRemove={() => onChange(setSlot(group, index, null))}
+                    onRole={(role) => m && onChange({ ...group, slots: group.slots.map((s, j) => (j === index && s ? { ...s, role } : s)) })}
                     onDragStart={props.onDragStart}
                   />
                 );
@@ -389,7 +402,7 @@ export function Groups() {
       {creating && <NewGroupDialog onCreate={create} onClose={() => setCreating(false)} />}
       {drag && (
         <div className="dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
-          <span className={`dot ${isSupport(drag.member.className) ? "dot--support" : ""}`} />
+          <span className={`dot ${memberIsSupport(drag.member) ? "dot--support" : ""}`} />
           {drag.member.name}
         </div>
       )}

@@ -72,3 +72,30 @@ describe("parsePastedRoster", () => {
     expect(parsePastedRoster("nothing useful here")).toEqual([]);
   });
 });
+
+describe("combat power per role", () => {
+  it("reads the current role and the best score per role from a character page", async () => {
+    const { parseCharacterCp } = await import("./roster");
+    const encode = (root: unknown): unknown[] => {
+      const out: unknown[] = [];
+      const put = (v: unknown): number => {
+        const i = out.length;
+        out.push(null);
+        if (Array.isArray(v)) out[i] = v.map(put);
+        else if (v && typeof v === "object") out[i] = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, put(x)]));
+        else out[i] = v;
+        return i;
+      };
+      put(root);
+      return out;
+    };
+    const body = {
+      nodes: [
+        { data: encode({ header: { combatPower: { id: 2, score: 1812.72 }, maxCombatPower: { id: 1, score: 3758.78 } } }) },
+        { data: encode({ loadouts: [{ combatPower: { id: 2, score: 1900 } }, { combatPower: { id: 1, score: 3000 } }] }) },
+      ],
+    };
+    expect(parseCharacterCp(body)).toEqual({ cpByRole: { dps: 3758.78, support: 1900 }, role: "support" });
+    expect(parseCharacterCp({ nodes: [] })).toBeNull();
+  });
+});

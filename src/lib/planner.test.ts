@@ -211,3 +211,22 @@ describe("solo / matching modes", () => {
     expect(modeGold(raidById("kazeros")!.modes[1])).toEqual({ bound: 0, unbound: 48000 });
   });
 });
+
+describe("support / DPS role", () => {
+  it("only support-capable classes can switch; combat power follows the role", async () => {
+    const { canSwitchRole, roleOf, combatPowerFor, setRole } = await import("./planner");
+    expect(canSwitchRole("Bard")).toBe(true);
+    expect(canSwitchRole("Deadeye")).toBe(false);
+    const bard = { className: "Bard", combatPower: { score: 3758.78 }, cpByRole: { dps: 3758.78, support: 1812.72 } };
+    expect(roleOf(bard)).toBe("dps"); // the roster score was a DPS one
+    expect(combatPowerFor({ ...bard, role: "support" as const })).toEqual({ score: 1812.72, support: true });
+    // A support with only a DPS score known shows nothing rather than the wrong number.
+    expect(combatPowerFor({ className: "Paladin", role: "support" as const, combatPower: { score: 4000 } })).toBeNull();
+    // DPS classes always use their score.
+    expect(combatPowerFor({ className: "Deadeye", combatPower: { score: 4575 } })).toEqual({ score: 4575 });
+    let s = addCharacter(defaultState(P), newCharacter("b1", "Bardy", { className: "Bard", ilvl: 1745 }));
+    expect(roleOf(s.characters[0])).toBe("support");
+    s = setRole(s, "b1", "dps");
+    expect(roleOf(s.characters[0])).toBe("dps");
+  });
+});
