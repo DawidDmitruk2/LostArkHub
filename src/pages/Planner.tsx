@@ -331,15 +331,14 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           )}
           <p className="muted small charcard__info">
             <span>{[char.className, char.ilvl && `${char.ilvl} ilvl`].filter(Boolean).join(" · ") || "No item level set"}</span>
-            {char.combatPower && <CombatPowerValue cp={char.combatPower} />}
           </p>
           {goldTotal(gold.available) > 0 && (
             <p className="charcard__gold small" title={`Unbound ${fmtG(gold.gained.unbound)} / ${fmtG(gold.available.unbound)} · Bound ${fmtG(gold.gained.bound)} / ${fmtG(gold.available.bound)}`}>
               <CoinIcon />
               <GoldRatio gained={goldTotal(gold.gained)} available={goldTotal(gold.available)} />
               <span className="charcard__split muted">
-                Unbound {fmtG(gold.gained.unbound)}
-                {gold.available.bound > 0 && <> · Bound {fmtG(gold.gained.bound)}</>}
+                <span>Unbound {fmtG(gold.gained.unbound)}</span>
+                {gold.available.bound > 0 && <span> · Bound {fmtG(gold.gained.bound)}</span>}
               </span>
             </p>
           )}
