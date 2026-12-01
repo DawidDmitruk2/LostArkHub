@@ -5,6 +5,34 @@ const URL_RE = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
 /** Every http(s) link in a piece of text. */
 export const findLinks = (text: string) => [...new Set(text.match(URL_RE) ?? [])];
 
+const NAMED_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
+
+const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60);
+
+/**
+ * Links in a piece of text with a label to show. Discord-style `[label](https://…)` links use their label;
+ * bare URLs show a shortened address. Duplicates (same label and URL) are listed once.
+ */
+export function findNamedLinks(text: string): { label: string; url: string }[] {
+  const out: { label: string; url: string }[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, url: string) => {
+    const key = `${label}\n${url}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ label, url });
+  };
+  const found: { at: number; label: string; url: string }[] = [];
+  // Blank out named links so their URLs aren't picked up again as bare links.
+  const rest = text.replace(NAMED_RE, (m, label: string, url: string, at: number) => {
+    found.push({ at, label: label.trim() || shortUrl(url), url });
+    return " ".repeat(m.length);
+  });
+  for (const m of rest.matchAll(URL_RE)) found.push({ at: m.index ?? 0, label: shortUrl(m[0]), url: m[0] });
+  found.sort((a, b) => a.at - b.at).forEach((f) => add(f.label, f.url));
+  return out;
+}
+
 /** Text with its http(s) links turned into anchors that open in a new tab. Newlines are kept by CSS (white-space: pre-wrap). */
 export function linkify(text: string): ReactNode[] {
   const out: ReactNode[] = [];
