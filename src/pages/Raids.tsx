@@ -59,7 +59,6 @@ function Guide({ raid }: { raid: RaidGuide }) {
         <div>
           <p className="eyebrow">{raid.kind}</p>
           <h2>{raid.name}</h2>
-          <p className="muted">{raid.intro}</p>
         </div>
         <dl className="ilvls">
           {tiers.map((t) => (

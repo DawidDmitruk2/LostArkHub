@@ -81,7 +81,8 @@ describe("routing", () => {
 
   it("renders a raid guide per slug and defaults to the first", () => {
     for (const r of RAID_GUIDES) expect(render(`/raids/${r.slug}`)).toContain(r.gates[0].boss);
-    expect(render("/raids")).toContain(RAID_GUIDES[0].intro.slice(0, 30));
+    expect(render("/raids")).toContain(`<h2>${RAID_GUIDES[0].name}</h2>`);
+    expect(render("/raids")).not.toContain(RAID_GUIDES[0].intro.slice(0, 30));
   });
 
   it("builds link every class to Lost Ark Nexus, with no Reddit/YouTube links", () => {
