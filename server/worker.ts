@@ -11,6 +11,7 @@ import { COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handle
 import { handleDiscordCallback, handleDiscordStart } from "./discord";
 import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
 import { handleShare } from "./share";
+import { handleSharePage } from "./sharePage";
 import { handleTranslateImage } from "./translate";
 
 interface Fetcher {
@@ -103,6 +104,8 @@ export default {
       return handler(request, env, ctx);
     }
     if (pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
+    // Shared raid group pages get link-preview tags (Discord etc.) filled in from the saved groups.
+    if (pathname.startsWith("/share/") && (request.method === "GET" || request.method === "HEAD")) return handleSharePage(request, env);
     return env.ASSETS.fetch(request);
   },
 };
