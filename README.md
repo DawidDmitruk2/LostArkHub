@@ -64,8 +64,8 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
 
 <div align="center">
 
-<img src="docs/screenshots/home.png" alt="Home: daily and weekly reset countdowns" width="49%" />
-<img src="docs/screenshots/planner.png" alt="Planner: raid checklist per character" width="49%" />
+<img src="docs/screenshots/home.png" alt="Home: reset countdowns and roster summary" width="49%" />
+<img src="docs/screenshots/planner.png" alt="Planner: raid checklist and gold per character" width="49%" />
 
 <img src="docs/screenshots/raids-hard.png" alt="Raid guide: Hard mode" width="49%" />
 <img src="docs/screenshots/raids-nightmare.png" alt="Raid guide: Nightmare changes" width="49%" />

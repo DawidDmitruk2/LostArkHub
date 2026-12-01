@@ -14,6 +14,13 @@
     "run_worker_first": ["/api/*"]
   },
 
+  // Rate limits (Cloudflare's built-in limiter, no dashboard setup needed). See server/worker.ts for what each covers.
+  // namespace_id is any number unique within the account.
+  "ratelimits": [
+    { "name": "WRITE_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
+    { "name": "LOOKUP_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+  ],
+
   // Sessions and synced user data. With no "id", Wrangler creates the namespace on the first
   // deploy and links it to this binding. To use an existing namespace, add its "id" here.
   "kv_namespaces": [{ "binding": "LAH_KV" }],
