@@ -70,7 +70,13 @@ describe("routing", () => {
   });
 
   it("raid guides show the gold for each difficulty under the item levels", () => {
-    expect(render("/raids/serca")).toMatch(/ilvls__gold[^>]*>.*54,000/);
+    expect(render("/raids/serca")).toMatch(/ilvls__gold[^>]*>.*54,000g/);
+  });
+
+  it("raid guides show minimum DPS per player for each gate and difficulty", () => {
+    const html = render("/raids/belgardin");
+    for (const v of ["483M", "769M", "1.38B", "417M", "670M", "1.20B"]) expect(html).toContain(v);
+    expect(html).toContain("Minimum DPS");
   });
 
   it("renders a raid guide per slug and defaults to the first", () => {

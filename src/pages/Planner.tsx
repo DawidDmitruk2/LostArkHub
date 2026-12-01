@@ -367,7 +367,6 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           const earns = slot.gold !== false;
           const g = slotGold(state, char.id, slot);
           const blocked = !earns && goldFull && !raid.extreme;
-          const full = mode.gold.reduce((a, b) => a + b, 0);
           return (
             <Row
               key={slot.raidId}
@@ -388,13 +387,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
                   disabled={blocked}
                   onClick={() => setState((s) => setRaidGold(s, char.id, raid.id, !earns))}
                   aria-label={earns ? `Stop taking gold from ${raid.name}` : `Take gold from ${raid.name}`}
-                  data-tip={
-                    earns
-                      ? `Gold raid: ${char.name} takes ${fmtG(full)} from it${mode.bound ? ` (${Math.round(mode.bound * 100)}% bound)` : ""}. Click to take no gold. Each character can take gold from ${GOLD_RAIDS} raids a week.`
-                      : blocked
-                        ? `No gold from this raid. ${char.name} already takes gold from ${GOLD_RAIDS} raids; turn gold off on one of them first.`
-                        : `No gold from this raid. Click to take its ${fmtG(full)} (counts as one of the ${GOLD_RAIDS} gold raids).`
-                  }
+                  data-tip={earns ? "Switch to bound" : "Switch to unbound"}
                 >
                   <CoinIcon size={15} />
                 </button>
