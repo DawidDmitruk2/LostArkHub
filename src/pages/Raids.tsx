@@ -1,14 +1,26 @@
 import { useState } from "react";
-import { CoinIcon, fmtGold } from "../components/Gold";
+import { CoinIcon, fmtG } from "../components/Gold";
 import { modeGold, raidById } from "../data/plannerRaids";
-import { RAID_GUIDES, type RaidGuide } from "../data/raids";
+import { MIN_DPS_SHEET, RAID_GUIDES, type RaidGuide } from "../data/raids";
 import { linkHandler } from "../lib/router";
 
 type Mode = "hard" | "nightmare";
 
 function Guide({ raid }: { raid: RaidGuide }) {
   const [mode, setMode] = useState<Mode>("hard");
-  const gold = (raidById(raid.slug)?.modes ?? []).slice(0, 3).map((m) => modeGold(m));
+  const planned = raidById(raid.slug);
+  const regular = (planned?.modes ?? []).filter((m) => !m.solo);
+  const solo = planned?.modes.find((m) => m.solo);
+  const tiers = [
+    ...(solo ? [{ key: "solo", label: solo.label, ilvl: solo.ilvl, gold: modeGold(solo), on: false }] : []),
+    ...(["normal", "hard", "nightmare"] as const).map((key, i) => ({
+      key,
+      label: key === "normal" ? "Normal" : raid.labels[key],
+      ilvl: raid.ilvl[key],
+      gold: regular[i] ? modeGold(regular[i]) : null,
+      on: key === mode,
+    })),
+  ];
   return (
     <article className="guide">
       <header className="guide__head">
@@ -17,30 +29,24 @@ function Guide({ raid }: { raid: RaidGuide }) {
           <h2>{raid.name}</h2>
           <p className="muted">{raid.intro}</p>
         </div>
-        <div className="ilvls__wrap">
-          <dl className="ilvls">
-            {(["normal", "hard", "nightmare"] as const).map((key, i) => {
-              const label = key === "normal" ? "Normal" : raid.labels[key];
-              const on = key === "hard" ? mode === "hard" : key === "nightmare" ? mode === "nightmare" : false;
-              const g = gold[i];
-              return (
-                <div key={key} className={on ? `is-on ${key === "nightmare" ? "is-nm" : ""}` : ""}>
-                  <dt>{label}</dt>
-                  <dd>{raid.ilvl[key]}</dd>
-                  {g && (
-                    <dd className="ilvls__gold" title={g.bound ? `${fmtGold(g.unbound)} unbound + ${fmtGold(g.bound)} bound` : "All unbound (tradable)"}>
-                      <CoinIcon size={12} />
-                      {fmtGold(g.bound + g.unbound)}
-                    </dd>
-                  )}
-                  {g && g.bound > 0 && <dd className="ilvls__bound">{g.unbound === 0 ? "all bound" : `${fmtGold(g.bound)} bound`}</dd>}
-                </div>
-              );
-            })}
-          </dl>
-        </div>
+        <dl className="ilvls">
+          {tiers.map((t) => (
+            <div key={t.key} className={t.on ? `is-on ${t.key === "nightmare" ? "is-nm" : ""}` : t.key === "solo" ? "is-solo" : ""}>
+              <dt>{t.label}</dt>
+              <dd>{t.ilvl}</dd>
+              {t.gold && (
+                <dd className="ilvls__gold" title={t.gold.bound ? `${fmtG(t.gold.unbound)} tradable + ${fmtG(t.gold.bound)} bound` : "All tradable"}>
+                  <CoinIcon size={12} />
+                  {fmtG(t.gold.bound + t.gold.unbound)}
+                </dd>
+              )}
+              {t.gold && t.gold.bound > 0 && <dd className="ilvls__bound">{t.gold.unbound === 0 ? "all bound" : `${fmtG(t.gold.bound)} bound`}</dd>}
+            </div>
+          ))}
+        </dl>
       </header>
 
+      <div className="guide__bar">
       <div className="segmented" role="tablist" aria-label="Difficulty">
         <button role="tab" aria-selected={mode === "hard"} onClick={() => setMode("hard")}>
           {raid.labels.hard} guide
@@ -48,6 +54,13 @@ function Guide({ raid }: { raid: RaidGuide }) {
         <button role="tab" aria-selected={mode === "nightmare"} onClick={() => setMode("nightmare")} className="segmented__nm">
           {raid.labels.nightmare} changes
         </button>
+      </div>
+        <a className="mindps" href={MIN_DPS_SHEET} target="_blank" rel="noopener noreferrer" title="Boss HP and the minimum team / individual DPS needed for each raid (Google Sheets)">
+          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+            <path d="M3 16h14M5 13V9M9 13V5M13 13V8M17 13V3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          Minimum DPS ↗
+        </a>
       </div>
 
       {mode === "hard" ? (

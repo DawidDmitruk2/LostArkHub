@@ -186,3 +186,28 @@ describe("gold", () => {
     expect(s.characters[0].raids.find((r) => r.raidId === "kazeros-extreme")?.gold).toBeUndefined();
   });
 });
+
+describe("solo / matching modes", () => {
+  it("are never picked automatically and sit after the regular modes", async () => {
+    const { PLANNER_RAIDS, modesInOrder } = await import("../data/plannerRaids");
+    for (const r of PLANNER_RAIDS) {
+      const firstSolo = r.modes.findIndex((m) => m.solo);
+      if (firstSolo >= 0) expect(r.modes.slice(firstSolo).every((m) => m.solo)).toBe(true);
+      if (firstSolo >= 0) expect(modesInOrder(r)[0].mode.solo).toBe(true);
+    }
+    // 1710 qualifies for Serca Normal and Matching alike; the regular Normal (index 0) is picked.
+    expect(pickRaids(1710)).toEqual([
+      { raidId: "kazeros", mode: 0 },
+      { raidId: "cathedral", mode: 0 },
+      { raidId: "serca", mode: 0 },
+    ]);
+  });
+
+  it("pay like Normal with half of it bound", async () => {
+    const { raidById, modeGold } = await import("../data/plannerRaids");
+    expect(modeGold(raidById("serca")!.modes[3])).toEqual({ bound: 16000, unbound: 16000 });
+    expect(modeGold(raidById("mordum")!.modes[2])).toEqual({ bound: 10500, unbound: 10500 });
+    expect(modeGold(raidById("cathedral")!.modes[0])).toEqual({ bound: 30000, unbound: 0 });
+    expect(modeGold(raidById("kazeros")!.modes[1])).toEqual({ bound: 0, unbound: 48000 });
+  });
+});

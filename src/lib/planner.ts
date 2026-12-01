@@ -54,13 +54,14 @@ export interface PlannerState {
 export const progressKey = (charId: string, itemId: string) => `${charId}:${itemId}`;
 export const activityGates = (a: Activity) => a.gates ?? 1;
 
-/** Highest difficulty of a raid the item level can enter, or -1. */
+/** Highest regular difficulty of a raid the item level can enter (never Solo/Matching), or -1. */
 export function bestMode(raidId: string, ilvl: number): number {
   const raid = raidById(raidId);
   if (!raid) return -1;
   let best = -1;
+  // Solo / Matching modes pay like Normal but are never picked automatically.
   raid.modes.forEach((m, i) => {
-    if (m.ilvl <= ilvl) best = i;
+    if (!m.solo && m.ilvl <= ilvl && (best < 0 || m.ilvl >= raid.modes[best].ilvl)) best = i;
   });
   return best;
 }

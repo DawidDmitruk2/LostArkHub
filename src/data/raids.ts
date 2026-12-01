@@ -32,6 +32,9 @@ export interface RaidGuide {
   links: { label: string; href: string }[];
 }
 
+/** Community sheet with boss HP and minimum team / individual DPS per raid and difficulty. */
+export const MIN_DPS_SHEET = "https://docs.google.com/spreadsheets/u/0/d/19r5A56C8USONYF3AHfCZ8TLgrHuzenEuYH9I21OpTQo/htmlview#gid=1184662701";
+
 export const RAID_GUIDES: RaidGuide[] = [
   {
     slug: "cathedral",

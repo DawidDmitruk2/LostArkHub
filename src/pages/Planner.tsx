@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
+import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import {
   activityGates,
@@ -33,7 +33,7 @@ import {
   type RaidSlot,
   type ResetKind,
 } from "../lib/planner";
-import { CoinIcon, CombatPowerValue, GoldRatio, fmtGold, goldTotal } from "../components/Gold";
+import { CoinIcon, CombatPowerValue, GoldRatio, fmtG, goldTotal } from "../components/Gold";
 import { clearModesSince, clearsSince, type LogsPayload } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
@@ -93,10 +93,10 @@ function Row(props: {
             {props.metaExtra}
           </span>
         </div>
-        {props.aside}
         <button className="iconbtn activity__remove" onClick={props.onRemove} aria-label={`Remove ${props.label}`} title="Remove">
           ×
         </button>
+        {props.aside}
       </div>
       {props.gates > 1 && (
         <div className="gatepills" role="group" aria-label={`${props.label} gates`}>
@@ -124,7 +124,7 @@ function RaidList(props: { char: Character; current?: RaidSlot; onPick: (slot: R
             {taken.has(r.id) && <small> · added</small>}
           </span>
           <span className="raidlist__modes">
-            {r.modes.map((m, i) => {
+            {modesInOrder(r).map(({ mode: m, index: i }) => {
               const active = current?.raidId === r.id && current.mode === i;
               const tooHigh = !!char.ilvl && m.ilvl > char.ilvl;
               return (
@@ -149,7 +149,16 @@ function RaidList(props: { char: Character; current?: RaidSlot; onPick: (slot: R
   );
 }
 
-const MODE_SHORT: Record<string, string> = { Normal: "NM", Hard: "HM", Nightmare: "Night", "Level 1": "L1", "Level 2": "L2", "Level 3": "L3" };
+const MODE_SHORT: Record<string, string> = {
+  Solo: "Solo",
+  Matching: "Match",
+  Normal: "NM",
+  Hard: "HM",
+  Nightmare: "Night",
+  "Level 1": "L1",
+  "Level 2": "L2",
+  "Level 3": "L3",
+};
 
 /** Raid name that opens a centred dialog to swap the raid or its difficulty. */
 function RaidPicker(props: { char: Character; slot: RaidSlot; onPick: (slot: RaidSlot) => void }) {
@@ -327,12 +336,12 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
             {char.combatPower && <CombatPowerValue cp={char.combatPower} />}
           </p>
           {goldTotal(gold.available) > 0 && (
-            <p className="charcard__gold small" title={`Unbound ${fmtGold(gold.gained.unbound)} / ${fmtGold(gold.available.unbound)} · Bound ${fmtGold(gold.gained.bound)} / ${fmtGold(gold.available.bound)}`}>
+            <p className="charcard__gold small" title={`Unbound ${fmtG(gold.gained.unbound)} / ${fmtG(gold.available.unbound)} · Bound ${fmtG(gold.gained.bound)} / ${fmtG(gold.available.bound)}`}>
               <CoinIcon />
               <GoldRatio gained={goldTotal(gold.gained)} available={goldTotal(gold.available)} />
               <span className="charcard__split muted">
-                Unbound {fmtGold(gold.gained.unbound)}
-                {gold.available.bound > 0 && <> · Bound {fmtGold(gold.gained.bound)}</>}
+                Unbound {fmtG(gold.gained.unbound)}
+                {gold.available.bound > 0 && <> · Bound {fmtG(gold.gained.bound)}</>}
               </span>
             </p>
           )}
@@ -379,12 +388,12 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
                   disabled={blocked}
                   onClick={() => setState((s) => setRaidGold(s, char.id, raid.id, !earns))}
                   aria-label={earns ? `Stop taking gold from ${raid.name}` : `Take gold from ${raid.name}`}
-                  title={
+                  data-tip={
                     earns
-                      ? `Gold raid: ${fmtGold(full)} gold${mode.bound ? ` (${Math.round(mode.bound * 100)}% bound)` : ""}. Click to take no gold.`
+                      ? `Gold raid: ${char.name} takes ${fmtG(full)} from it${mode.bound ? ` (${Math.round(mode.bound * 100)}% bound)` : ""}. Click to take no gold. Each character can take gold from ${GOLD_RAIDS} raids a week.`
                       : blocked
-                        ? `Already ${GOLD_RAIDS} gold raids. Turn gold off on another raid first.`
-                        : `No gold from this raid. Click to take ${fmtGold(full)} gold.`
+                        ? `No gold from this raid. ${char.name} already takes gold from ${GOLD_RAIDS} raids; turn gold off on one of them first.`
+                        : `No gold from this raid. Click to take its ${fmtG(full)} (counts as one of the ${GOLD_RAIDS} gold raids).`
                   }
                 >
                   <CoinIcon size={15} />
@@ -581,11 +590,10 @@ function RosterImport(props: {
                 <label>
                   <input type="checkbox" checked={picked.has(m.name)} onChange={() => toggle(m.name)} />
                   <span className="roster__name">{m.name}</span>
-                  <span className="muted small">
-                    {[m.className, Math.floor(m.ilvl)].filter(Boolean).join(" · ")}
-                    {have.has(m.name.toLowerCase()) && " · added"}
-                  </span>
-                  {m.combatPower && <CombatPowerValue cp={m.combatPower} />}
+                  <span className="roster__class muted small">{m.className || "—"}</span>
+                  <span className="roster__ilvl small">{Math.floor(m.ilvl)}</span>
+                  <span className="roster__cp">{m.combatPower ? <CombatPowerValue cp={m.combatPower} /> : <span className="muted small">—</span>}</span>
+                  <span className="roster__added small">{have.has(m.name.toLowerCase()) ? "added" : ""}</span>
                 </label>
               </li>
             ))}
