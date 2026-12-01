@@ -1082,6 +1082,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   background: rgb(0 0 0 / 0.3); color: var(--text); font: inherit; font-size: 0.9rem;
 }
 .sharebox__ok { color: var(--green); }
+.sharebox__preview { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.sharebox__preview img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; }
 .sharebox .pill-link { align-self: flex-start; }
 .slot__link { color: var(--text); text-decoration: none; }
 .slot__link:hover { color: var(--gold-2); text-decoration: underline; }

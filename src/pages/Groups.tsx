@@ -8,6 +8,7 @@ import { blockReason, loadGroups, memberIsSupport, moveMember, newGroup, parties
 import { canSwitchRole, loadPlanner, raidsLeft, roleOf, rollover, type PlannerState } from "../lib/planner";
 import { RoleToggle } from "../components/RoleToggle";
 import { ShareDialog } from "../components/ShareDialog";
+import type { ImageGroup } from "../lib/shareImage";
 import { getValue } from "../lib/store";
 import { useStored } from "../lib/store";
 
@@ -241,7 +242,7 @@ const ShareIcon = (
 );
 
 /** What a share link saves: the groups plus the lostark.bible region (from the planner) for the name links. */
-const sharePayload = (groups: RaidGroup[]) => ({
+const sharePayload = (groups: RaidGroup[]): { region: string; groups: ImageGroup[] } => ({
   region: (getValue("planner") as { region?: string } | undefined)?.region === "CE" ? "CE" : "NA",
   // Only what the shared page shows: no friend codes or where a player came from.
   groups: groups.map((g) => ({
@@ -250,7 +251,7 @@ const sharePayload = (groups: RaidGroup[]) => ({
     size: g.size,
     title: g.title,
     when: g.when,
-    slots: g.slots.map((m) => (m ? { name: m.name, className: m.className, ilvl: m.ilvl, role: memberIsSupport(m) ? "support" : canSwitchRole(m.className) ? "dps" : undefined } : null)),
+    slots: g.slots.map((m) => (m ? { name: m.name, className: m.className, ilvl: m.ilvl, role: memberIsSupport(m) ? ("support" as const) : canSwitchRole(m.className) ? ("dps" as const) : undefined } : null)),
   })),
 });
 
@@ -351,7 +352,7 @@ export function Groups() {
 
   const [drag, setDrag] = useState<{ from: SlotRef; member: GroupMember; over: SlotRef | null; x: number; y: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<{ title: string; payload: unknown } | null>(null);
+  const [sharing, setSharing] = useState<{ title: string; payload: ReturnType<typeof sharePayload> } | null>(null);
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
 
