@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Modal } from "../components/Modal";
 import { CLASSES } from "../data/classes";
 import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
 import { useAuth } from "../lib/auth";
 import { periodsNow, useFriends } from "../lib/friends";
-import { isSupport, loadGroups, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup } from "../lib/groups";
+import { blockReason, isSupport, loadGroups, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
 import { loadPlanner, raidsLeft, rollover, type PlannerState } from "../lib/planner";
 import { useStored } from "../lib/store";
 
@@ -38,7 +38,7 @@ function NewGroupDialog({ onCreate, onClose }: { onCreate: (raidId: string, mode
 
 type Candidate = GroupMember & { key: string; note?: string; ready: boolean };
 
-function candidatesFrom(planner: PlannerState | null, group: RaidGroup, source: "me" | "friend", owner?: string): Candidate[] {
+function candidatesFrom(planner: PlannerState | null, group: RaidGroup, source: "me" | "friend", owner?: string, roster = "me"): Candidate[] {
   if (!planner) return [];
   const need = requiredIlvl(group) ?? 0;
   return planner.characters
@@ -47,12 +47,12 @@ function candidatesFrom(planner: PlannerState | null, group: RaidGroup, source: 
       const planned = c.raids.some((r) => r.raidId === group.raidId);
       const ilvlOk = !c.ilvl || c.ilvl >= need;
       const note = !ilvlOk ? "item level too low" : planned && !left ? "already cleared this week" : undefined;
-      return { key: `${owner ?? "me"}:${c.id}`, name: c.name, className: c.className, ilvl: c.ilvl, source, owner, note, ready: ilvlOk && (!planned || left) };
+      return { key: `${roster}:${c.id}`, name: c.name, className: c.className, ilvl: c.ilvl, source, owner, roster, note, ready: ilvlOk && (!planned || left) };
     })
     .sort((a, b) => Number(b.ready) - Number(a.ready) || (b.ilvl ?? 0) - (a.ilvl ?? 0));
 }
 
-function MemberPicker(props: { group: RaidGroup; onPick: (m: GroupMember) => void; onClose: () => void }) {
+function MemberPicker(props: { group: RaidGroup; index: number; onPick: (m: GroupMember) => void; onClose: () => void }) {
   const { group } = props;
   const [tab, setTab] = useState<"me" | "friends" | "typed">("me");
   const [planner] = useStored<PlannerState | null>("planner", () => null, (v) => {
@@ -67,22 +67,24 @@ function MemberPicker(props: { group: RaidGroup; onPick: (m: GroupMember) => voi
   const list = (cands: Candidate[]) =>
     cands.length === 0 ? null : (
       <ul className="pickerlist">
-        {cands.map((c) => (
-          <li key={c.key}>
-            <button
-              className={`pickerlist__btn ${c.ready ? "" : "is-dim"}`}
-              disabled={inGroup.has(c.name.toLowerCase())}
-              onClick={() => props.onPick({ name: c.name, className: c.className, ilvl: c.ilvl, source: c.source, ...(c.owner ? { owner: c.owner } : {}) })}
-            >
-              <span className={`dot ${isSupport(c.className) ? "dot--support" : ""}`} />
-              <span className="pickerlist__name">{c.name}</span>
-              <span className="muted small">
-                {[c.className, c.ilvl].filter(Boolean).join(" · ")}
-                {inGroup.has(c.name.toLowerCase()) ? " · in group" : c.note ? ` · ${c.note}` : ""}
-              </span>
-            </button>
-          </li>
-        ))}
+        {cands.map((c) => {
+          const member: GroupMember = { name: c.name, className: c.className, ilvl: c.ilvl, source: c.source, ...(c.owner ? { owner: c.owner } : {}), ...(c.roster ? { roster: c.roster } : {}) };
+          const here = inGroup.has(c.name.toLowerCase());
+          // One character per roster: someone else from this roster is already in the group.
+          const blocked = !here && !!blockReason(group, member, props.index);
+          return (
+            <li key={c.key}>
+              <button className={`pickerlist__btn ${c.ready && !blocked ? "" : "is-dim"}`} disabled={here || blocked} onClick={() => props.onPick(member)}>
+                <span className={`dot ${isSupport(c.className) ? "dot--support" : ""}`} />
+                <span className="pickerlist__name">{c.name}</span>
+                <span className="muted small">
+                  {[c.className, c.ilvl].filter(Boolean).join(" · ")}
+                  {here ? " · in group" : blocked ? " · roster already in group" : c.note ? ` · ${c.note}` : ""}
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     );
 
@@ -120,7 +122,7 @@ function MemberPicker(props: { group: RaidGroup; onPick: (m: GroupMember) => voi
             {friends.map((f) => (
               <section key={f.code}>
                 <h4 className="classgroup__title">{f.displayName}</h4>
-                {list(candidatesFrom(f.planner, group, "friend", f.displayName)) ?? <p className="empty small">No characters.</p>}
+                {list(candidatesFrom(f.planner, group, "friend", f.displayName, `friend:${f.code}`)) ?? <p className="empty small">No characters.</p>}
               </section>
             ))}
           </div>
@@ -160,11 +162,23 @@ function MemberPicker(props: { group: RaidGroup; onPick: (m: GroupMember) => voi
   );
 }
 
-function Slot(props: { member: GroupMember | null; need?: number; onAdd: () => void; onRemove: () => void }) {
+type StartDrag = (e: ReactPointerEvent, from: SlotRef, member: GroupMember) => void;
+
+function Slot(props: {
+  member: GroupMember | null;
+  at: SlotRef;
+  need?: number;
+  over: boolean;
+  dragging: boolean;
+  onAdd: () => void;
+  onRemove: () => void;
+  onDragStart: StartDrag;
+}) {
   const m = props.member;
+  const slotAttrs = { "data-slot": `${props.at.groupId}|${props.at.index}`, "data-over": props.over || undefined };
   if (!m) {
     return (
-      <li>
+      <li {...slotAttrs}>
         <button className="slot slot--empty" onClick={props.onAdd}>
           <span aria-hidden="true">+</span> Add player
         </button>
@@ -173,7 +187,20 @@ function Slot(props: { member: GroupMember | null; need?: number; onAdd: () => v
   }
   const low = !!props.need && !!m.ilvl && m.ilvl < props.need;
   return (
-    <li className={`slot ${isSupport(m.className) ? "slot--support" : ""}`}>
+    <li
+      {...slotAttrs}
+      className={`slot slot--member ${isSupport(m.className) ? "slot--support" : ""} ${props.dragging ? "is-dragging" : ""}`}
+      // With a mouse the whole row can be dragged; touch screens use the grip so the page still scrolls.
+      onPointerDown={(e) => e.pointerType === "mouse" && props.onDragStart(e, props.at, m)}
+    >
+      <span
+        className="slot__grip"
+        aria-hidden="true"
+        title="Drag to move"
+        onPointerDown={(e) => e.pointerType !== "mouse" && props.onDragStart(e, props.at, m)}
+      >
+        ⋮⋮
+      </span>
       <span className={`dot ${isSupport(m.className) ? "dot--support" : ""}`} />
       <div className="slot__main">
         <span className="slot__name">{m.name}</span>
@@ -183,14 +210,22 @@ function Slot(props: { member: GroupMember | null; need?: number; onAdd: () => v
           {m.source === "friend" && m.owner ? ` · ${m.owner}` : ""}
         </span>
       </div>
-      <button className="iconbtn activity__remove" onClick={props.onRemove} aria-label={`Remove ${m.name}`} title="Remove">
+      <button className="iconbtn slot__remove" onClick={props.onRemove} aria-label={`Remove ${m.name}`} title="Remove from group">
         ×
       </button>
     </li>
   );
 }
 
-function GroupCard({ group, onChange, onDelete }: { group: RaidGroup; onChange: (g: RaidGroup) => void; onDelete: () => void }) {
+function GroupCard(props: {
+  group: RaidGroup;
+  onChange: (g: RaidGroup) => void;
+  onDelete: () => void;
+  onDragStart: StartDrag;
+  drag: { from: SlotRef; over: SlotRef | null } | null;
+}) {
+  const { group, onChange, onDelete } = props;
+  const isAt = (r: SlotRef | null | undefined, index: number) => !!r && r.groupId === group.id && r.index === index;
   const [picking, setPicking] = useState<number | null>(null);
   const raid = raidById(group.raidId);
   const mode = raid?.modes[group.mode];
@@ -235,7 +270,19 @@ function GroupCard({ group, onChange, onDelete }: { group: RaidGroup; onChange: 
             <ul className="slots">
               {party.map((m, i) => {
                 const index = p * 4 + i;
-                return <Slot key={index} member={m} need={need} onAdd={() => setPicking(index)} onRemove={() => onChange(setSlot(group, index, null))} />;
+                return (
+                  <Slot
+                    key={index}
+                    member={m}
+                    at={{ groupId: group.id, index }}
+                    need={need}
+                    over={isAt(props.drag?.over, index) && !isAt(props.drag?.from, index)}
+                    dragging={isAt(props.drag?.from, index)}
+                    onAdd={() => setPicking(index)}
+                    onRemove={() => onChange(setSlot(group, index, null))}
+                    onDragStart={props.onDragStart}
+                  />
+                );
               })}
             </ul>
           </section>
@@ -244,6 +291,7 @@ function GroupCard({ group, onChange, onDelete }: { group: RaidGroup; onChange: 
       {picking !== null && (
         <MemberPicker
           group={group}
+          index={picking}
           onClose={() => setPicking(null)}
           onPick={(m) => {
             onChange(setSlot(group, picking, m));
@@ -259,6 +307,53 @@ export function Groups() {
   const [groups, setGroups] = useStored<RaidGroup[]>("groups", () => [], loadGroups);
   const [creating, setCreating] = useState(false);
 
+  const [drag, setDrag] = useState<{ from: SlotRef; member: GroupMember; over: SlotRef | null; x: number; y: number } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 3500);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  /** Pointer-based dragging (works with mouse and touch). Starts after a few pixels so clicks still work. */
+  const startDrag: StartDrag = (e, from, member) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let active = false;
+    let over: SlotRef | null = null;
+    const slotAt = (x: number, y: number): SlotRef | null => {
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-slot]");
+      const [groupId, index] = (el?.dataset.slot ?? "").split("|");
+      return groupId ? { groupId, index: Number(index) } : null;
+    };
+    const move = (ev: PointerEvent) => {
+      if (!active && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      if (!active) document.body.classList.add("is-dragging");
+      active = true;
+      ev.preventDefault();
+      over = slotAt(ev.clientX, ev.clientY);
+      setDrag({ from, member, over, x: ev.clientX, y: ev.clientY });
+    };
+    const end = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      document.body.classList.remove("is-dragging");
+      setDrag(null);
+      if (!active || ev.type === "pointercancel" || !over) return;
+      const out = moveMember(groupsRef.current, from, over);
+      if (out.error) setNotice(out.error);
+      else if (out.groups !== groupsRef.current) setGroups(out.groups);
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+
   const create = (raidId: string, mode: number) => {
     setGroups((gs) => [...gs, newGroup(uid(), raidId, mode)]);
     setCreating(false);
@@ -268,7 +363,10 @@ export function Groups() {
     <section className="page">
       <header className="page__head">
         <h1>Raid groups</h1>
-        <p className="muted">Plan 4- or 8-player groups from your roster, your friends' rosters, or any name you type in.</p>
+        <p className="muted">
+          Plan 4- or 8-player groups from your roster, your friends' rosters, or any name you type in. One character per roster in each
+          group; drag players to move or swap them.
+        </p>
       </header>
 
       <div className={groups.length ? "charcards" : "groups__start"}>
@@ -278,6 +376,8 @@ export function Groups() {
             group={g}
             onChange={(next) => setGroups((gs) => gs.map((x) => (x.id === g.id ? next : x)))}
             onDelete={() => setGroups((gs) => gs.filter((x) => x.id !== g.id))}
+            onDragStart={startDrag}
+            drag={drag}
           />
         ))}
         <button className="bigplus" onClick={() => setCreating(true)} aria-label="New raid group" title="New raid group">
@@ -287,6 +387,17 @@ export function Groups() {
       </div>
 
       {creating && <NewGroupDialog onCreate={create} onClose={() => setCreating(false)} />}
+      {drag && (
+        <div className="dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+          <span className={`dot ${isSupport(drag.member.className) ? "dot--support" : ""}`} />
+          {drag.member.name}
+        </div>
+      )}
+      {notice && (
+        <p className="groups__notice" role="status">
+          {notice}
+        </p>
+      )}
     </section>
   );
 }
