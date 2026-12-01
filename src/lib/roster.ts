@@ -211,3 +211,46 @@ export function parsePastedRoster(text: string): RosterMember[] {
 
 export const rosterPageUrl = (region: RosterRegion, name: string) =>
   `${ROSTER_ORIGIN}/character/${region}/${encodeURIComponent(name.trim())}/roster`;
+
+/** Parse a single character page: class, item level and combat power (per role for support-capable classes). */
+export function parseCharacter(body: unknown, name: string): RosterMember | { redirect: string } | null {
+  const b = body as { type?: string; location?: string; nodes?: ({ data?: unknown[] } | null)[] };
+  if (b?.type === "redirect" && typeof b.location === "string") return { redirect: b.location };
+  for (const node of b?.nodes ?? []) {
+    if (!Array.isArray(node?.data)) continue;
+    const root = hydrate(node.data) as { header?: { class?: unknown; ilvl?: unknown; combatPower?: CpRaw } | null } | undefined;
+    const h = root?.header;
+    if (!h) continue;
+    const cls = className(String(h.class ?? ""));
+    const score = Number(h.combatPower?.score);
+    const member: RosterMember = {
+      name,
+      className: cls,
+      ilvl: Number(h.ilvl) || 0,
+      ...(score > 0 ? { combatPower: { score, ...(h.combatPower?.id === 2 ? { support: true } : {}) } } : {}),
+    };
+    const cp = FLEX_CLASSES.has(cls) ? parseCharacterCp(body) : null;
+    return cp ? { ...member, ...cp } : member;
+  }
+  return null;
+}
+
+/** Look up one character on lostark.bible. Returns null when it doesn't exist there (or was never looked up). */
+export async function fetchCharacter(region: RosterRegion, name: string, f: typeof fetch = fetch): Promise<RosterMember | null> {
+  let path = `/character/${region}/${encodeURIComponent(name.trim())}`;
+  let shown = name.trim();
+  for (let hop = 0; hop < 3; hop++) {
+    const res = await f(`${ROSTER_ORIGIN}${path}/__data.json`, { headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" } });
+    if (res.status === 403) throw new Error("lostark.bible refused the lookup from this server");
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`lostark.bible responded ${res.status}`);
+    const parsed = parseCharacter(await res.json(), shown);
+    if (parsed && "redirect" in parsed) {
+      path = parsed.redirect.replace(/\/$/, "");
+      shown = decodeURIComponent(path.split("/").pop() ?? shown);
+      continue;
+    }
+    return parsed;
+  }
+  throw new Error("Too many redirects");
+}
