@@ -99,8 +99,8 @@ describe("auth + data API", () => {
   };
 
   it("reports when sign-in is not configured", async () => {
-    expect(await handleConfig({}).json()).toEqual({ enabled: false, googleClientId: null });
-    expect(await handleConfig(env()).json()).toEqual({ enabled: true, googleClientId: CLIENT });
+    expect(await handleConfig({}).json()).toEqual({ enabled: false, googleClientId: null, discord: false });
+    expect(await handleConfig(env()).json()).toEqual({ enabled: true, googleClientId: CLIENT, discord: false });
     expect((await handleData(req("/api/data"), {})).status).toBe(503);
   });
 

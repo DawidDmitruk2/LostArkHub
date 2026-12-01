@@ -7,6 +7,7 @@ import { onRequestGet as logs } from "../functions/api/logs";
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
 import { handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
+import { handleDiscordCallback, handleDiscordStart } from "./discord";
 import { handleFriends, handleGuides, handleTldr, handleTldrImage } from "./social";
 import { handleTranslateImage } from "./translate";
 
@@ -38,6 +39,8 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/auth/config": { GET: (_req, env) => handleConfig(env) },
   "/api/auth/google": { POST: (req, env) => handleLogin(req, env) },
   "/api/auth/google/start": { GET: (req, env) => handleLoginStart(req, env) },
+  "/api/auth/discord/start": { GET: (req, env) => handleDiscordStart(req, env) },
+  "/api/auth/discord/callback": { GET: (req, env) => handleDiscordCallback(req, env) },
   "/api/auth/logout": { POST: (req, env) => handleLogout(req, env) },
   "/api/auth/me": { GET: (req, env) => handleMe(req, env) },
   "/api/data": { "*": (req, env) => handleData(req, env) },

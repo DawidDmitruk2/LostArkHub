@@ -83,7 +83,7 @@ button { font: inherit; color: inherit; }
 /* ---------- Account ---------- */
 .account { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .signin {
-  display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 16px 0 5px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 16px; cursor: pointer;
   border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
   font-size: 0.9rem; font-weight: 600; white-space: nowrap;
   transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
@@ -510,9 +510,8 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 .friends__tools { display: flex; justify-content: flex-end; margin-bottom: -12px; }
 .friendcard__avatar {
   flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
-  background: var(--surface-3); font-weight: 700; color: var(--gold);
+  background: var(--surface-3); font-weight: 700; font-size: 1rem; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 }
-.friendcard__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .friendcard__name { display: flex; align-items: center; gap: 6px; }
 .friendcard__edit {
   flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; cursor: pointer;
@@ -1002,3 +1001,16 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 }
 .guideform input:focus { border-color: var(--gold); outline: none; }
 @media (max-width: 640px) { .guideform { grid-column: auto; } }
+
+/* ---------- Sign-in menu ---------- */
+.signinbox { position: relative; }
+.signinmenu { width: 280px; gap: 8px; }
+.signinmenu__item { white-space: nowrap; }
+.signinmenu__item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; cursor: pointer; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.9rem; text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+.signinmenu__item:hover:not(:disabled) { border-color: rgb(224 183 90 / 0.55); background: var(--gold-soft); }
+.signinmenu__item:disabled { opacity: 0.45; cursor: not-allowed; }
+.signinmenu__logo { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; }

@@ -89,7 +89,8 @@ async function view(env: ReadyEnv, sub: string): Promise<FriendView | null> {
   const profile = await readJson<Profile>(env, `profile:${sub}`);
   if (!profile) return null;
   const stored = await readJson<{ data?: { planner?: unknown }; updatedAt?: string }>(env, `data:${sub}`);
-  return { code: profile.code, name: profile.name, picture: profile.picture, planner: stored?.data?.planner ?? null, updatedAt: stored?.updatedAt ?? null };
+  // Profile photos aren't shown to friends (they get a letter avatar), so they aren't shared either.
+  return { code: profile.code, name: profile.name, picture: "", planner: stored?.data?.planner ?? null, updatedAt: stored?.updatedAt ?? null };
 }
 
 async function listResponse(env: ReadyEnv, sub: string, code: string, status = 200) {

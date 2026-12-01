@@ -15,20 +15,75 @@ function GoogleLogo() {
   );
 }
 
-function SignInButton({ disabled }: { disabled?: boolean }) {
-  const { startSignIn } = useAuth();
+function DiscordLogo() {
   return (
-    <button
-      className="signin"
-      onClick={startSignIn}
-      disabled={disabled}
-      title={disabled ? "Google sign-in isn't set up on this server yet" : "Sign in to save your characters across devices"}
-    >
-      <span className="signin__logo">
-        <GoogleLogo />
-      </span>
-      Sign in
-    </button>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path
+        fill="#5865F2"
+        d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18.2 18.2 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.8 19.8 0 0 0 6 3l1.3-2.1a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.7 19.7 0 0 0 6-3c.5-5.1-.8-9.6-3.6-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"
+      />
+    </svg>
+  );
+}
+
+/** "Sign in" opens a small menu: continue with Google or with Discord. */
+function SignInButton({ disabled }: { disabled?: boolean }) {
+  const { startSignIn, providers } = useAuth();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div className="signinbox" ref={box}>
+      <button
+        className="signin"
+        onClick={() => setOpen((o) => !o)}
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={disabled ? "Sign-in isn't set up on this server yet" : "Sign in to save your characters across devices"}
+      >
+        Sign in
+        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="menu signinmenu" role="menu">
+          <p className="muted small">Save your characters and planner across devices.</p>
+          <button role="menuitem" className="signinmenu__item" onClick={() => startSignIn("google")} disabled={!providers.google}>
+            <span className="signinmenu__logo">
+              <GoogleLogo />
+            </span>
+            Continue with Google
+          </button>
+          <button
+            role="menuitem"
+            className="signinmenu__item"
+            onClick={() => startSignIn("discord")}
+            disabled={!providers.discord}
+            title={providers.discord ? undefined : "Discord sign-in isn't set up yet"}
+          >
+            <span className="signinmenu__logo">
+              <DiscordLogo />
+            </span>
+            Continue with Discord
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
