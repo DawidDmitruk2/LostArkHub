@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { drawShareImage, type ImageGroup } from "../lib/shareImage";
 import { Modal } from "./Modal";
 
 /**
  * Creates a share link for some raid groups, copies it straight away and shows it with a Copy button.
- * `payload` is what gets saved on the server (see server/share.ts).
+ * `payload` is what gets saved on the server (see server/share.ts). A preview picture of the groups is drawn here
+ * and saved with it, so Discord and other apps show the groups as a card instead of plain text.
  */
-export function ShareDialog({ title, payload, onClose }: { title: string; payload: unknown; onClose: () => void }) {
-  const [state, setState] = useState<{ url?: string; error?: string; copied?: boolean; autoFailed?: boolean }>({});
+export function ShareDialog({ title, payload, onClose }: { title: string; payload: { region: string; groups: ImageGroup[] }; onClose: () => void }) {
+  const [state, setState] = useState<{ url?: string; error?: string; copied?: boolean; autoFailed?: boolean; image?: string }>({});
   const input = useRef<HTMLInputElement>(null);
   const started = useRef(false);
 
@@ -26,11 +28,18 @@ export function ShareDialog({ title, payload, onClose }: { title: string; payloa
     started.current = true;
     (async () => {
       try {
-        const res = await fetch("/api/share", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+        // The picture is a nice-to-have: if drawing fails the link still works, with a text preview.
+        const image = await drawShareImage(payload.groups).catch(() => null);
+        const res = await fetch("/api/share", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(image ? { ...payload, image } : payload),
+        });
         const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
         if (!res.ok || !body.id) throw new Error(body.error ?? `Couldn't create the link (${res.status})`);
         const url = `${window.location.origin}/share/${body.id}`;
-        setState({ url });
+        setState({ url, ...(image ? { image } : {}) });
         void copy(url, true);
       } catch (e) {
         setState({ error: e instanceof Error ? e.message : "Couldn't create the link" });
@@ -39,7 +48,7 @@ export function ShareDialog({ title, payload, onClose }: { title: string; payloa
   }, [payload]);
 
   return (
-    <Modal label={title} eyebrow="Share" title={title} onClose={onClose}>
+    <Modal label={title} eyebrow="Share" title={title} onClose={onClose} wide>
       {!state.url && !state.error && <p className="muted">Creating link…</p>}
       {state.error && <p className="roster__error">{state.error}</p>}
       {state.url && (
@@ -57,6 +66,12 @@ export function ShareDialog({ title, payload, onClose }: { title: string; payloa
                 ? "Press Copy (or Ctrl+C) to copy the link."
                 : "Anyone with the link can see these groups. It stays up for 180 days."}
           </p>
+          {state.image && (
+            <figure className="sharebox__preview">
+              <img src={state.image} alt="Preview picture of the shared groups" />
+              <figcaption className="small muted">What Discord and other apps show for this link</figcaption>
+            </figure>
+          )}
           <a className="pill-link" href={state.url} target="_blank" rel="noopener noreferrer">
             Open the page ↗
           </a>

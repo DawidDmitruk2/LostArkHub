@@ -60,7 +60,7 @@ function clip(text: string): string {
 }
 
 /** Swap the page's title/description/theme-color for the share's, and add Open Graph tags. */
-export function withPreview(html: string, meta: { title: string; description: string; url: string }): string {
+export function withPreview(html: string, meta: { title: string; description: string; url: string; image?: string }): string {
   const t = escapeHtml(meta.title);
   // Newlines are kept as &#10; so the preview shows one line per party / group.
   const d = escapeHtml(meta.description).replace(/\n/g, "&#10;");
@@ -73,7 +73,18 @@ export function withPreview(html: string, meta: { title: string; description: st
     `<meta property="og:title" content="${t}" />`,
     `<meta property="og:description" content="${d}" />`,
     `<meta property="og:url" content="${escapeHtml(meta.url)}" />`,
-    `<meta name="twitter:card" content="summary" />`,
+    ...(meta.image
+      ? [
+          // A big picture of the groups, drawn when the link was made. Discord shows it under the title.
+          `<meta property="og:image" content="${escapeHtml(meta.image)}" />`,
+          `<meta property="og:image:type" content="image/png" />`,
+          `<meta property="og:image:width" content="1200" />`,
+          `<meta property="og:image:height" content="630" />`,
+          `<meta property="og:image:alt" content="${t}" />`,
+          `<meta name="twitter:card" content="summary_large_image" />`,
+          `<meta name="twitter:image" content="${escapeHtml(meta.image)}" />`,
+        ]
+      : [`<meta name="twitter:card" content="summary" />`]),
   ].join("\n    ");
   return html
     .replace(/<title>[\s\S]*?<\/title>\s*/i, "")
@@ -97,7 +108,11 @@ export async function handleSharePage(req: Request, env: Env & { ASSETS: Fetcher
     return page;
   }
   if (!Array.isArray(data.groups) || data.groups.length === 0) return page;
-  const html = withPreview(await page.text(), { ...shareSummary(data), url: req.url });
+  const summary = shareSummary(data);
+  const image = data.image ? new URL(`/api/share/${id}/image.png`, req.url).toString() : undefined;
+  // With a picture, keep the text short (the picture shows the groups); without one, the text lists them.
+  const description = image ? summary.description.split("\n")[0] : summary.description;
+  const html = withPreview(await page.text(), { title: summary.title, description, url: req.url, image });
   const headers = new Headers(page.headers);
   headers.delete("content-length");
   headers.delete("etag");
