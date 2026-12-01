@@ -204,7 +204,12 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 /* ---------- Planner ---------- */
 .planner__toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
 .planner__empty { padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
-.charcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr)); gap: 12px; align-items: start; }
+/* Fixed columns so a typical 6-character roster lays out evenly: 3 + 3 on desktop, 2 + 2 + 2 on tablets, 1 per row on phones. */
+.charcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+/* Cards in a row share a height; keep each card's add button on its bottom edge so they line up. */
+.charcard > .addsquare, .charcard > .addform--card { margin-top: auto; }
+@media (max-width: 900px) { .charcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .charcards { grid-template-columns: minmax(0, 1fr); } }
 .charcard {
   display: flex; flex-direction: column; gap: 9px; padding: 13px; min-width: 0;
   background: var(--surface); border: 1px solid var(--border); border-radius: 14px;

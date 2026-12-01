@@ -62,7 +62,7 @@ function FriendCard({ friend, onRemove, onRename }: { friend: Friend; onRemove: 
             </h2>
           )}
           <p className="muted small">
-            {editing ? "Leave empty to use their top character's name" : `${friend.name ? `${friend.name} · ` : ""}Updated ${ago(friend.updatedAt)}`}
+            {editing ? "Leave empty to use their top character's name" : `Updated ${ago(friend.updatedAt)}`}
           </p>
         </div>
         <span className={`charcard__count ${chars.length && totalLeft === 0 ? "is-done" : ""}`} title="Raids left this week">
@@ -163,7 +163,7 @@ export function Friends() {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <span className="small muted">Anyone with this code can see your name and planner.</span>
+          <span className="small muted">Anyone with this code can see your planner (not your account name).</span>
         </div>
         <form className="card friendadd" onSubmit={submit}>
           <label className="field field--grow">

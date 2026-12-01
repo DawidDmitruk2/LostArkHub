@@ -7,9 +7,9 @@ import { useStored } from "./store";
 
 export interface Friend {
   code: string;
-  /** Their Google account name. */
+  /** Not shared by the server any more (account names stay private); kept for older responses. */
   name: string;
-  /** What to call them: your nickname for them, else their highest item level character, else their account name. */
+  /** What to call them: your nickname for them, else their highest item level character, else "Friend <code>". */
   displayName: string;
   /** True when `displayName` is a nickname you set. */
   renamed: boolean;
@@ -47,7 +47,7 @@ function toFriends(r: FriendsResponse, nicknames: Nicknames): Friend[] {
     const p = loadPlanner(f.planner);
     const planner = p ? rollover(p, periods) : null;
     const nick = nicknames[f.code]?.trim();
-    return { ...f, planner, displayName: nick || topCharacterName(planner) || f.name || "Friend", renamed: !!nick };
+    return { ...f, planner, displayName: nick || topCharacterName(planner) || `Friend ${f.code.slice(0, 4)}`, renamed: !!nick };
   });
 }
 
