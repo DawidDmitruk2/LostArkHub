@@ -1,10 +1,42 @@
 import { useState } from "react";
 import { CoinIcon, fmtG } from "../components/Gold";
 import { modeGold, raidById } from "../data/plannerRaids";
-import { MIN_DPS_SHEET, RAID_GUIDES, type RaidGuide } from "../data/raids";
+import { MIN_DPS_SHEET, RAID_GUIDES, type Gate, type RaidGuide } from "../data/raids";
 import { linkHandler } from "../lib/router";
 
 type Mode = "hard" | "nightmare";
+
+/** 205_511_399 -> "206M", 1_375_452_007 -> "1.38B". */
+export const fmtDps = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : `${Math.round(n / 1e6)}M`);
+
+/** One compact line per gate: minimum DPS per DPS player for each difficulty, the selected one highlighted. */
+function GateDps({ gate, raid, mode }: { gate: Gate; raid: RaidGuide; mode: Mode }) {
+  if (!gate.minDps) return null;
+  const tiers = [
+    { key: "normal", label: raid.labels.normal ?? "Normal" },
+    { key: "hard", label: raid.labels.hard },
+    { key: "nightmare", label: raid.labels.nightmare },
+  ] as const;
+  return (
+    <p className="gatedps">
+      <span className="gatedps__label" title="Minimum DPS each DPS player needs (supports excluded); hover a value for the team total">
+        Min DPS<span className="gatedps__per"> / player</span>
+      </span>
+      {tiers.map((t) => {
+        const d = gate.minDps![t.key];
+        return (
+          <span
+            key={t.key}
+            className={`gatedps__val ${t.key === mode ? `is-on ${t.key === "nightmare" ? "is-nm" : ""}` : ""}`}
+            title={`${t.label}: ${fmtDps(d.player)} per DPS player, ${fmtDps(d.team)} for the whole team`}
+          >
+            <small>{t.label}</small> {fmtDps(d.player)}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
 
 function Guide({ raid }: { raid: RaidGuide }) {
   const [mode, setMode] = useState<Mode>("hard");
@@ -15,7 +47,7 @@ function Guide({ raid }: { raid: RaidGuide }) {
     ...(solo ? [{ key: "solo", label: solo.label, ilvl: solo.ilvl, gold: modeGold(solo), on: false }] : []),
     ...(["normal", "hard", "nightmare"] as const).map((key, i) => ({
       key,
-      label: key === "normal" ? "Normal" : raid.labels[key],
+      label: key === "normal" ? (raid.labels.normal ?? "Normal") : raid.labels[key],
       ilvl: raid.ilvl[key],
       gold: regular[i] ? modeGold(regular[i]) : null,
       on: key === mode,
@@ -78,6 +110,7 @@ function Guide({ raid }: { raid: RaidGuide }) {
               <h3>
                 {gate.name} <span className="muted">· {gate.boss}</span>
               </h3>
+              <GateDps gate={gate} raid={raid} mode={mode} />
               <ol className="mechs">
                 {gate.hard.map((m) => (
                   <li key={m.name}>
@@ -110,6 +143,7 @@ function Guide({ raid }: { raid: RaidGuide }) {
               <h3>
                 {gate.name} <span className="muted">· {gate.boss}</span>
               </h3>
+              <GateDps gate={gate} raid={raid} mode={mode} />
               <ul className="bullets bullets--nm">
                 {gate.nightmare.map((n) => (
                   <li key={n}>{n}</li>

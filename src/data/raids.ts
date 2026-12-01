@@ -10,9 +10,17 @@ export interface Mechanic {
   tip: string;
 }
 
+/** Minimum DPS to beat the enrage timer: whole team and per DPS player (supports excluded). */
+export interface MinDps {
+  team: number;
+  player: number;
+}
+
 export interface Gate {
   name: string;
   boss: string;
+  /** Per difficulty, from the community boss-data sheet (MIN_DPS_SHEET). */
+  minDps?: { normal: MinDps; hard: MinDps; nightmare: MinDps };
   hard: Mechanic[];
   /** What changes in Nightmare compared to Hard. */
   nightmare: string[];
@@ -23,7 +31,7 @@ export interface RaidGuide {
   name: string;
   kind: string;
   /** Labels used in-game for the two difficulties covered here. */
-  labels: { hard: string; nightmare: string };
+  labels: { normal?: string; hard: string; nightmare: string };
   ilvl: { normal: number; hard: number; nightmare: number };
   intro: string;
   general: string[];
@@ -40,7 +48,7 @@ export const RAID_GUIDES: RaidGuide[] = [
     slug: "cathedral",
     name: "Horizon Cathedral",
     kind: "Abyssal Dungeon",
-    labels: { hard: "Level 2", nightmare: "Level 3" },
+    labels: { normal: "Level 1", hard: "Level 2", nightmare: "Level 3" },
     ilvl: { normal: 1700, hard: 1720, nightmare: 1750 },
     intro:
       "Archbishop Arcenos and his mutated form. A bell-and-guard fight: most patterns are about aiming the boss at the bell or timing Just Guards. Difficulties are called Level 1–3 in-game.",
@@ -58,6 +66,7 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 1",
         boss: "Archbishop Arcenos",
+        minDps: { normal: { team: 518_681_257, player: 172_893_752 }, hard: { team: 1_127_469_903, player: 375_823_301 }, nightmare: { team: 1_903_875_911, player: 634_625_304 } },
         hard: [
           { at: "x180", name: "Bell charge", tip: "Lure the charge into the bell to break it. Missing it causes a huge explosion; Time Stop or Hyper Awakening saves you." },
           { at: "x160", name: "DPS check", tip: "You have 38 seconds. Just Guard the bell hit, then dodge the orb explosions. The bell pattern gets an enhanced version after this point." },
@@ -70,6 +79,7 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 2",
         boss: "Vanguard of Fanaticism",
+        minDps: { normal: { team: 520_794_372, player: 173_598_124 }, hard: { team: 1_160_664_734, player: 386_888_245 }, nightmare: { team: 1_996_590_848, player: 665_530_283 } },
         hard: [
           { at: "50%", name: "Overlapping shockwaves", tip: "Just Guard single shockwaves and stay out of overlaps." },
           { at: "50%", name: "Bell variant", tip: "Dodge puddles and the AoE, dash to the bell for the shockwave and spread the two line-targeted players." },
@@ -110,6 +120,7 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 1",
         boss: "Serca",
+        minDps: { normal: { team: 616_534_196, player: 205_511_399 }, hard: { team: 1_282_613_246, player: 427_537_749 }, nightmare: { team: 1_990_235_589, player: 663_411_863 } },
         hard: [
           { at: "x270–200", name: "Laser & traps", tip: "Find the empty row between the yellow squares and saws. Bait the laser away from the group." },
           { at: "x240", name: "Spike guard", tip: "Guard 4 times, stepping one tile forward between guards. Cleanse anyone who gets stunned." },
@@ -131,6 +142,7 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 2",
         boss: "Corvus Tul Rak",
+        minDps: { normal: { team: 794_709_598, player: 264_903_199 }, hard: { team: 1_653_283_136, player: 551_094_379 }, nightmare: { team: 2_565_404_054, player: 855_134_685 } },
         hard: [
           { at: "x285", name: "First detection", tip: "Press Spacebar on the red flash, then stand opposite the wing swipe. Detections repeat about every 30 seconds." },
           { at: "x240", name: "Find the clone #1", tip: "Check clones from your x3 spot: the one that doesn't attack is real. Ping it, guard, then move one clock spot up (raised sword) or down (lowered sword)." },
@@ -180,6 +192,7 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 1",
         boss: "Belgardin",
+        minDps: { normal: { team: 2_898_861_326, player: 483_143_554 }, hard: { team: 4_614_275_191, player: 769_045_865 }, nightmare: { team: 8_252_712_044, player: 1_375_452_007 } },
         hard: [
           { at: "x270", name: "Coffins & ghosts", tip: "Stagger the coffin from your x3 spot and hide behind it. Aim the laser at the ghosts; if they reach the boss, run to the arena edge before the explosion." },
           { at: "x240", name: "Guard & lines", tip: "Guard about 2 seconds after the yellow flash. Coffins go Counter, Counter, Guard, Counter. Don't stand on lines; failed guards and line hits add Chaos." },
@@ -196,6 +209,7 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 2",
         boss: "Kragma",
+        minDps: { normal: { team: 2_500_740_038, player: 416_790_006 }, hard: { team: 4_017_919_728, player: 669_653_288 }, nightmare: { team: 7_186_044_677, player: 1_197_674_113 } },
         hard: [
           { at: "x360", name: "Four targets", tip: "Party 1 left, Party 2 right. Counter at your clock spot to throw shapes at the orange targets, then guard each ball twice (center, then target)." },
           { at: "x320", name: "Stagger & DPS", tip: "Kill the small adds at 11 and 1, then the big ones, then hit the boss. Re-stagger after every teleport. Pizza slices silence you; standing in a tether circle lifts you for 5s." },

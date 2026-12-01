@@ -4,8 +4,8 @@ const num = new Intl.NumberFormat("en-US");
 const cpFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const fmtGold = (n: number) => num.format(Math.round(n));
-/** Gold amount with the "g" unit, e.g. "54,000 g". */
-export const fmtG = (n: number) => `${fmtGold(n)} g`;
+/** Gold amount with the "g" unit, e.g. "54,000g". */
+export const fmtG = (n: number) => `${fmtGold(n)}g`;
 export const goldTotal = (g: GoldSplit) => g.bound + g.unbound;
 
 export function CoinIcon({ size = 13 }: { size?: number }) {
@@ -23,7 +23,7 @@ export function GoldRatio({ gained, available, className = "" }: { gained: numbe
   return (
     <span className={`goldval ${className}`}>
       {fmtGold(gained)}
-      <span className="goldval__of"> / {fmtGold(available)} g</span>
+      <span className="goldval__of"> / {fmtGold(available)}g</span>
     </span>
   );
 }
