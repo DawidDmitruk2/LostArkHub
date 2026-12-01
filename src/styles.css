@@ -204,43 +204,43 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 /* ---------- Planner ---------- */
 .planner__toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
 .planner__empty { padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
-.charcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: start; }
+.charcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr)); gap: 12px; align-items: start; }
 .charcard {
-  display: flex; flex-direction: column; gap: 12px; padding: 18px; min-width: 0;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  display: flex; flex-direction: column; gap: 9px; padding: 13px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
-.charcard__head { display: flex; align-items: flex-start; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.charcard__head { display: flex; align-items: flex-start; gap: 6px; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
 .charcard__title { flex: 1; min-width: 0; }
-.charcard__title h2 { font-size: 1.15rem; overflow-wrap: anywhere; cursor: default; }
+.charcard__title h2 { font-size: 1.02rem; overflow-wrap: anywhere; cursor: default; }
 .charcard__rename { width: 100%; font: inherit; font-size: 1.1rem; font-weight: 700; color: var(--text); background: rgb(0 0 0 / 0.3); border: 1px solid var(--gold); border-radius: 8px; padding: 2px 8px; outline: none; }
-.charcard__count { font-size: 0.85rem; font-weight: 600; color: var(--muted); padding: 3px 10px; border-radius: 999px; background: var(--surface-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.charcard__count { font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 2px 8px; border-radius: 999px; background: var(--surface-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .charcard__count.is-done { color: #07140c; background: var(--green); }
 
-.activities { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.activities { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .activity {
-  display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 10px 12px;
-  background: rgb(0 0 0 / 0.22); border: 1px solid var(--border); border-radius: 12px;
+  display: flex; flex-direction: column; gap: 5px; padding: 7px 8px 7px 9px;
+  background: rgb(0 0 0 / 0.22); border: 1px solid var(--border); border-radius: 10px;
   transition: border-color 0.2s, background 0.2s;
 }
-.activity__top { display: flex; align-items: center; gap: 12px; }
+.activity__top { display: flex; align-items: center; gap: 9px; }
 .activity:hover { border-color: var(--border-strong); }
 .activity.is-complete { background: var(--green-soft); border-color: rgb(95 208 138 / 0.3); }
 .activity__check {
-  width: 26px; height: 26px; flex: none; display: grid; place-items: center; cursor: pointer;
+  width: 22px; height: 22px; flex: none; display: grid; place-items: center; cursor: pointer;
   border-radius: 50%; border: 2px solid var(--border-strong); background: transparent; color: transparent;
   transition: all 0.2s;
 }
 .activity__check:hover { border-color: var(--green); color: rgb(95 208 138 / 0.5); }
 .activity__check[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #07140c; }
 .activity__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.activity__name { font-weight: 600; overflow-wrap: anywhere; }
+.activity__name { font-weight: 600; font-size: 0.92rem; overflow-wrap: anywhere; }
 .activity__gold { display: block; font-size: 0.72rem; line-height: 1.4; margin-top: 1px; }
 .activity__meta { font-size: 0.72rem; color: var(--muted); opacity: 0.75; margin-top: 1px; font-variant-numeric: tabular-nums; }
 .is-complete .activity__name, .is-complete .raidpick { position: relative; align-self: flex-start; max-width: 100%; }
 .raidpick__btn {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 0; margin: 0; cursor: pointer;
-  font: inherit; font-weight: 600; color: var(--text); background: none; border: none; text-align: left;
+  font: inherit; font-size: 0.92rem; font-weight: 600; color: var(--text); background: none; border: none; text-align: left;
 }
 .raidpick__btn svg { flex: none; color: var(--muted); transition: transform 0.15s; }
 .raidpick__btn:hover, .raidpick__btn[aria-expanded="true"] { color: var(--gold-2); }
@@ -295,21 +295,30 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
   background: rgb(0 0 0 / 0.3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
 }
 .roster__paste textarea:focus { border-color: var(--gold); outline: none; }
-.gatepills { display: flex; gap: 4px; padding-left: 38px; }
+.gatepills { display: flex; gap: 4px; padding-left: 31px; }
 .gatepill {
-  font-size: 0.75rem; font-weight: 600; cursor: pointer; min-width: 36px; padding: 4px 8px;
-  border-radius: 8px; border: 1px solid var(--border-strong); background: transparent; color: var(--muted);
+  font-size: 0.7rem; font-weight: 600; cursor: pointer; min-width: 32px; padding: 2px 7px;
+  border-radius: 7px; border: 1px solid var(--border-strong); background: transparent; color: var(--muted);
   transition: all 0.15s;
 }
 .gatepill:hover { color: var(--text); border-color: var(--muted); }
 .gatepill[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #07140c; }
-.activity__remove { opacity: 0; transition: opacity 0.15s; }
-.activity:hover .activity__remove, .activity__remove:focus-visible { opacity: 1; }
-@media (hover: none) { .activity__remove { opacity: 1; } }
+/* With a mouse, the remove button floats on the row's corner and only shows on hover, so it takes no room.
+   On touch screens it stays in the row and is always visible. */
+.activity { position: relative; }
+@media (hover: hover) {
+  .activity__remove {
+    position: absolute; top: -7px; right: -7px; z-index: 3; width: 20px; height: 20px; font-size: 0.95rem;
+    border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface-solid);
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .activity__remove:hover { color: var(--red); border-color: rgb(255 112 112 / 0.5); }
+  .activity:hover .activity__remove, .activity__remove:focus-visible { opacity: 1; }
+}
 
 .addsquare {
   align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 0;
-  height: 40px; min-width: 40px; padding: 0 12px; cursor: pointer; overflow: hidden; white-space: nowrap;
+  height: 30px; min-width: 34px; padding: 0 10px; cursor: pointer; overflow: hidden; white-space: nowrap;
   border-radius: 10px; border: 1px dashed var(--border-strong); background: transparent; color: var(--muted);
   font-size: 0.9rem; font-weight: 500; transition: all 0.2s ease;
 }
@@ -809,16 +818,17 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 @media (hover: none) { .goldbtn[data-tip]::after { display: none; } }
 .charcard__info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .charcard__gold { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 4px; }
-.charcard__split { flex-basis: 100%; font-size: 0.78rem; }
+.charcard__split { flex-basis: 100%; font-size: 0.76rem; }
+.charcard__split > span { white-space: nowrap; }
 .cp { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Same colours as lostark.bible (Tailwind red-400 / green-400). */
 .cp--dps { color: #f87171; }
 .cp--support { color: #4ade80; }
 
-.goldstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.goldstat { padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid rgb(224 183 90 / 0.22); background: linear-gradient(180deg, rgb(224 183 90 / 0.09), rgb(224 183 90 / 0.03)); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.goldstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.goldstat { padding: 9px 13px; border-radius: var(--radius-sm); border: 1px solid rgb(224 183 90 / 0.22); background: linear-gradient(180deg, rgb(224 183 90 / 0.09), rgb(224 183 90 / 0.03)); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .goldstat__label { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
-.goldstat__value { font-size: 1.15rem; overflow-wrap: anywhere; }
+.goldstat__value { font-size: 1.02rem; overflow-wrap: anywhere; }
 .goldstat__value .goldval { white-space: normal; }
 .goldstat__bar { height: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.06); overflow: hidden; }
 .goldstat__bar span { display: block; height: 100%; background: var(--gold); border-radius: inherit; transition: width 0.3s; }
@@ -915,9 +925,9 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
   .logsync__status { text-align: left; max-width: none; }
   .goldstats { grid-template-columns: 1fr 1fr; gap: 8px; }
   .goldstat--total { grid-column: 1 / -1; }
-  .goldstat { padding: 10px 12px; }
-  .goldstat__value { font-size: 1rem; }
-  .charcards { gap: 12px; }
+  .goldstat { padding: 8px 10px; }
+  .goldstat__value { font-size: 0.95rem; }
+  .charcards { gap: 10px; }
 
   .homeroster { padding: 12px; }
   .homeroster__list li { grid-template-columns: minmax(0, 1fr) auto 40px; grid-template-areas: "name cp raids" "info gold gold"; gap: 0 10px; }
