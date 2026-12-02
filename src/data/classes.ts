@@ -60,8 +60,25 @@ export const NEXUS_TOOLS = [
   { label: "Combat Power", path: "combatpower" },
 ].map((t) => ({ ...t, href: `${NEXUS}/${t.path}` }));
 
-/** Class icon (64px game icon from LOA Logs, in public/classes/), or null for an unknown class name. */
+/** Generic (base class) icons by archetype, also matched against unknown class names such as "Warrior Male". */
+const ARCHETYPE_ICONS: [RegExp, string][] = [
+  [/warrior/i, "warrior"],
+  [/mage/i, "mage"],
+  [/martial|fighter/i, "martial-artist"],
+  [/assassin|delain/i, "assassin"],
+  [/gunner/i, "gunner"],
+  [/specialist/i, "specialist"],
+];
+
+/**
+ * White class icon in public/classes/ (made from the game icons LOA Logs ships). A class name we don't know
+ * gets its base class's icon when the name gives it away, otherwise the warrior one; no class, no icon.
+ */
 export function classIcon(name: string | undefined): string | null {
-  const c = name && CLASSES.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
-  return c ? `/classes/${c.name.toLowerCase().replace(/\s+/g, "-")}.png` : null;
+  const n = name?.trim();
+  if (!n) return null;
+  const c = CLASSES.find((x) => x.name.toLowerCase() === n.toLowerCase());
+  if (c) return `/classes/${c.name.toLowerCase().replace(/\s+/g, "-")}.png`;
+  const generic = ARCHETYPE_ICONS.find(([re]) => re.test(n))?.[1] ?? "warrior";
+  return `/classes/${generic}.png`;
 }
