@@ -6,6 +6,7 @@ import { GuideEditor } from "../components/GuideEditor";
 import { api, useAuth } from "../lib/auth";
 import { applyText, textOf, type GuideText } from "../lib/raidGuideText";
 import { linkHandler } from "../lib/router";
+import { load, save } from "../lib/storage";
 
 type Mode = "hard" | "nightmare";
 
@@ -225,25 +226,49 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
   );
 }
 
+type Edits = { guides: Record<string, GuideText>; canEdit: boolean };
+
+/** Last edited text seen, so a refresh shows it at once instead of flashing the built-in text. */
+const EDITS_CACHE = "lah.raidguides";
+const cachedGuides = () => load<Record<string, GuideText> | null>(EDITS_CACHE, null);
+
 export function Raids({ slug }: { slug?: string }) {
   const { status } = useAuth();
-  const [edits, setEdits] = useState<{ guides: Record<string, GuideText>; canEdit: boolean }>({ guides: {}, canEdit: false });
+  const [edits, setEdits] = useState<Edits | null>(() => {
+    const guides = cachedGuides();
+    return guides ? { guides, canEdit: false } : null;
+  });
+  // First visit (nothing cached): hold the guide back for a moment rather than show text that is about to change.
+  // Outside a browser (server render, tests) there's nothing to wait for.
+  const [waited, setWaited] = useState(typeof window === "undefined");
   const original = RAID_GUIDES.find((r) => r.slug === slug) ?? RAID_GUIDES[0];
-  const raid = applyText(original, edits.guides[original.slug]);
+  const raid = applyText(original, edits?.guides[original.slug]);
+
+  const take = (d: Edits) => {
+    const next = { guides: d.guides ?? {}, canEdit: d.canEdit };
+    save(EDITS_CACHE, next.guides);
+    setEdits(next);
+  };
 
   // Load edited text straight away (everyone sees it, signed in or not); reload once sign-in settles to learn whether you may edit.
   useEffect(() => {
-    api<{ guides: Record<string, GuideText>; canEdit: boolean }>("/api/raidguides")
-      .then((d) => setEdits({ guides: d.guides ?? {}, canEdit: d.canEdit }))
-      .catch(() => undefined); // Keep the built-in text if the API isn't reachable.
+    api<Edits>("/api/raidguides")
+      .then(take)
+      .catch(() => setWaited(true)); // Keep the built-in text if the API isn't reachable.
   }, [status]);
 
+  useEffect(() => {
+    const t = setTimeout(() => setWaited(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+
   const onSave = async (text: GuideText | null) => {
-    const d = await api<{ guides: Record<string, GuideText>; canEdit: boolean }>("/api/raidguides", {
-      method: "PUT",
-      body: JSON.stringify({ slug: original.slug, text }),
-    });
-    setEdits({ guides: d.guides ?? {}, canEdit: d.canEdit });
+    take(
+      await api<Edits>("/api/raidguides", {
+        method: "PUT",
+        body: JSON.stringify({ slug: original.slug, text }),
+      }),
+    );
   };
   return (
     <section className="page">
@@ -267,7 +292,13 @@ export function Raids({ slug }: { slug?: string }) {
           </a>
         ))}
       </nav>
-      <Guide key={raid.slug} raid={raid} edit={{ canEdit: edits.canEdit, edited: !!edits.guides[original.slug], onSave }} />
+      {edits || waited ? (
+        <Guide key={raid.slug} raid={raid} edit={{ canEdit: !!edits?.canEdit, edited: !!edits?.guides[original.slug], onSave }} />
+      ) : (
+        <article className="guide guide--loading" aria-busy="true">
+          <p className="muted">Loading guide…</p>
+        </article>
+      )}
     </section>
   );
 }
