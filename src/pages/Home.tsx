@@ -218,7 +218,7 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
         <h2 className="eyebrow">Recent clears</h2>
         <div className="homelogs__switch" role="group" aria-label="Percentile">
           <button type="button" aria-pressed={!normalized} onClick={() => toggle(false)}>
-            Normal
+            Bracketed
           </button>
           <button
             type="button"
