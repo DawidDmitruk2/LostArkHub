@@ -255,13 +255,12 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   :is(.eyebrow, .homelogs__main > p, .homelogs__switch, .homelogs__table, .homelogs__chars) { opacity: 1; }
 .homelogs .eyebrow { color: var(--muted); }
 .homelogs__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.homelogs__switch { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: rgb(255 255 255 / 0.02); }
-.homelogs__switch button {
-  font: inherit; font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border: 0; border-radius: 999px;
-  background: transparent; color: var(--muted); cursor: pointer;
+.homelogs__switch { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: rgb(255 255 255 / 0.02); font: inherit; cursor: pointer; }
+.homelogs__switch span {
+  font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: var(--muted); transition: background 0.15s ease, color 0.15s ease;
 }
-.homelogs__switch button:hover { color: var(--text); }
-.homelogs__switch button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }
+.homelogs__switch:hover span { color: var(--text); }
+.homelogs__switch span[data-on] { background: var(--surface-3); color: var(--text); }
 /* The table keeps the section's width; the character list hangs outside it on the left. */
 .homelogs__body { position: relative; }
 .homelogs__main { min-width: 0; }
@@ -340,7 +339,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .countdown__time small { font-size: 0.5em; color: var(--muted); font-weight: 500; margin-left: 2px; }
 
 /* ---------- Planner ---------- */
-.planner__toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.planner__toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
 .planner__empty { padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
 /* Fixed columns so a typical 6-character roster lays out evenly: 3 + 3 on desktop, 2 + 2 + 2 on tablets, 1 per row on phones. */
 .charcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
@@ -370,7 +369,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .activity:hover { border-color: var(--border-strong); }
 .activity.is-complete { background: var(--green-soft); border-color: rgb(95 208 138 / 0.3); }
 .activity__check {
-  width: 22px; height: 22px; flex: none; display: grid; place-items: center; cursor: pointer;
+  width: 22px; height: 22px; padding: 0; flex: none; display: grid; place-items: center; cursor: pointer;
   border-radius: 50%; border: 2px solid var(--border-strong); background: transparent; color: transparent;
   transition: all 0.2s;
 }
@@ -653,7 +652,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .logsync select option { background: var(--surface-solid); }
 .logsync__status { color: var(--green); text-align: right; max-width: 420px; }
 .logsync__status.is-error { color: var(--red); }
-.logsync__status { display: flex; flex-direction: column; gap: 4px; }
+.logsync__status { display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; line-height: 1.35; }
 .logsync__status p { margin: 0; }
 .logsync__status a { color: var(--gold-2); text-decoration: underline; }
 .logsync__warn { color: var(--gold-2); }
