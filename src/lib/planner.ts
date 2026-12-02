@@ -177,10 +177,16 @@ const mapChar = (state: PlannerState, charId: string, fn: (c: Character) => Char
   characters: state.characters.map((c) => (c.id === charId ? fn(c) : c)),
 });
 
+/**
+ * Gates are cleared in order: ticking a gate also ticks every gate before it, and unticking one
+ * also unticks every gate after it.
+ */
 export function toggleGate(state: PlannerState, charId: string, itemId: string, gate: number): PlannerState {
   const key = progressKey(charId, itemId);
   const cur = state.done[key] ?? [];
-  const next = cur.includes(gate) ? cur.filter((g) => g !== gate) : [...cur, gate].sort((a, b) => a - b);
+  const next = cur.includes(gate)
+    ? cur.filter((g) => g < gate)
+    : [...new Set([...cur, ...Array.from({ length: gate + 1 }, (_, i) => i)])].sort((a, b) => a - b);
   return { ...state, done: { ...state.done, [key]: next } };
 }
 
