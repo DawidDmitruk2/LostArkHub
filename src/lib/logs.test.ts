@@ -117,13 +117,13 @@ describe("log details", () => {
         isPublic: true,
         logs: [
           { id: "Ab-1", boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, bdps: 900, rContribution: 0.5, buffs: [0.9, 0.95, 0.8, 0.3] },
-          { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200, udps: 150, buffs: [0.9, 0.95, 0.8, 0.3], percentile: 0.9, normalizedPercentile: 0.8, duration: 400000 },
+          { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200, udps: 150, isDead: true, buffs: [0.9, 0.95, 0.8, 0.3], percentile: 0.9, normalizedPercentile: 0.8, duration: 400000 },
         ],
       }),
     );
     expect("logs" in parsed && parsed.logs).toEqual([
       { id: "Ab-1", boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, support: true, buffs: [0.9, 0.95, 0.8, 0.3] },
-      { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200, percentile: 0.9, normalizedPercentile: 0.8, duration: 400000 },
+      { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200, percentile: 0.9, normalizedPercentile: 0.8, duration: 400000, dead: true },
     ]);
   });
 

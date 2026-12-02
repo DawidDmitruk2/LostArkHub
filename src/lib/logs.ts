@@ -24,6 +24,8 @@ export interface LogEntry {
   normalizedPercentile?: number;
   /** Fight length in milliseconds. */
   duration?: number;
+  /** The character died during the fight. */
+  dead?: boolean;
 }
 
 export type CharacterLogs = { logs: LogEntry[] } | { error: string };
@@ -104,6 +106,7 @@ interface RawLog {
   bdps?: unknown;
   rContribution?: unknown;
   buffs?: unknown;
+  isDead?: unknown;
   percentile?: unknown;
   normalizedPercentile?: unknown;
   duration?: unknown;
@@ -145,6 +148,7 @@ export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: str
           ...(typeof l.percentile === "number" ? { percentile: l.percentile } : {}),
           ...(typeof l.normalizedPercentile === "number" ? { normalizedPercentile: l.normalizedPercentile } : {}),
           ...(typeof l.duration === "number" ? { duration: l.duration } : {}),
+          ...(l.isDead === true ? { dead: true } : {}),
         };
       });
     return { logs };
