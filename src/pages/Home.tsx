@@ -125,7 +125,8 @@ const BUFF_LABELS = ["AP", "Brand", "Identity", "T"];
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 type NamedLog = LogEntry & { name: string };
-const LOGS_CACHE_KEY = "lah:homeLogs:v2";
+const LOGS_CACHE_KEY = "lah:homeLogs:v3";
+const NORMALIZED_KEY = "lah:normalizedParse";
 const LOGS_CACHE_MS = 5 * 60_000;
 
 /** The roster's 4 most recent clears from lostark.bible (null while loading, [] when there are none). */
@@ -195,17 +196,49 @@ const fmtDuration = (ms: number) => {
 const diffClass = (d: string) => (/nightmare/i.test(d) ? "nightmare" : /hard|extreme|level/i.test(d) ? "hard" : "normal");
 
 function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
+  const [normalized, setNormalized] = useState(() => {
+    try {
+      return localStorage.getItem(NORMALIZED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = (v: boolean) => {
+    setNormalized(v);
+    try {
+      localStorage.setItem(NORMALIZED_KEY, v ? "1" : "0");
+    } catch {
+      /* storage disabled */
+    }
+  };
   if (logs && logs.length === 0) return null;
   return (
     <section id="recent-clears" className="homelogs" aria-label="Recent clears">
-      <h2 className="eyebrow">Recent clears</h2>
+      <div className="homelogs__head">
+        <h2 className="eyebrow">Recent clears</h2>
+        <div className="homelogs__switch" role="group" aria-label="Percentile">
+          <button type="button" aria-pressed={!normalized} onClick={() => toggle(false)}>
+            Normal
+          </button>
+          <button
+            type="button"
+            aria-pressed={normalized}
+            onClick={() => toggle(true)}
+            title="Normalised for party buffs (DPS only; supports keep their normal percentile)"
+          >
+            Normalised
+          </button>
+        </div>
+      </div>
       {!logs ? (
         <p className="muted small">Loading…</p>
       ) : (
         <div className="homelogs__table" role="table">
           <div className="homelogs__row homelogs__row--head" role="row">
             <span role="columnheader">Encounter</span>
-            <span role="columnheader" className="homelogs__num">Percentile</span>
+            <span role="columnheader" className="homelogs__num">
+              {normalized ? "Norm. %" : "Percentile"}
+            </span>
             <span role="columnheader" className="homelogs__num">Performance</span>
             <span role="columnheader" className="homelogs__num homelogs__dur">Duration</span>
             <span role="columnheader" className="homelogs__num">Cleared</span>
@@ -213,6 +246,8 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
           {logs.map((l) => {
             const { raid, gate } = describeLog(l);
             const supportPerf = l.support && l.buffs?.length;
+            // Like lostark.bible: supports have no normalised percentile, so they keep the normal one.
+            const parse = normalized && !l.support ? l.normalizedPercentile : l.percentile;
             return (
               <div key={`${l.name}:${l.timestamp}:${l.boss}`} className="homelogs__row" role="row">
                 <span role="cell" className="homelogs__enc">
@@ -225,9 +260,7 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
                   </span>
                 </span>
                 <span role="cell" className="homelogs__num">
-                  {l.percentile !== undefined && (
-                    <span className={`homelogs__pct homelogs__pct--${pctTier(l.percentile)}`}>{Math.floor(l.percentile * 100)}</span>
-                  )}
+                  {parse !== undefined && <span className={`homelogs__pct homelogs__pct--${pctTier(parse)}`}>{Math.floor(parse * 100)}</span>}
                 </span>
                 <span role="cell" className="homelogs__num homelogs__perf" title={supportPerf ? BUFF_LABELS.join(" · ") : undefined}>
                   {supportPerf

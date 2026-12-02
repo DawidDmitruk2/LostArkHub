@@ -18,6 +18,8 @@ export interface LogEntry {
   buffs?: number[];
   /** Rank against other clears of the same fight, 0-1. */
   percentile?: number;
+  /** Percentile normalised for party buffs, 0-1 (DPS clears only). */
+  normalizedPercentile?: number;
   /** Fight length in milliseconds. */
   duration?: number;
 }
@@ -100,6 +102,7 @@ interface RawLog {
   rContribution?: unknown;
   buffs?: unknown;
   percentile?: unknown;
+  normalizedPercentile?: unknown;
   duration?: unknown;
 }
 
@@ -136,6 +139,7 @@ export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: str
           ...(support ? { support: true } : {}),
           ...(support && buffs ? { buffs } : {}),
           ...(typeof l.percentile === "number" ? { percentile: l.percentile } : {}),
+          ...(typeof l.normalizedPercentile === "number" ? { normalizedPercentile: l.normalizedPercentile } : {}),
           ...(typeof l.duration === "number" ? { duration: l.duration } : {}),
         };
       });
