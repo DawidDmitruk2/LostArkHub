@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyClears, defaultState, addCharacter, newCharacter, progressKey, addRaid } from "./planner";
-import { clearModesSince, clearsSince, describeLog, fetchLogs, gateForLog, parseLogs } from "./logs";
+import { clearModesSince, clearsSince, describeLog, fetchLogs, fetchManyLogs, gateForLog, parseLogs, raidGateLabel, rosterClears } from "./logs";
 
 /** SvelteKit devalue encoding: every value lives in a flat array and objects point at indexes. */
 function encode(root: unknown): unknown[] {
@@ -130,6 +130,50 @@ describe("log details", () => {
   it("names the raid and gate", () => {
     expect(describeLog({ boss: "Corvus Tul Rak", difficulty: "Hard" })).toEqual({ raid: "Serca", gate: 2 });
     expect(describeLog({ boss: "Death Incarnate Kazeros", difficulty: "Extreme Normal" })).toEqual({ raid: "Kazeros Extreme" });
-    expect(describeLog({ boss: "Valtan", difficulty: "Normal" })).toEqual({ raid: "Valtan" });
+    expect(describeLog({ boss: "Valtan", difficulty: "Normal" })).toBeNull();
+    expect(raidGateLabel({ boss: "Death Incarnate Kazeros", difficulty: "Hard" })).toBe("Kazeros G2");
+    expect(raidGateLabel({ boss: "Death Incarnate Kazeros", difficulty: "Extreme Normal" })).toBe("Kazeros Extreme");
+    expect(raidGateLabel({ boss: "Valtan", difficulty: "Normal" })).toBeNull();
+  });
+
+  it("turns the roster's logs into planner clears since the reset", () => {
+    const chars = { characters: [newCharacter("c1", "Mira"), newCharacter("c2", "Hidden"), newCharacter("c3", "Gone")] };
+    const out = rosterClears(
+      chars,
+      {
+        mira: { logs: [{ boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 20 }, { boss: "Witch of Agony, Serca", difficulty: "Hard", timestamp: 5 }] },
+        Hidden: { error: "Logs are private" },
+      },
+      10,
+    );
+    expect(out.clears).toEqual({ c1: { serca: [1] } });
+    expect(out.modes).toEqual({ c1: { serca: "Hard" } });
+    expect(out.hidden).toEqual(["Hidden"]);
+    expect(out.misses).toEqual(["Gone"]);
+    expect(out.withLogs).toBe(1);
+  });
+});
+
+describe("slow lostark.bible", () => {
+  it("gives up on a character that takes too long instead of waiting forever", async () => {
+    const slow = ((_url: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("timed out"), { name: "TimeoutError" })));
+        // Stand in for AbortSignal.timeout firing.
+        setTimeout(() => (init?.signal as AbortSignal & { _fire?: () => void })?._fire?.(), 0);
+      })) as unknown as typeof fetch;
+    const realTimeout = AbortSignal.timeout;
+    AbortSignal.timeout = () => {
+      const c = new AbortController();
+      const s = c.signal as AbortSignal & { _fire?: () => void };
+      s._fire = () => c.abort();
+      return s;
+    };
+    try {
+      const out = await fetchManyLogs("NA", ["Slowpoke"], slow);
+      expect(out).toEqual({ Slowpoke: { error: "lostark.bible took too long to answer" } });
+    } finally {
+      AbortSignal.timeout = realTimeout;
+    }
   });
 });

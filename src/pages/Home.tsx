@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
-import { characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, rollover, rosterGold, type PlannerState } from "../lib/planner";
+import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, rollover, rosterGold, type PlannerState } from "../lib/planner";
 import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { characterPageUrl } from "../lib/roster";
-import { describeLog, logPageUrl, type LogEntry, type LogsPayload } from "../lib/logs";
+import { LOG_SYNC_KEY, fetchRosterLogs, logPageUrl, raidGateLabel, rosterClears, type LogEntry } from "../lib/logs";
 import { STATUS_REGIONS, type RegionStatus, type ServerStatusPayload, type StatusRegion } from "../lib/serverStatus";
 
 const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -41,9 +41,9 @@ function Countdown(props: { label: string; next: Date; now: Date }) {
 
 const periodsAt = (d: Date) => ({ daily: lastDailyReset(d, RESET_SCHEDULE).getTime(), weekly: lastWeeklyReset(d, RESET_SCHEDULE).getTime() });
 
-function usePlanner(now: Date): PlannerState {
+function usePlanner(now: Date) {
   const periods = periodsAt(now);
-  const [state] = useStored<PlannerState>(
+  const [state, setState] = useStored<PlannerState>(
     "planner",
     () => defaultState(periods),
     (v) => {
@@ -51,7 +51,7 @@ function usePlanner(now: Date): PlannerState {
       return s ? rollover(s, periods) : null;
     },
   );
-  return state;
+  return [state, setState] as const;
 }
 
 const STATUS_LABEL: Record<RegionStatus, string> = { online: "Online", maintenance: "Maintenance", offline: "Offline" };
@@ -141,13 +141,18 @@ type LogsByName = Record<string, NamedLog[]>;
  * Each roster character's 10 most recent clears from lostark.bible, newest first
  * (null while loading, {} when there are none). Kept for the session for 5 minutes.
  */
-function useRecentLogs(state: PlannerState): LogsByName | null {
+type RecentLogsState = { logs: LogsByName | null; error: string | null; retry: () => void };
+
+function useRecentLogs(state: PlannerState, setState: ReturnType<typeof usePlanner>[1]): RecentLogsState {
   const region = state.region ?? "NA";
   const names = state.characters.map((c) => c.name).filter(Boolean).slice(0, 40);
   const key = `${region}:${names.join(",")}`;
   const [logs, setLogs] = useState<LogsByName | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setError(null);
     if (names.length === 0) {
       setLogs({});
       return;
@@ -155,18 +160,29 @@ function useRecentLogs(state: PlannerState): LogsByName | null {
     let alive = true;
     try {
       const cached = JSON.parse(sessionStorage.getItem(LOGS_CACHE_KEY) ?? "null") as { key: string; at: number; logs: LogsByName } | null;
-      if (cached && cached.key === key && Date.now() - cached.at < LOGS_CACHE_MS) {
+      if (attempt === 0 && cached && cached.key === key && Date.now() - cached.at < LOGS_CACHE_MS) {
         setLogs(cached.logs);
         return;
       }
     } catch {
       /* ignore a broken cache */
     }
+    setLogs(null);
     (async () => {
       try {
-        const res = await fetch(`/api/logs?region=${region}&names=${encodeURIComponent(names.join(","))}`);
-        const body = (await res.json()) as LogsPayload | { error: string };
-        if (!res.ok || "error" in body) throw new Error();
+        const body = await fetchRosterLogs(region, names);
+        if (!alive) return;
+        // Tick off gates cleared since the weekly reset, as the planner's log sync does.
+        const since = lastWeeklyReset(new Date(), RESET_SCHEDULE).getTime();
+        setState((s) => {
+          const { clears, modes } = rosterClears(s, body.results, since);
+          return applyClears(s, clears, modes).state;
+        });
+        try {
+          sessionStorage.setItem(LOG_SYNC_KEY, String(Date.now()));
+        } catch {
+          /* storage disabled */
+        }
         const latest: LogsByName = {};
         for (const [name, r] of Object.entries(body.results)) {
           if (!("logs" in r) || r.logs.length === 0) continue;
@@ -175,22 +191,27 @@ function useRecentLogs(state: PlannerState): LogsByName | null {
             .sort((a, b) => b.timestamp - a.timestamp)
             .slice(0, RECENT_LOGS);
         }
+        // Don't keep a result where lostark.bible timed out for someone: the next visit should ask again.
+        const partial = Object.values(body.results).some((r) => "error" in r && /too long/.test(r.error));
         try {
-          sessionStorage.setItem(LOGS_CACHE_KEY, JSON.stringify({ key, at: Date.now(), logs: latest }));
+          if (partial) sessionStorage.removeItem(LOGS_CACHE_KEY);
+          else sessionStorage.setItem(LOGS_CACHE_KEY, JSON.stringify({ key, at: Date.now(), logs: latest }));
         } catch {
           /* storage full or disabled */
         }
-        if (alive) setLogs(latest);
-      } catch {
-        if (alive) setLogs({});
+        setLogs(latest);
+      } catch (err) {
+        if (!alive) return;
+        setLogs({});
+        setError(err instanceof Error ? err.message : "Couldn't load recent clears.");
       }
     })();
     return () => {
       alive = false;
     };
-  }, [key]);
+  }, [key, attempt]);
 
-  return logs;
+  return { logs, error, retry: () => setAttempt((n) => n + 1) };
 }
 
 /** Percentile colour bands, as on lostark.bible. */
@@ -282,7 +303,7 @@ function LogTable(props: {
         <span role="columnheader" aria-label="Save" />
       </div>
       {logs.map((l) => {
-        const { raid, gate } = describeLog(l);
+        const raidGate = raidGateLabel(l);
         const supportPerf = l.support && l.buffs?.length;
         // Like lostark.bible: supports have no normalized percentile, so they keep the normal one.
         const parse = normalized && !l.support ? l.normalizedPercentile : l.percentile;
@@ -292,15 +313,15 @@ function LogTable(props: {
             <span role="cell" className="homelogs__enc">
               <span className="homelogs__tags">
                 {l.difficulty && <span className={`homelogs__tag homelogs__tag--${diffClass(l.difficulty)}`}>{l.difficulty}</span>}
-                {gate && <span className="homelogs__tag">Gate {gate}</span>}
+                {raidGate && <span className="homelogs__tag">{raidGate}</span>}
               </span>
               {l.id ? (
                 <a className="homelogs__title homelogs__link" href={logPageUrl(l.id)} target="_blank" rel="noopener noreferrer" title="Open this log on lostark.bible">
-                  {l.name} · {raid}
+                  {l.name} · {l.boss}
                 </a>
               ) : (
                 <span className="homelogs__title">
-                  {l.name} · {raid}
+                  {l.name} · {l.boss}
                 </span>
               )}
             </span>
@@ -348,7 +369,7 @@ function LogTable(props: {
   );
 }
 
-function RecentLogs(props: { logs: LogsByName | null; saved: ReturnType<typeof useSavedLogs>; rosterNames: string[]; now: Date }) {
+function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRetry: () => void; saved: ReturnType<typeof useSavedLogs>; rosterNames: string[]; now: Date }) {
   const { saved, now } = props;
   const [normalized, setNormalized] = useNormalizedSetting();
   const [selected, setSelected] = useState<string | null>(null);
@@ -409,6 +430,13 @@ function RecentLogs(props: { logs: LogsByName | null; saved: ReturnType<typeof u
             <p className="muted small">Loading…</p>
           ) : shown.length > 0 ? (
             <LogTable logs={shown} {...table} />
+          ) : props.error ? (
+            <p className="muted small">
+              {props.error}{" "}
+              <button type="button" className="homelogs__retry" onClick={props.onRetry}>
+                Retry
+              </button>
+            </p>
           ) : (
             <p className="muted small">No recent clears.</p>
           )}
@@ -493,8 +521,8 @@ function RosterSummary({ state }: { state: PlannerState }) {
 export function Home() {
   const now = useNow();
   const s = RESET_SCHEDULE;
-  const state = usePlanner(now);
-  const logs = useRecentLogs(state);
+  const [state, setState] = usePlanner(now);
+  const recent = useRecentLogs(state, setState);
   const saved = useSavedLogs();
   const rosterNames = state.characters.map((c) => c.name);
   const showLogs = rosterNames.length > 0 || saved.saved.length > 0;
@@ -528,7 +556,7 @@ export function Home() {
           </a>
         )}
       </div>
-      <RecentLogs logs={logs} saved={saved} rosterNames={rosterNames} now={now} />
+      <RecentLogs logs={recent.logs} error={recent.error} onRetry={recent.retry} saved={saved} rosterNames={rosterNames} now={now} />
     </section>
   );
 }
