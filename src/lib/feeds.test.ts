@@ -87,3 +87,18 @@ describe("balance patches", () => {
     });
   });
 });
+
+describe("LOA ON video", () => {
+  it("finds the LOA ON broadcast around the show, not regular On Air streams", async () => {
+    const { findLoaonVideo } = await import("./feeds");
+    const start = Date.parse("2026-12-19T16:00:00+09:00");
+    const v = (title: string, published: string, id: string) => ({ title, published, url: `https://www.youtube.com/watch?v=${id}` });
+    const feed = [
+      v("[LIVE] 로스트아크 On Air l 2026.12.18 19:00", "2026-12-18T10:00:00+00:00", "onair"),
+      v("[LIVE] 2026 LOA ON WINTER", "2026-12-15T10:00:00+00:00", "winter"),
+      v("2026 로아온 썸머 다시보기", "2026-07-20T10:00:00+00:00", "summer"),
+    ];
+    expect(findLoaonVideo(feed, start)).toBe("https://www.youtube.com/watch?v=winter");
+    expect(findLoaonVideo(feed.slice(0, 1), start)).toBeNull();
+  });
+});
