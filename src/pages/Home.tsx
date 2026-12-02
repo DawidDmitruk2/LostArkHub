@@ -125,26 +125,31 @@ const BUFF_LABELS = ["AP", "Brand", "Identity", "T"];
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 type NamedLog = LogEntry & { name: string };
-const LOGS_CACHE_KEY = "lah:homeLogs:v5";
+const LOGS_CACHE_KEY = "lah:homeLogs:v6";
 const RECENT_LOGS = 10;
 const NORMALIZED_KEY = "lah:normalizedParse";
 const LOGS_CACHE_MS = 5 * 60_000;
 
-/** The roster's 10 most recent clears from lostark.bible (null while loading, [] when there are none). */
-function useRecentLogs(state: PlannerState): NamedLog[] | null {
+type LogsByName = Record<string, NamedLog[]>;
+
+/**
+ * Each roster character's 10 most recent clears from lostark.bible, newest first
+ * (null while loading, {} when there are none). Kept for the session for 5 minutes.
+ */
+function useRecentLogs(state: PlannerState): LogsByName | null {
   const region = state.region ?? "NA";
   const names = state.characters.map((c) => c.name).filter(Boolean).slice(0, 40);
   const key = `${region}:${names.join(",")}`;
-  const [logs, setLogs] = useState<NamedLog[] | null>(null);
+  const [logs, setLogs] = useState<LogsByName | null>(null);
 
   useEffect(() => {
     if (names.length === 0) {
-      setLogs([]);
+      setLogs({});
       return;
     }
     let alive = true;
     try {
-      const cached = JSON.parse(sessionStorage.getItem(LOGS_CACHE_KEY) ?? "null") as { key: string; at: number; logs: NamedLog[] } | null;
+      const cached = JSON.parse(sessionStorage.getItem(LOGS_CACHE_KEY) ?? "null") as { key: string; at: number; logs: LogsByName } | null;
       if (cached && cached.key === key && Date.now() - cached.at < LOGS_CACHE_MS) {
         setLogs(cached.logs);
         return;
@@ -157,8 +162,14 @@ function useRecentLogs(state: PlannerState): NamedLog[] | null {
         const res = await fetch(`/api/logs?region=${region}&names=${encodeURIComponent(names.join(","))}`);
         const body = (await res.json()) as LogsPayload | { error: string };
         if (!res.ok || "error" in body) throw new Error();
-        const all = Object.entries(body.results).flatMap(([name, r]) => ("logs" in r ? r.logs.map((l) => ({ ...l, name })) : []));
-        const latest = all.sort((a, b) => b.timestamp - a.timestamp).slice(0, RECENT_LOGS);
+        const latest: LogsByName = {};
+        for (const [name, r] of Object.entries(body.results)) {
+          if (!("logs" in r) || r.logs.length === 0) continue;
+          latest[name] = r.logs
+            .map((l) => ({ ...l, name }))
+            .sort((a, b) => b.timestamp - a.timestamp)
+            .slice(0, RECENT_LOGS);
+        }
         try {
           sessionStorage.setItem(LOGS_CACHE_KEY, JSON.stringify({ key, at: Date.now(), logs: latest }));
         } catch {
@@ -166,7 +177,7 @@ function useRecentLogs(state: PlannerState): NamedLog[] | null {
         }
         if (alive) setLogs(latest);
       } catch {
-        if (alive) setLogs([]);
+        if (alive) setLogs({});
       }
     })();
     return () => {
@@ -327,9 +338,21 @@ function LogTable(props: {
   );
 }
 
-function RecentLogs(props: { logs: NamedLog[] | null; saved: ReturnType<typeof useSavedLogs>; rosterNames: string[]; now: Date }) {
-  const { logs, saved, now } = props;
+function RecentLogs(props: { logs: LogsByName | null; saved: ReturnType<typeof useSavedLogs>; rosterNames: string[]; now: Date }) {
+  const { saved, now } = props;
   const [normalized, setNormalized] = useNormalizedSetting();
+  const [selected, setSelected] = useState<string | null>(null);
+  const byName = props.logs;
+  // Roster order, matching names case-insensitively (lostark.bible may return different capitalisation).
+  const findLogs = (name: string) => (byName ? (byName[name] ?? Object.entries(byName).find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1] ?? []) : []);
+  const shown = !byName
+    ? null
+    : selected
+      ? findLogs(selected)
+      : Object.values(byName)
+          .flat()
+          .sort((a, b) => b.timestamp - a.timestamp)
+          .slice(0, RECENT_LOGS);
   if (props.rosterNames.length === 0 && saved.saved.length === 0) return null;
   const table = { now, normalized, isSaved: saved.isSaved, onToggleSave: saved.toggle };
   return (
@@ -350,7 +373,37 @@ function RecentLogs(props: { logs: NamedLog[] | null; saved: ReturnType<typeof u
           </button>
         </div>
       </div>
-      {!logs ? <p className="muted small">Loading…</p> : logs.length > 0 ? <LogTable logs={logs} {...table} /> : <p className="muted small">No recent clears.</p>}
+      <div className="homelogs__body">
+        {props.rosterNames.length > 0 && (
+          <nav className="homelogs__chars" aria-label="Show one character's clears">
+            {props.rosterNames.map((n) => {
+              const count = findLogs(n).length;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className="homelogs__char"
+                  aria-pressed={selected === n}
+                  disabled={!!byName && count === 0}
+                  title={byName && count === 0 ? "No public logs" : selected === n ? "Show all characters" : `Show ${n}'s last ${RECENT_LOGS} clears`}
+                  onClick={() => setSelected((cur) => (cur === n ? null : n))}
+                >
+                  {n}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+        <div className="homelogs__main">
+          {!shown ? (
+            <p className="muted small">Loading…</p>
+          ) : shown.length > 0 ? (
+            <LogTable logs={shown} {...table} />
+          ) : (
+            <p className="muted small">No recent clears.</p>
+          )}
+        </div>
+      </div>
       {saved.saved.length > 0 && (
         <>
           <h2 className="eyebrow homelogs__subhead">Saved logs</h2>
