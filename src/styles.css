@@ -214,7 +214,15 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .eventtimer--live { flex-direction: row; gap: 8px; color: var(--text); font-weight: 600; }
 .eventtimer__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 6px rgb(255 112 112 / 0.7); animation: pulse 1.4s ease-in-out infinite; }
 .home__hero > .page__head { margin-top: auto; }
-.home__hero > .homeroster { margin-bottom: auto; }
+.home__hero > .homeroster:has(+ .raidsleft) { margin-bottom: 0; }
+.home__hero > .homeroster, .home__hero > .raidsleft { margin-bottom: auto; }
+/* Raids left this week: a small pill under the roster, a bit smaller than the LOA ON timer. */
+.raidsleft {
+  align-self: center; margin-top: -14px; padding: 4px 14px; border-radius: 12px;
+  border: 1px solid var(--border-strong); background: var(--surface); font-size: 0.8rem; color: var(--muted);
+}
+.raidsleft__num { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.raidsleft--done { color: var(--green); border-color: rgb(95 208 138 / 0.35); font-weight: 600; }
 
 /* Server status, top right of the home page. */
 .serverstatus {
