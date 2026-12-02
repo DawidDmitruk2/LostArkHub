@@ -519,6 +519,34 @@ function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRe
   );
 }
 
+/** Raids on the roster not fully cleared this week (counted like the roster's "cleared / total" column). */
+function raidsLeft(state: PlannerState): number {
+  let left = 0;
+  for (const c of state.characters)
+    for (const r of c.raids) {
+      const raid = raidById(r.raidId);
+      if (raid && (state.done[progressKey(c.id, r.raidId)]?.length ?? 0) < raid.gates) left++;
+    }
+  return left;
+}
+
+function RaidsLeft({ state }: { state: PlannerState }) {
+  const total = state.characters.reduce((n, c) => n + c.raids.filter((r) => raidById(r.raidId)).length, 0);
+  if (total === 0) return null;
+  const left = raidsLeft(state);
+  return (
+    <p className={`raidsleft${left === 0 ? " raidsleft--done" : ""}`}>
+      {left === 0 ? (
+        "All raids cleared this week"
+      ) : (
+        <>
+          <span className="raidsleft__num">{left}</span> raid{left === 1 ? "" : "s"} left this week
+        </>
+      )}
+    </p>
+  );
+}
+
 /** A compact view of the planner roster: who's done, combat power and gold this week. */
 function RosterSummary({ state }: { state: PlannerState }) {
   const chars = state.characters;
@@ -608,6 +636,7 @@ export function Home() {
           <Countdown label="Weekly reset" now={now} next={nextWeeklyReset(now, s)} />
         </div>
         <RosterSummary state={state} />
+        <RaidsLeft state={state} />
         {showLogs && (
           <a
             href="#recent-clears"
