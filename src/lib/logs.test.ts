@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyClears, defaultState, addCharacter, newCharacter, progressKey, addRaid } from "./planner";
-import { clearModesSince, clearsSince, fetchLogs, gateForLog, parseLogs } from "./logs";
+import { clearModesSince, clearsSince, describeLog, fetchLogs, gateForLog, parseLogs } from "./logs";
 
 /** SvelteKit devalue encoding: every value lives in a flat array and objects point at indexes. */
 function encode(root: unknown): unknown[] {
@@ -106,5 +106,30 @@ describe("clearModesSince", () => {
       { boss: "Archbishop Arcenos", difficulty: "Level 2", timestamp: 1 },
     ];
     expect(clearModesSince(logs, 5)).toEqual({ serca: "Nightmare" });
+  });
+});
+
+describe("log details", () => {
+  it("keeps DPS, and support buff uptimes for supports", () => {
+    const parsed = parseLogs(
+      page({
+        logsEnabled: true,
+        isPublic: true,
+        logs: [
+          { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, bdps: 900, rContribution: 0.5, buffs: [0.9, 0.95, 0.8, 0.3] },
+          { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200, udps: 150, buffs: [0.9, 0.95, 0.8, 0.3] },
+        ],
+      }),
+    );
+    expect("logs" in parsed && parsed.logs).toEqual([
+      { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, support: true, buffs: [0.9, 0.95, 0.8, 0.3] },
+      { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200 },
+    ]);
+  });
+
+  it("names the raid and gate", () => {
+    expect(describeLog({ boss: "Corvus Tul Rak", difficulty: "Hard" })).toEqual({ raid: "Serca", gate: 2 });
+    expect(describeLog({ boss: "Death Incarnate Kazeros", difficulty: "Extreme Normal" })).toEqual({ raid: "Kazeros Extreme" });
+    expect(describeLog({ boss: "Valtan", difficulty: "Normal" })).toEqual({ raid: "Valtan" });
   });
 });

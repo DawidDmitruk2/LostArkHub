@@ -229,7 +229,7 @@ describe("support / DPS role", () => {
     expect(canSwitchRole("Deadeye")).toBe(false);
     const bard = { className: "Bard", combatPower: { score: 3758.78 }, cpByRole: { dps: 3758.78, support: 1812.72 } };
     expect(roleOf(bard)).toBe("dps"); // the roster score was a DPS one
-    expect(combatPowerFor({ ...bard, role: "support" as const })).toEqual({ score: 1812.72, support: true });
+    expect(combatPowerFor({ ...bard, role: "support" as const })).toEqual({ score: 1812.72, support: true, estimate: true });
     // A support with only a DPS score known shows nothing rather than the wrong number.
     expect(combatPowerFor({ className: "Paladin", role: "support" as const, combatPower: { score: 4000 } })).toBeNull();
     // DPS classes always use their score.

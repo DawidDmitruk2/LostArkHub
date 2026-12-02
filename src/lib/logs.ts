@@ -10,6 +10,12 @@ export interface LogEntry {
   difficulty: string;
   /** Epoch milliseconds. */
   timestamp: number;
+  /** The character's damage per second in this clear. */
+  dps?: number;
+  /** Played as a support (lostark.bible logs buffed DPS for supports). */
+  support?: boolean;
+  /** Support buff uptimes, 0-1: AP, Brand, Identity, T (hyper awakening skill). */
+  buffs?: number[];
 }
 
 export type CharacterLogs = { logs: LogEntry[] } | { error: string };
@@ -81,6 +87,25 @@ export function clearModesSince(logs: LogEntry[], since: number): Record<string,
 /** Error for a character whose lostark.bible logs aren't public (the planner explains how to fix it). */
 export const LOGS_PRIVATE = "Logs are private";
 
+interface RawLog {
+  boss: string;
+  difficulty?: unknown;
+  timestamp?: unknown;
+  dps?: unknown;
+  bdps?: unknown;
+  rContribution?: unknown;
+  buffs?: unknown;
+}
+
+/** Planner raid name and 1-based gate for a log, falling back to the boss name for untracked fights. */
+export function describeLog(log: Pick<LogEntry, "boss" | "difficulty">): { raid: string; gate?: number } {
+  const hit = BOSS_GATES[log.boss];
+  const g = gateForLog(log);
+  const raid = g ? raidById(g.raidId) : undefined;
+  if (!hit || !raid) return { raid: log.boss };
+  return { raid: raid.name, ...(raid.gates > 1 ? { gate: hit.gate + 1 } : {}) };
+}
+
 /** Parse a `/character/<region>/<name>/logs/__data.json` response. */
 export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: string } | { error: string } {
   const b = body as { type?: string; location?: string; nodes?: ({ data?: unknown[] } | null)[] };
@@ -93,8 +118,19 @@ export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: str
     if (root.logsEnabled === false || root.isPublic === false || noHeader) return { error: LOGS_PRIVATE };
     const list = Array.isArray(root.logs) ? root.logs : [];
     const logs = list
-      .filter((l): l is { boss: string; difficulty: string; timestamp: number } => !!l && typeof l.boss === "string")
-      .map((l) => ({ boss: l.boss, difficulty: String(l.difficulty ?? ""), timestamp: Number(l.timestamp) || 0 }));
+      .filter((l): l is RawLog => !!l && typeof l.boss === "string")
+      .map((l): LogEntry => {
+        const support = l.bdps !== undefined || l.rContribution !== undefined;
+        const buffs = Array.isArray(l.buffs) && l.buffs.every((b) => typeof b === "number") ? (l.buffs as number[]) : undefined;
+        return {
+          boss: l.boss,
+          difficulty: String(l.difficulty ?? ""),
+          timestamp: Number(l.timestamp) || 0,
+          ...(typeof l.dps === "number" ? { dps: l.dps } : {}),
+          ...(support ? { support: true } : {}),
+          ...(support && buffs ? { buffs } : {}),
+        };
+      });
     return { logs };
   }
   return { error: "No logs found" };

@@ -7,6 +7,7 @@ import { onRequestGet as character } from "../functions/api/character";
 import { onRequestGet as logs } from "../functions/api/logs";
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
+import { onRequestGet as serverStatus } from "../functions/api/status";
 import { COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
 import { handleDiscordCallback, handleDiscordStart } from "./discord";
 import { handleFriends, handleGuides, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
@@ -66,6 +67,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/streams": { GET: (request, _env, ctx) => streams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/streams/live": { GET: (request, _env, ctx) => liveStreams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/balance": { GET: (request, _env, ctx) => balance({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
+  "/api/status": { GET: (request, _env, ctx) => serverStatus({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/roster": { GET: (request) => roster({ request }) },
   "/api/logs": { GET: (request) => logs({ request }) },
   "/api/character": { GET: (request) => character({ request }) },
