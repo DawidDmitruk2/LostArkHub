@@ -6,6 +6,8 @@ import { raidById } from "../data/plannerRaids";
 import { ROSTER_ORIGIN, hydrate, type RosterRegion } from "./roster";
 
 export interface LogEntry {
+  /** lostark.bible log id (the log lives at /logs/<id>). */
+  id?: string;
   boss: string;
   difficulty: string;
   /** Epoch milliseconds. */
@@ -94,6 +96,7 @@ export function clearModesSince(logs: LogEntry[], since: number): Record<string,
 export const LOGS_PRIVATE = "Logs are private";
 
 interface RawLog {
+  id?: unknown;
   boss: string;
   difficulty?: unknown;
   timestamp?: unknown;
@@ -132,6 +135,7 @@ export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: str
         const support = l.bdps !== undefined || l.rContribution !== undefined;
         const buffs = Array.isArray(l.buffs) && l.buffs.every((b) => typeof b === "number") ? (l.buffs as number[]) : undefined;
         return {
+          ...(typeof l.id === "string" && /^[\w-]+$/.test(l.id) ? { id: l.id } : {}),
           boss: l.boss,
           difficulty: String(l.difficulty ?? ""),
           timestamp: Number(l.timestamp) || 0,
@@ -147,6 +151,9 @@ export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: str
   }
   return { error: "No logs found" };
 }
+
+/** A log's page on lostark.bible. */
+export const logPageUrl = (id: string) => `${ROSTER_ORIGIN}/logs/${encodeURIComponent(id)}`;
 
 const logsUrl = (path: string) => `${ROSTER_ORIGIN}${path.replace(/\/$/, "")}/logs/__data.json`;
 
