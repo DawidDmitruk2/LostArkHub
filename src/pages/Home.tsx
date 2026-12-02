@@ -327,7 +327,8 @@ function LogTable(props: {
 }
 
 /** "Paste a log link" box: looks the log up and saves the roster character's line (or asks whose to save). */
-function PasteLog({ rosterNames, onSave, isSaved }: { rosterNames: string[]; onSave: (l: NamedLog) => void; isSaved: (l: NamedLog) => boolean }) {
+function PasteLog(props: { region: string; rosterNames: string[]; onSave: (l: NamedLog) => void; isSaved: (l: NamedLog) => boolean }) {
+  const { rosterNames, onSave, isSaved } = props;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -352,7 +353,8 @@ function PasteLog({ rosterNames, onSave, isSaved }: { rosterNames: string[]; onS
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(`/api/log?id=${encodeURIComponent(id)}`);
+      const q = new URLSearchParams({ id, region: props.region, names: rosterNames.slice(0, 40).join(",") });
+      const res = await fetch(`/api/log?${q}`);
       const body = (await res.json()) as { players: LogPlayer[] } | { error: string };
       if (!res.ok || "error" in body) throw new Error("error" in body ? body.error : `Lookup failed (${res.status})`);
       if (body.players.length === 0) throw new Error("No players in that log.");
@@ -361,7 +363,8 @@ function PasteLog({ rosterNames, onSave, isSaved }: { rosterNames: string[]; onS
       else if (body.players.length === 1) save(body.players[0]);
       else setChoices(mine.length > 1 ? mine : body.players);
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Lookup failed");
+      // fetch() itself failing (TypeError) means the request never got an answer.
+      setMsg(err instanceof TypeError ? "Couldn't reach the server. Try again in a moment." : err instanceof Error ? err.message : "Lookup failed");
     } finally {
       setBusy(false);
     }
@@ -399,7 +402,7 @@ function PasteLog({ rosterNames, onSave, isSaved }: { rosterNames: string[]; onS
   );
 }
 
-function RecentLogs(props: { logs: NamedLog[] | null; saved: ReturnType<typeof useSavedLogs>; rosterNames: string[]; now: Date }) {
+function RecentLogs(props: { logs: NamedLog[] | null; saved: ReturnType<typeof useSavedLogs>; region: string; rosterNames: string[]; now: Date }) {
   const { logs, saved, now } = props;
   const [normalized, setNormalized] = useNormalizedSetting();
   if (props.rosterNames.length === 0 && saved.saved.length === 0) return null;
@@ -425,7 +428,7 @@ function RecentLogs(props: { logs: NamedLog[] | null; saved: ReturnType<typeof u
       {!logs ? <p className="muted small">Loading…</p> : logs.length > 0 ? <LogTable logs={logs} {...table} /> : <p className="muted small">No recent clears.</p>}
       <div className="homelogs__head homelogs__subhead">
         <h2 className="eyebrow">Saved logs</h2>
-        <PasteLog rosterNames={props.rosterNames} onSave={saved.toggle} isSaved={saved.isSaved} />
+        <PasteLog region={props.region} rosterNames={props.rosterNames} onSave={saved.toggle} isSaved={saved.isSaved} />
       </div>
       {saved.saved.length > 0 && <LogTable logs={saved.saved} scroll {...table} />}
     </section>
@@ -536,7 +539,7 @@ export function Home() {
           </a>
         )}
       </div>
-      <RecentLogs logs={logs} saved={saved} rosterNames={rosterNames} now={now} />
+      <RecentLogs logs={logs} saved={saved} region={state.region ?? "NA"} rosterNames={rosterNames} now={now} />
     </section>
   );
 }
