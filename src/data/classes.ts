@@ -59,3 +59,9 @@ export const NEXUS_TOOLS = [
   { label: "Bracelets", path: "bracelets" },
   { label: "Combat Power", path: "combatpower" },
 ].map((t) => ({ ...t, href: `${NEXUS}/${t.path}` }));
+
+/** Class icon (64px game icon from LOA Logs, in public/classes/), or null for an unknown class name. */
+export function classIcon(name: string | undefined): string | null {
+  const c = name && CLASSES.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+  return c ? `/classes/${c.name.toLowerCase().replace(/\s+/g, "-")}.png` : null;
+}

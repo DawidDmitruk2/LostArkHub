@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CLASSES } from "../data/classes";
+import { CLASSES, classIcon } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import {
@@ -342,6 +342,12 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               >
                 {char.name}
               </a>
+              {classIcon(char.className) ? (
+                <img className="charcard__class" src={classIcon(char.className)!} alt={char.className} title={char.className} width={20} height={20} />
+              ) : (
+                char.className && <span className="charcard__ilvl muted small">{char.className}</span>
+              )}
+              {!!char.ilvl && <span className="charcard__ilvl muted small" title="Item level">{char.ilvl}</span>}
               <button className="friendcard__edit" onClick={() => setEditing(true)} aria-label={`Rename ${char.name}`} title="Rename">
                 <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
                   <path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
@@ -349,10 +355,11 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               </button>
             </h2>
           )}
-          <p className="muted small charcard__info">
-            <span>{[char.className, char.ilvl && `${char.ilvl} ilvl`].filter(Boolean).join(" · ") || "No item level set"}</span>
-            {canSwitchRole(char.className) && <RoleToggle role={roleOf(char)} name={char.name} onChange={(r) => setState((s) => setRole(s, char.id, r))} />}
-          </p>
+          {canSwitchRole(char.className) && (
+            <p className="muted small charcard__info">
+              <RoleToggle role={roleOf(char)} name={char.name} onChange={(r) => setState((s) => setRole(s, char.id, r))} />
+            </p>
+          )}
           {goldTotal(gold.available) > 0 && (
             <p className="charcard__gold small" title={`Unbound ${fmtG(gold.gained.unbound)} / ${fmtG(gold.available.unbound)} · Bound ${fmtG(gold.gained.bound)} / ${fmtG(gold.available.bound)}`}>
               <CoinIcon />
