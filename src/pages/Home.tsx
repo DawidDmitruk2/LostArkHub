@@ -195,7 +195,28 @@ const fmtDuration = (ms: number) => {
 
 const diffClass = (d: string) => (/nightmare/i.test(d) ? "nightmare" : /hard|extreme|level/i.test(d) ? "hard" : "normal");
 
-function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
+const SAVED_LOGS_MAX = 50;
+const logKey = (l: NamedLog) => l.id ?? `${l.name}:${l.timestamp}:${l.boss}`;
+
+function loadSavedLogs(v: unknown): NamedLog[] | null {
+  if (!Array.isArray(v)) return null;
+  return v.filter((l): l is NamedLog => !!l && typeof l === "object" && typeof l.boss === "string" && typeof l.name === "string" && typeof l.timestamp === "number");
+}
+
+/** Logs the user bookmarked, newest clear first; synced to the account like the planner. */
+function useSavedLogs() {
+  const [saved, setSaved] = useStored<NamedLog[]>("savedLogs", () => [], loadSavedLogs);
+  const keys = new Set(saved.map(logKey));
+  const toggle = (log: NamedLog) =>
+    setSaved((prev) => {
+      const k = logKey(log);
+      if (prev.some((l) => logKey(l) === k)) return prev.filter((l) => logKey(l) !== k);
+      return [...prev, log].sort((x, y) => y.timestamp - x.timestamp).slice(0, SAVED_LOGS_MAX);
+    });
+  return { saved, isSaved: (l: NamedLog) => keys.has(logKey(l)), toggle };
+}
+
+function useNormalizedSetting() {
   const [normalized, setNormalized] = useState(() => {
     try {
       return localStorage.getItem(NORMALIZED_KEY) === "1";
@@ -203,7 +224,7 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
       return false;
     }
   });
-  const toggle = (v: boolean) => {
+  const set = (v: boolean) => {
     setNormalized(v);
     try {
       localStorage.setItem(NORMALIZED_KEY, v ? "1" : "0");
@@ -211,90 +232,129 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
       /* storage disabled */
     }
   };
-  if (logs && logs.length === 0) return null;
+  return [normalized, set] as const;
+}
+
+function SaveIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <path d="M6 3.5h12v17l-6-4.2-6 4.2z" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function LogTable(props: {
+  logs: NamedLog[];
+  now: Date;
+  normalized: boolean;
+  isSaved: (l: NamedLog) => boolean;
+  onToggleSave: (l: NamedLog) => void;
+  scroll?: boolean;
+}) {
+  const { logs, now, normalized } = props;
+  return (
+    <div className={`homelogs__table${props.scroll ? " homelogs__table--scroll" : ""}`} role="table">
+      <div className="homelogs__row homelogs__row--head" role="row">
+        <span role="columnheader">Encounter</span>
+        <span role="columnheader" className="homelogs__num">
+          {normalized ? "Norm. %" : "Percentile"}
+        </span>
+        <span role="columnheader" className="homelogs__num">Performance</span>
+        <span role="columnheader" className="homelogs__num homelogs__dur">Duration</span>
+        <span role="columnheader" className="homelogs__num">Cleared</span>
+        <span role="columnheader" aria-label="Save" />
+      </div>
+      {logs.map((l) => {
+        const { raid, gate } = describeLog(l);
+        const supportPerf = l.support && l.buffs?.length;
+        // Like lostark.bible: supports have no normalized percentile, so they keep the normal one.
+        const parse = normalized && !l.support ? l.normalizedPercentile : l.percentile;
+        const saved = props.isSaved(l);
+        return (
+          <div key={logKey(l)} className="homelogs__row" role="row">
+            <span role="cell" className="homelogs__enc">
+              <span className="homelogs__tags">
+                {l.difficulty && <span className={`homelogs__tag homelogs__tag--${diffClass(l.difficulty)}`}>{l.difficulty}</span>}
+                {gate && <span className="homelogs__tag">Gate {gate}</span>}
+              </span>
+              {l.id ? (
+                <a className="homelogs__title homelogs__link" href={logPageUrl(l.id)} target="_blank" rel="noopener noreferrer" title="Open this log on lostark.bible">
+                  {l.name} · {raid}
+                </a>
+              ) : (
+                <span className="homelogs__title">
+                  {l.name} · {raid}
+                </span>
+              )}
+            </span>
+            <span role="cell" className="homelogs__num">
+              {parse !== undefined && <span className={`homelogs__pct homelogs__pct--${pctTier(parse)}`}>{Math.floor(parse * 100)}</span>}
+            </span>
+            <span role="cell" className="homelogs__num homelogs__perf" title={supportPerf ? BUFF_LABELS.join(" · ") : undefined}>
+              {supportPerf
+                ? l.buffs!.slice(0, BUFF_LABELS.length).map((v, i) => (
+                    <span key={i}>
+                      <small>{BUFF_LABELS[i]}</small> {pct(v)}
+                    </span>
+                  ))
+                : l.dps !== undefined
+                  ? compactFmt.format(l.dps)
+                  : "–"}
+            </span>
+            <span role="cell" className="homelogs__num homelogs__dur">
+              {l.duration ? fmtDuration(l.duration) : ""}
+            </span>
+            <span role="cell" className="homelogs__num">
+              {clearedAt(l.timestamp, now)}
+            </span>
+            <span role="cell" className="homelogs__savecell">
+              <button
+                type="button"
+                className={`homelogs__save${saved ? " is-saved" : ""}`}
+                aria-pressed={saved}
+                aria-label={saved ? "Remove from saved logs" : "Save this log"}
+                title={saved ? "Remove from saved logs" : "Save this log"}
+                onClick={() => props.onToggleSave(l)}
+              >
+                <SaveIcon filled={saved} />
+              </button>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function RecentLogs({ logs, saved, now }: { logs: NamedLog[] | null; saved: ReturnType<typeof useSavedLogs>; now: Date }) {
+  const [normalized, setNormalized] = useNormalizedSetting();
+  const hasRecent = !(logs && logs.length === 0);
+  if (!hasRecent && saved.saved.length === 0) return null;
+  const table = { now, normalized, isSaved: saved.isSaved, onToggleSave: saved.toggle };
   return (
     <section id="recent-clears" className="homelogs" aria-label="Recent clears">
       <div className="homelogs__head">
         <h2 className="eyebrow">Recent clears</h2>
         <div className="homelogs__switch" role="group" aria-label="Percentile">
-          <button type="button" aria-pressed={!normalized} onClick={() => toggle(false)}>
+          <button type="button" aria-pressed={!normalized} onClick={() => setNormalized(false)}>
             Bracketed
           </button>
           <button
             type="button"
             aria-pressed={normalized}
-            onClick={() => toggle(true)}
+            onClick={() => setNormalized(true)}
             title="Normalized for party buffs (DPS only; supports keep their normal percentile)"
           >
             Normalized
           </button>
         </div>
       </div>
-      {!logs ? (
-        <p className="muted small">Loading…</p>
-      ) : (
-        <div className="homelogs__table" role="table">
-          <div className="homelogs__row homelogs__row--head" role="row">
-            <span role="columnheader">Encounter</span>
-            <span role="columnheader" className="homelogs__num">
-              {normalized ? "Norm. %" : "Percentile"}
-            </span>
-            <span role="columnheader" className="homelogs__num">Performance</span>
-            <span role="columnheader" className="homelogs__num homelogs__dur">Duration</span>
-            <span role="columnheader" className="homelogs__num">Cleared</span>
-          </div>
-          {logs.map((l) => {
-            const { raid, gate } = describeLog(l);
-            const supportPerf = l.support && l.buffs?.length;
-            // Like lostark.bible: supports have no normalized percentile, so they keep the normal one.
-            const parse = normalized && !l.support ? l.normalizedPercentile : l.percentile;
-            return (
-              <div key={`${l.name}:${l.timestamp}:${l.boss}`} className="homelogs__row" role="row">
-                <span role="cell" className="homelogs__enc">
-                  <span className="homelogs__tags">
-                    {l.difficulty && <span className={`homelogs__tag homelogs__tag--${diffClass(l.difficulty)}`}>{l.difficulty}</span>}
-                    {gate && <span className="homelogs__tag">Gate {gate}</span>}
-                  </span>
-                  {l.id ? (
-                    <a
-                      className="homelogs__title homelogs__link"
-                      href={logPageUrl(l.id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Open this log on lostark.bible"
-                    >
-                      {l.name} · {raid}
-                    </a>
-                  ) : (
-                    <span className="homelogs__title">
-                      {l.name} · {raid}
-                    </span>
-                  )}
-                </span>
-                <span role="cell" className="homelogs__num">
-                  {parse !== undefined && <span className={`homelogs__pct homelogs__pct--${pctTier(parse)}`}>{Math.floor(parse * 100)}</span>}
-                </span>
-                <span role="cell" className="homelogs__num homelogs__perf" title={supportPerf ? BUFF_LABELS.join(" · ") : undefined}>
-                  {supportPerf
-                    ? l.buffs!.slice(0, BUFF_LABELS.length).map((v, i) => (
-                        <span key={i}>
-                          <small>{BUFF_LABELS[i]}</small> {pct(v)}
-                        </span>
-                      ))
-                    : l.dps !== undefined
-                      ? compactFmt.format(l.dps)
-                      : "–"}
-                </span>
-                <span role="cell" className="homelogs__num homelogs__dur">
-                  {l.duration ? fmtDuration(l.duration) : ""}
-                </span>
-                <span role="cell" className="homelogs__num">
-                  {clearedAt(l.timestamp, now)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+      {!logs ? <p className="muted small">Loading…</p> : logs.length > 0 ? <LogTable logs={logs} {...table} /> : <p className="muted small">No recent clears.</p>}
+      {saved.saved.length > 0 && (
+        <>
+          <h2 className="eyebrow homelogs__subhead">Saved logs</h2>
+          <LogTable logs={saved.saved} scroll {...table} />
+        </>
       )}
     </section>
   );
@@ -371,6 +431,7 @@ export function Home() {
   const s = RESET_SCHEDULE;
   const state = usePlanner(now);
   const logs = useRecentLogs(state);
+  const saved = useSavedLogs();
 
   return (
     <section className="page page--home">
@@ -385,7 +446,7 @@ export function Home() {
           <Countdown label="Weekly reset" now={now} next={nextWeeklyReset(now, s)} />
         </div>
         <RosterSummary state={state} />
-        {!(logs && logs.length === 0) && (
+        {(!(logs && logs.length === 0) || saved.saved.length > 0) && (
           <a
             href="#recent-clears"
             className="home__scrollhint"
@@ -401,7 +462,7 @@ export function Home() {
           </a>
         )}
       </div>
-      <RecentLogs logs={logs} now={now} />
+      <RecentLogs logs={logs} saved={saved} now={now} />
     </section>
   );
 }

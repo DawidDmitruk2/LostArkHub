@@ -34,7 +34,7 @@ export const OAUTH_COOKIE = "lah_oauth";
 export const CALLBACK_PATH = "/auth/callback";
 const SESSION_TTL = 60 * 60 * 24 * 30; // 30 days
 export const MAX_DATA_BYTES = 128 * 1024;
-const SYNC_FIELDS = ["planner", "builds", "groups", "notepad", "friendNames"] as const;
+const SYNC_FIELDS = ["planner", "builds", "groups", "notepad", "friendNames", "savedLogs"] as const;
 
 export type PublicUser = Pick<GoogleUser, "name" | "email" | "picture">;
 export interface Session {
