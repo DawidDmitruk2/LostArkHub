@@ -354,13 +354,15 @@ export interface GuideMechanicText {
 export interface GuideGateText {
   name: string;
   boss: string;
+  bossType?: string;
+  weakness?: string;
   hard: GuideMechanicText[];
   nightmare: string[];
 }
 
 /** The editable text of one raid guide. Item levels, gold and minimum DPS stay in the site's data. */
 export interface GuideText {
-  /** Monster type and elemental weakness, shown under the raid name. */
+  /** Older saves: one type / weakness for the whole raid (gates now have their own). */
   bossType?: string;
   weakness?: string;
   general: string[];
@@ -387,6 +389,7 @@ export function cleanGuideText(v: unknown): GuideText | null {
   const general = cleanLines(t.general);
   const nightmareGeneral = cleanLines(t.nightmareGeneral);
   if (!general || !nightmareGeneral || !Array.isArray(t.gates) || t.gates.length === 0 || t.gates.length > 6) return null;
+  const short = (x: unknown) => (x === undefined ? "" : typeof x === "string" && x.length <= 40 ? x.trim() : null);
   const gates: GuideGateText[] = [];
   for (const g of t.gates) {
     const x = (g ?? {}) as Record<string, unknown>;
@@ -401,9 +404,12 @@ export function cleanGuideText(v: unknown): GuideText | null {
       if (!y.name.trim() && !y.tip.trim()) continue;
       hard.push({ ...(typeof y.at === "string" && y.at.trim() ? { at: y.at.trim() } : {}), name: y.name.trim(), tip: y.tip.trim() });
     }
-    gates.push({ name: x.name.trim(), boss: x.boss.trim(), hard, nightmare });
+    const gateType = short(x.bossType);
+    const gateWeak = short(x.weakness);
+    if (gateType === null || gateWeak === null) return null;
+    const info = "bossType" in x || "weakness" in x ? { bossType: gateType, weakness: gateWeak } : {};
+    gates.push({ name: x.name.trim(), boss: x.boss.trim(), ...info, hard, nightmare });
   }
-  const short = (x: unknown) => (x === undefined ? "" : typeof x === "string" && x.length <= 40 ? x.trim() : null);
   const bossType = short(t.bossType);
   const weakness = short(t.weakness);
   if (bossType === null || weakness === null) return null;

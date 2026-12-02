@@ -21,7 +21,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
 |:-:|---|---|
 | ⏳ | **Home** | Live countdowns to the daily and weekly reset (NA & EU) in your timezone, plus a quick look at your roster. |
 | ✅ | **Planner** | Weekly checklist per character, gate by gate. Syncs clears from public lostark.bible logs, tracks gold per raid, character and roster, and lets you pick your 3 gold raids. Raids and activities stay put at reset; only the ticks clear. |
-| ⚔️ | **Raid guides** | Belgardin, Horizon Cathedral and Serca: the Hard guide gate by gate, then exactly what Nightmare changes. Item level, gold, boss type and weakness up top. |
+| ⚔️ | **Raid guides** | Belgardin, Horizon Cathedral and Serca: the Hard guide gate by gate, then exactly what Nightmare changes. Item level and gold up top, boss type and weakness on each gate. |
 | 👥 | **Raid groups** | Plan 4- and 8-player groups from your roster and friends, and share them by link. |
 | 🛡️ | **Builds** | All classes grouped by archetype, linking to Lost Ark Nexus guides, plus your own saved builds. |
 | 📚 | **Guides** | System guides from Lost Ark Nexus, gathered in one place. |

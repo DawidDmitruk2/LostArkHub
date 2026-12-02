@@ -1099,9 +1099,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* ---------- Raid guide editor (owner only) ---------- */
 .guide__edit { margin-left: auto; padding: 6px 12px; font-size: 0.85rem; }
 .guide__rule { border: 0; height: 1px; margin: -4px 0; background: linear-gradient(90deg, rgb(224 183 90 / 0.45), var(--border) 40%, transparent); }
-.guide__monster { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; }
-.guide__monster span { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.86rem; font-weight: 600; }
-.guide__monster small { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+.gatetitle { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.gatetitle__info { font-size: 0.78rem; font-weight: 500; color: var(--muted); letter-spacing: 0.02em; }
 .ged { display: flex; flex-direction: column; gap: 20px; }
 .ged input, .ged textarea {
   width: 100%; min-width: 0; font: inherit; font-size: 0.92rem; color: var(--text); line-height: 1.45;
@@ -1118,8 +1117,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 }
 .ged__add:hover { color: var(--gold-2); border-color: rgb(224 183 90 / 0.5); background: var(--gold-soft); }
 .ged__gate { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: rgb(0 0 0 / 0.15); }
-.ged__gatehead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.ged__gatehead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .ged__gatehead input { font-weight: 700; font-size: 1rem; }
+.ged__gatehead input:nth-child(n + 3) { font-weight: 500; font-size: 0.9rem; }
 .ged__sub { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 4px; }
 .ged__mechs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ged__mech { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: rgb(0 0 0 / 0.18); }

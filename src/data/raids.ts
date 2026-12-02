@@ -19,6 +19,9 @@ export interface MinDps {
 export interface Gate {
   name: string;
   boss: string;
+  /** Monster type and elemental weakness of this gate's boss. */
+  bossType?: string;
+  weakness?: string;
   /** Per difficulty, from the community boss-data sheet (MIN_DPS_SHEET). */
   minDps?: { normal: MinDps; hard: MinDps; nightmare: MinDps };
   hard: Mechanic[];
@@ -30,9 +33,6 @@ export interface RaidGuide {
   slug: string;
   name: string;
   kind: string;
-  /** Monster type and elemental weakness of the bosses, shown under the raid name. */
-  bossType?: string;
-  weakness?: string;
   /** Labels used in-game for the two difficulties covered here. */
   labels: { normal?: string; hard: string; nightmare: string };
   ilvl: { normal: number; hard: number; nightmare: number };
@@ -51,8 +51,6 @@ export const RAID_GUIDES: RaidGuide[] = [
     slug: "cathedral",
     name: "Horizon Cathedral",
     kind: "Abyssal Dungeon",
-    bossType: "Humanoid",
-    weakness: "Dark",
     labels: { normal: "Level 1", hard: "Level 2", nightmare: "Level 3" },
     ilvl: { normal: 1700, hard: 1720, nightmare: 1750 },
     intro:
@@ -71,6 +69,8 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 1",
         boss: "Archbishop Arcenos",
+        bossType: "Humanoid",
+        weakness: "Dark",
         minDps: { normal: { team: 518_681_257, player: 172_893_752 }, hard: { team: 1_127_469_903, player: 375_823_301 }, nightmare: { team: 1_903_875_911, player: 634_625_304 } },
         hard: [
           { at: "x180", name: "Bell charge", tip: "Lure the charge into the bell to break it. Missing it causes a huge explosion; Time Stop or Hyper Awakening saves you." },
@@ -84,6 +84,8 @@ export const RAID_GUIDES: RaidGuide[] = [
       {
         name: "Gate 2",
         boss: "Vanguard of Fanaticism",
+        bossType: "Humanoid",
+        weakness: "Dark",
         minDps: { normal: { team: 520_794_372, player: 173_598_124 }, hard: { team: 1_160_664_734, player: 386_888_245 }, nightmare: { team: 1_996_590_848, player: 665_530_283 } },
         hard: [
           { at: "50%", name: "Overlapping shockwaves", tip: "Just Guard single shockwaves and stay out of overlaps." },

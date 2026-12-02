@@ -41,6 +41,19 @@ function GateDps({ gate, raid, mode }: { gate: Gate; raid: RaidGuide; mode: Mode
   );
 }
 
+/** Gate name and boss, with the boss's type and weakness as a quiet tag. */
+function GateTitle({ gate }: { gate: Gate }) {
+  const info = [gate.bossType, gate.weakness && `weak to ${gate.weakness}`].filter(Boolean).join(" · ");
+  return (
+    <h3 className="gatetitle">
+      <span>
+        {gate.name} <span className="muted">· {gate.boss}</span>
+      </span>
+      {info && <span className="gatetitle__info">{info}</span>}
+    </h3>
+  );
+}
+
 interface GuideEdit {
   canEdit: boolean;
   edited: boolean;
@@ -83,20 +96,6 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
         <div>
           <p className="eyebrow">{raid.kind}</p>
           <h2>{raid.name}</h2>
-          {(raid.bossType || raid.weakness) && (
-            <p className="guide__monster">
-              {raid.bossType && (
-                <span>
-                  <small>Type</small> {raid.bossType}
-                </span>
-              )}
-              {raid.weakness && (
-                <span>
-                  <small>Weak to</small> {raid.weakness}
-                </span>
-              )}
-            </p>
-          )}
         </div>
         <dl className="ilvls">
           {tiers.map((t) => (
@@ -160,9 +159,7 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
           </section>
           {raid.gates.map((gate, gi) => (
             <section key={gi} className="guide__block">
-              <h3>
-                {gate.name} <span className="muted">· {gate.boss}</span>
-              </h3>
+              <GateTitle gate={gate} />
               <GateDps gate={gate} raid={raid} mode={mode} />
               <ol className="mechs">
                 {gate.hard.map((m, mi) => (
@@ -193,9 +190,7 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
           </section>
           {raid.gates.map((gate, gi) => (
             <section key={gi} className="guide__block">
-              <h3>
-                {gate.name} <span className="muted">· {gate.boss}</span>
-              </h3>
+              <GateTitle gate={gate} />
               <GateDps gate={gate} raid={raid} mode={mode} />
               <ul className="bullets bullets--nm">
                 {gate.nightmare.map((n, i) => (

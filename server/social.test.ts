@@ -201,11 +201,9 @@ describe("Raid guide text API", () => {
   const owner = user("o1", { email: "owner@example.com" });
   const other = user("x9");
   const text = {
-    bossType: " Demon ",
-    weakness: "Holy",
     general: ["Revives are limited", "  "],
     nightmareGeneral: ["Item level 1780"],
-    gates: [{ name: "Gate 1", boss: "Boss", hard: [{ at: "x100", name: "Wipe", tip: "Dodge" }, { name: "", tip: "" }], nightmare: ["Faster"] }],
+    gates: [{ name: "Gate 1", boss: "Boss", bossType: " Demon ", weakness: "Holy", hard: [{ at: "x100", name: "Wipe", tip: "Dodge" }, { name: "", tip: "" }], nightmare: ["Faster"] }],
   };
 
   it("anyone reads edits; only the owner saves or resets a guide", async () => {
@@ -214,16 +212,14 @@ describe("Raid guide text API", () => {
     expect((await put(other, { slug: "serca", text })).status).toBe(403);
     expect((await put(owner, { slug: "../x", text })).status).toBe(400);
     expect((await put(owner, { slug: "serca", text: { ...text, general: ["x".repeat(700)] } })).status).toBe(400);
-    expect((await put(owner, { slug: "serca", text: { ...text, weakness: "x".repeat(41) } })).status).toBe(400);
+    expect((await put(owner, { slug: "serca", text: { ...text, gates: [{ ...text.gates[0], weakness: "x".repeat(41) }] } })).status).toBe(400);
     expect((await put(owner, { slug: "serca", text })).status).toBe(200);
     const read = await (await handleRaidGuides(req("/api/raidguides", null), env)).json();
     // Blank lines and empty mechanics are dropped.
     expect(read.guides.serca).toEqual({
-      bossType: "Demon",
-      weakness: "Holy",
       general: ["Revives are limited"],
       nightmareGeneral: ["Item level 1780"],
-      gates: [{ name: "Gate 1", boss: "Boss", hard: [{ at: "x100", name: "Wipe", tip: "Dodge" }], nightmare: ["Faster"] }],
+      gates: [{ name: "Gate 1", boss: "Boss", bossType: "Demon", weakness: "Holy", hard: [{ at: "x100", name: "Wipe", tip: "Dodge" }], nightmare: ["Faster"] }],
     });
     expect(read.canEdit).toBe(false);
     expect((await put(owner, { slug: "serca", text: null })).status).toBe(200);
