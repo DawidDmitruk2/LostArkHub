@@ -16,6 +16,10 @@ export interface LogEntry {
   support?: boolean;
   /** Support buff uptimes, 0-1: AP, Brand, Identity, T (hyper awakening skill). */
   buffs?: number[];
+  /** Rank against other clears of the same fight, 0-1. */
+  percentile?: number;
+  /** Fight length in milliseconds. */
+  duration?: number;
 }
 
 export type CharacterLogs = { logs: LogEntry[] } | { error: string };
@@ -95,6 +99,8 @@ interface RawLog {
   bdps?: unknown;
   rContribution?: unknown;
   buffs?: unknown;
+  percentile?: unknown;
+  duration?: unknown;
 }
 
 /** Planner raid name and 1-based gate for a log, falling back to the boss name for untracked fights. */
@@ -129,6 +135,8 @@ export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: str
           ...(typeof l.dps === "number" ? { dps: l.dps } : {}),
           ...(support ? { support: true } : {}),
           ...(support && buffs ? { buffs } : {}),
+          ...(typeof l.percentile === "number" ? { percentile: l.percentile } : {}),
+          ...(typeof l.duration === "number" ? { duration: l.duration } : {}),
         };
       });
     return { logs };
