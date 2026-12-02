@@ -232,6 +232,9 @@ describe("support / DPS role", () => {
     expect(combatPowerFor({ ...bard, role: "support" as const })).toEqual({ score: 1812.72, support: true, estimate: true });
     // A support with only a DPS score known shows nothing rather than the wrong number.
     expect(combatPowerFor({ className: "Paladin", role: "support" as const, combatPower: { score: 4000 } })).toBeNull();
+    // A role-switching DPS keeps the roster's "estimated" flag.
+    const valk = { className: "Valkyrie", role: "dps" as const, combatPower: { score: 4305.02, estimate: true }, cpByRole: { dps: 4305.02 } };
+    expect(combatPowerFor(valk)).toEqual({ score: 4305.02, estimate: true });
     // DPS classes always use their score.
     expect(combatPowerFor({ className: "Deadeye", combatPower: { score: 4575 } })).toEqual({ score: 4575 });
     let s = addCharacter(defaultState(P), newCharacter("b1", "Bardy", { className: "Bard", ilvl: 1745 }));
