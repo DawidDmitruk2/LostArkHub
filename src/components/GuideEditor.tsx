@@ -70,14 +70,6 @@ export function GuideEditor(props: {
       <p className="callout">Editing the text everyone sees. Empty lines are dropped when you save.</p>
 
       <section className="guide__block">
-        <h3>Boss type &amp; weakness</h3>
-        <div className="ged__gatehead">
-          <input value={t.bossType ?? ""} maxLength={40} placeholder="Type, e.g. Demon" aria-label="Boss type" onChange={(e) => setT({ ...t, bossType: e.target.value })} />
-          <input value={t.weakness ?? ""} maxLength={40} placeholder="Weak to, e.g. Holy" aria-label="Weakness" onChange={(e) => setT({ ...t, weakness: e.target.value })} />
-        </div>
-      </section>
-
-      <section className="guide__block">
         <h3>Good to know</h3>
         <Lines label="Good to know" lines={t.general} placeholder="A tip for the whole raid" onChange={(general) => setT({ ...t, general })} />
       </section>
@@ -92,6 +84,8 @@ export function GuideEditor(props: {
           <div className="ged__gatehead">
             <input value={g.name} maxLength={60} aria-label={`Gate ${gi + 1} name`} onChange={(e) => setGate(gi, (x) => ({ ...x, name: e.target.value }))} />
             <input value={g.boss} maxLength={80} placeholder="Boss" aria-label={`Gate ${gi + 1} boss`} onChange={(e) => setGate(gi, (x) => ({ ...x, boss: e.target.value }))} />
+            <input value={g.bossType ?? ""} maxLength={40} placeholder="Type (Demon)" aria-label={`Gate ${gi + 1} boss type`} onChange={(e) => setGate(gi, (x) => ({ ...x, bossType: e.target.value }))} />
+            <input value={g.weakness ?? ""} maxLength={40} placeholder="Weak to (Holy)" aria-label={`Gate ${gi + 1} weakness`} onChange={(e) => setGate(gi, (x) => ({ ...x, weakness: e.target.value }))} />
           </div>
 
           <h4 className="ged__sub">{props.labels.hard} mechanics</h4>
