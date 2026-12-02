@@ -248,7 +248,25 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .homelogs__enc { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .homelogs__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Saved logs: 5 rows visible, the rest scroll inside the table under a sticky header. */
-.homelogs__subhead { margin-top: 14px; }
+.homelogs__subhead { margin-top: 14px; align-items: flex-start; }
+.homelogs__subhead .eyebrow { padding-top: 6px; }
+/* Paste a log link: small and quiet, like the rest of the section. */
+.pastelog { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; }
+.pastelog__form { display: flex; gap: 4px; }
+.pastelog__form input {
+  width: min(250px, 52vw); font: inherit; font-size: 0.74rem; color: var(--text); padding: 4px 10px;
+  background: rgb(0 0 0 / 0.25); border: 1px solid var(--border); border-radius: 999px; outline: none;
+}
+.pastelog__form input:focus { border-color: var(--border-strong); }
+.pastelog__form button, .pastelog__choices button {
+  font: inherit; font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+}
+.pastelog__form button:hover:not(:disabled), .pastelog__choices button:hover { color: var(--text); border-color: var(--border-strong); }
+.pastelog__form button:disabled { opacity: 0.5; cursor: default; }
+.pastelog__choices { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; font-size: 0.72rem; color: var(--muted); }
+.pastelog__choices small { color: var(--muted); font-weight: 500; }
+.pastelog__msg { margin: 0; font-size: 0.72rem; color: var(--muted); text-align: right; }
 .homelogs__table--scroll { max-height: calc(37px + 5 * 59px); overflow-y: auto; overscroll-behavior: contain; }
 .homelogs__table--scroll .homelogs__row--head { position: sticky; top: 0; z-index: 1; background: rgb(22 25 35 / 0.97); }
 .homelogs__savecell { display: flex; justify-content: flex-end; }
