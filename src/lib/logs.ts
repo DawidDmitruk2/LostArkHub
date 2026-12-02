@@ -265,3 +265,29 @@ export function rosterClears(state: Pick<PlannerState, "characters">, results: L
   }
   return { clears, modes, misses, hidden, withLogs };
 }
+
+/** A log tagged with the character it belongs to (as lostark.bible spells the name). */
+export type NamedLog = LogEntry & { name: string };
+
+/** Each character's `limit` latest logs, newest first; characters with no logs (or an error) are left out. */
+export function latestLogsByName(results: LogsPayload["results"], limit: number): Record<string, NamedLog[]> {
+  const out: Record<string, NamedLog[]> = {};
+  for (const [name, r] of Object.entries(results)) {
+    if (!("logs" in r) || r.logs.length === 0) continue;
+    out[name] = r.logs
+      .map((l) => ({ ...l, name }))
+      .sort((a, b) => b.timestamp - a.timestamp)
+      .slice(0, limit);
+  }
+  return out;
+}
+
+/** The roster's `limit` latest logs across all characters, newest first. */
+export const latestAcross = (byName: Record<string, NamedLog[]>, limit: number): NamedLog[] =>
+  Object.values(byName)
+    .flat()
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, limit);
+
+/** A result where lostark.bible timed out for someone: not worth caching, the next visit should ask again. */
+export const isPartial = (results: LogsPayload["results"]) => Object.values(results).some((r) => "error" in r && /too long/.test(r.error));
