@@ -227,7 +227,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 @media (prefers-reduced-motion: reduce) { .home__scrollhint svg { animation: none; } }
 
 /* Recent clears: quiet until hovered. */
-.homelogs { max-width: 1000px; width: 100%; margin: 56px auto 0; display: flex; flex-direction: column; gap: 10px; opacity: 0.4; transition: opacity 0.2s ease; scroll-margin-top: 96px; }
+.homelogs { max-width: 820px; width: 100%; margin: 56px auto 0; display: flex; flex-direction: column; gap: 10px; opacity: 0.4; transition: opacity 0.2s ease; scroll-margin-top: 96px; }
 .homelogs:hover, .homelogs:focus-within { opacity: 1; }
 .homelogs .eyebrow { color: var(--muted); }
 .homelogs__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -238,11 +238,15 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 }
 .homelogs__switch button:hover { color: var(--text); }
 .homelogs__switch button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }
-.homelogs__body { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: start; }
-.homelogs__body:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+/* The table keeps the section's width; the character list hangs outside it on the left. */
+.homelogs__body { position: relative; }
 .homelogs__main { min-width: 0; }
 /* Character picker: click to show one character, click again for everyone. */
-.homelogs__chars { display: flex; flex-direction: column; gap: 2px; }
+.homelogs__chars { position: absolute; top: 0; right: calc(100% + 12px); width: 150px; display: flex; flex-direction: column; gap: 2px; }
+/* Not enough room beside the table: put the names in a row above it. */
+@media (max-width: 1160px) {
+  .homelogs__chars { position: static; width: auto; flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
+}
 .homelogs__char {
   font: inherit; font-size: 0.82rem; text-align: left; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px;
   background: transparent; color: var(--muted); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -290,8 +294,6 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 @media (max-width: 640px) {
   .homelogs__row { grid-template-columns: minmax(0, 1fr) auto 22px; gap: 4px 10px; }
   .homelogs__row--head, .homelogs__dur { display: none; }
-  .homelogs__body { grid-template-columns: minmax(0, 1fr); }
-  .homelogs__chars { flex-direction: row; flex-wrap: wrap; }
   .homelogs__row > :nth-child(2) { grid-row: 1; grid-column: 2 / 4; }
   .homelogs__row > :nth-child(3) { grid-column: 1; text-align: left; justify-content: flex-start; }
   .homelogs__row > :nth-child(5) { grid-column: 2; }
