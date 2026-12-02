@@ -8,7 +8,7 @@ import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { characterPageUrl } from "../lib/roster";
-import { describeLog, logPageUrl, type LogEntry, type LogsPayload } from "../lib/logs";
+import { describeLog, logIdFromInput, logPageUrl, type LogEntry, type LogPlayer, type LogsPayload } from "../lib/logs";
 import { STATUS_REGIONS, type RegionStatus, type ServerStatusPayload, type StatusRegion } from "../lib/serverStatus";
 
 const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -326,10 +326,83 @@ function LogTable(props: {
   );
 }
 
-function RecentLogs({ logs, saved, now }: { logs: NamedLog[] | null; saved: ReturnType<typeof useSavedLogs>; now: Date }) {
+/** "Paste a log link" box: looks the log up and saves the roster character's line (or asks whose to save). */
+function PasteLog({ rosterNames, onSave, isSaved }: { rosterNames: string[]; onSave: (l: NamedLog) => void; isSaved: (l: NamedLog) => boolean }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [choices, setChoices] = useState<LogPlayer[] | null>(null);
+
+  const save = (p: LogPlayer) => {
+    const { className: _cls, ...log } = p;
+    if (isSaved(log)) setMsg("Already saved.");
+    else {
+      onSave(log);
+      setMsg(null);
+    }
+    setChoices(null);
+    setText("");
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChoices(null);
+    const id = logIdFromInput(text);
+    if (!id) return setMsg("Paste a lostark.bible log link, like lostark.bible/logs/AbC123x.");
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/log?id=${encodeURIComponent(id)}`);
+      const body = (await res.json()) as { players: LogPlayer[] } | { error: string };
+      if (!res.ok || "error" in body) throw new Error("error" in body ? body.error : `Lookup failed (${res.status})`);
+      if (body.players.length === 0) throw new Error("No players in that log.");
+      const mine = body.players.filter((p) => rosterNames.some((n) => n.toLowerCase() === p.name.toLowerCase()));
+      if (mine.length === 1) save(mine[0]);
+      else if (body.players.length === 1) save(body.players[0]);
+      else setChoices(mine.length > 1 ? mine : body.players);
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Lookup failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="pastelog">
+      <form className="pastelog__form" onSubmit={submit}>
+        <input
+          type="text"
+          inputMode="url"
+          placeholder="Paste a lostark.bible log link"
+          aria-label="lostark.bible log link"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={busy}
+        />
+        <button type="submit" disabled={busy || !text.trim()}>
+          {busy ? "…" : "Save"}
+        </button>
+      </form>
+      {choices && (
+        <p className="pastelog__choices">
+          <span>Whose clear?</span>
+          {choices.map((p) => (
+            <button key={p.name} type="button" onClick={() => save(p)}>
+              {p.name}
+              {p.className ? <small> {p.className}</small> : null}
+            </button>
+          ))}
+        </p>
+      )}
+      {msg && <p className="pastelog__msg">{msg}</p>}
+    </div>
+  );
+}
+
+function RecentLogs(props: { logs: NamedLog[] | null; saved: ReturnType<typeof useSavedLogs>; rosterNames: string[]; now: Date }) {
+  const { logs, saved, now } = props;
   const [normalized, setNormalized] = useNormalizedSetting();
-  const hasRecent = !(logs && logs.length === 0);
-  if (!hasRecent && saved.saved.length === 0) return null;
+  if (props.rosterNames.length === 0 && saved.saved.length === 0) return null;
   const table = { now, normalized, isSaved: saved.isSaved, onToggleSave: saved.toggle };
   return (
     <section id="recent-clears" className="homelogs" aria-label="Recent clears">
@@ -350,12 +423,11 @@ function RecentLogs({ logs, saved, now }: { logs: NamedLog[] | null; saved: Retu
         </div>
       </div>
       {!logs ? <p className="muted small">Loading…</p> : logs.length > 0 ? <LogTable logs={logs} {...table} /> : <p className="muted small">No recent clears.</p>}
-      {saved.saved.length > 0 && (
-        <>
-          <h2 className="eyebrow homelogs__subhead">Saved logs</h2>
-          <LogTable logs={saved.saved} scroll {...table} />
-        </>
-      )}
+      <div className="homelogs__head homelogs__subhead">
+        <h2 className="eyebrow">Saved logs</h2>
+        <PasteLog rosterNames={props.rosterNames} onSave={saved.toggle} isSaved={saved.isSaved} />
+      </div>
+      {saved.saved.length > 0 && <LogTable logs={saved.saved} scroll {...table} />}
     </section>
   );
 }
@@ -432,6 +504,8 @@ export function Home() {
   const state = usePlanner(now);
   const logs = useRecentLogs(state);
   const saved = useSavedLogs();
+  const rosterNames = state.characters.map((c) => c.name);
+  const showLogs = rosterNames.length > 0 || saved.saved.length > 0;
 
   return (
     <section className="page page--home">
@@ -446,7 +520,7 @@ export function Home() {
           <Countdown label="Weekly reset" now={now} next={nextWeeklyReset(now, s)} />
         </div>
         <RosterSummary state={state} />
-        {(!(logs && logs.length === 0) || saved.saved.length > 0) && (
+        {showLogs && (
           <a
             href="#recent-clears"
             className="home__scrollhint"
@@ -462,7 +536,7 @@ export function Home() {
           </a>
         )}
       </div>
-      <RecentLogs logs={logs} saved={saved} now={now} />
+      <RecentLogs logs={logs} saved={saved} rosterNames={rosterNames} now={now} />
     </section>
   );
 }

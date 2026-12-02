@@ -192,3 +192,93 @@ export async function fetchManyLogs(region: RosterRegion, names: string[], f: ty
   await Promise.all(Array.from({ length: Math.min(parallel, names.length) }, worker));
   return results;
 }
+
+/** Log id from a lostark.bible log link (or a bare id). */
+export function logIdFromInput(input: string): string | null {
+  const s = input.trim();
+  const m = s.match(/lostark\.bible\/logs\/([\w-]+)/i) ?? s.match(/^\/?logs\/([\w-]+)/i) ?? s.match(/^([\w-]{4,24})$/);
+  return m ? m[1] : null;
+}
+
+/** One player's line from a single log, shaped like a character's log entry. */
+export type LogPlayer = LogEntry & { name: string; className?: string };
+
+const SUPPORT_SPECS = new Set(["Desperate Salvation", "Blessed Aura", "Full Bloom", "Liberator"]);
+type RawStats = Partial<Record<"damageDealt" | "dps" | "buffedBySupport" | "debuffedBySupport" | "buffedByIdentity" | "buffedByHat", number>>;
+type RawEntity = { name?: unknown; entityType?: unknown; class?: unknown; spec?: unknown; damageStats?: RawStats };
+const BUFF_FIELDS = ["buffedBySupport", "debuffedBySupport", "buffedByIdentity", "buffedByHat"] as const;
+
+/** Share of `players`' damage that had each support buff up (AP, Brand, Identity, T). */
+function buffShares(players: RawEntity[]): number[] | undefined {
+  const dealt = players.reduce((n, p) => n + (Number(p.damageStats?.damageDealt) || 0), 0);
+  if (!(dealt > 0)) return undefined;
+  return BUFF_FIELDS.map((f) => players.reduce((n, p) => n + (Number(p.damageStats?.[f]) || 0), 0) / dealt);
+}
+
+/**
+ * Parse a `/logs/<id>/__data.json` response into one entry per player. DPS players get their own buff uptimes;
+ * supports get their party's (close to, but not always exactly, lostark.bible's own figure).
+ */
+export function parseLogPage(id: string, body: unknown): LogPlayer[] | { error: string } {
+  const b = body as { nodes?: ({ data?: unknown[] } | null)[] };
+  for (const node of b?.nodes ?? []) {
+    if (!Array.isArray(node?.data)) continue;
+    const root = hydrate(node.data) as { encounterInfo?: Record<string, unknown> } | undefined;
+    const info = root?.encounterInfo as
+      | {
+          parseInfo?: Record<string, number>;
+          normalizedParseInfo?: Record<string, number>;
+          contributionParseInfo?: Record<string, number>;
+          encounter?: {
+            currentBossName?: unknown;
+            difficulty?: unknown;
+            duration?: unknown;
+            lastCombatPacket?: unknown;
+            fightStart?: unknown;
+            entityList?: RawEntity[];
+            encounterDamageStats?: { misc?: { partyInfo?: Record<string, unknown> } };
+          };
+        }
+      | undefined;
+    const enc = info?.encounter;
+    if (!enc || typeof enc.currentBossName !== "string") continue;
+    const players = (Array.isArray(enc.entityList) ? enc.entityList : []).filter((e) => e?.entityType === "PLAYER" && typeof e.name === "string");
+    const isSupport = (p: RawEntity) => (typeof p.spec === "string" && SUPPORT_SPECS.has(p.spec)) || !!info?.contributionParseInfo?.[p.name as string];
+    const parties = Object.values(enc.encounterDamageStats?.misc?.partyInfo ?? {}).filter(Array.isArray) as string[][];
+    const timestamp = Number(enc.lastCombatPacket) || Number(enc.fightStart) || 0;
+    return players.map((p): LogPlayer => {
+      const name = p.name as string;
+      const support = isSupport(p);
+      const party = parties.find((names) => names.includes(name)) ?? players.map((x) => x.name as string);
+      const buffs = support ? buffShares(players.filter((x) => party.includes(x.name as string) && !isSupport(x))) : undefined;
+      const percentile = info?.parseInfo?.[name];
+      const normalized = info?.normalizedParseInfo?.[name];
+      return {
+        id,
+        name,
+        ...(typeof p.class === "string" ? { className: p.class } : {}),
+        boss: enc.currentBossName as string,
+        difficulty: String(enc.difficulty ?? ""),
+        timestamp,
+        ...(typeof p.damageStats?.dps === "number" ? { dps: p.damageStats.dps } : {}),
+        ...(support ? { support: true } : {}),
+        ...(buffs ? { buffs } : {}),
+        ...(typeof percentile === "number" ? { percentile } : {}),
+        ...(!support && typeof normalized === "number" ? { normalizedPercentile: normalized } : {}),
+        ...(typeof enc.duration === "number" ? { duration: enc.duration } : {}),
+      };
+    });
+  }
+  return { error: "Log not found" };
+}
+
+/** Fetch one log from lostark.bible. */
+export async function fetchLog(id: string, f: typeof fetch = fetch): Promise<LogPlayer[] | { error: string }> {
+  const res = await f(`${ROSTER_ORIGIN}/logs/${encodeURIComponent(id)}/__data.json`, {
+    headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" },
+  });
+  if (res.status === 403) throw new Error("lostark.bible refused the request from this server");
+  if (res.status === 404) return { error: "Log not found on lostark.bible" };
+  if (!res.ok) return { error: `lostark.bible responded ${res.status}` };
+  return parseLogPage(id, await res.json());
+}
