@@ -61,7 +61,7 @@ function currentPeriods(now: Date) {
 function CheckIcon() {
   return (
     <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
-      <path d="M4 10.5 8 14.5 16 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4.5 9.75 8 13.25 15.5 5.75" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -734,6 +734,10 @@ const AUTO_SYNC_EVERY = 10 * 60_000;
 
 type SyncStatus = { loading?: boolean; message?: string; error?: string; misses?: string[]; hidden?: string[]; noLogs?: boolean };
 
+/** Full explanation, shown on hover next to the short private / no-logs notes. */
+const LOGS_HELP =
+  "Syncing needs public logs: upload clears with LOA Logs, link your roster on lostark.bible and set each character's logs to Public in lostark.bible's log settings.";
+
 /** Reads every character's public lostark.bible logs and ticks off gates cleared since the weekly reset. */
 function LogSync({ state, setState }: { state: PlannerState; setState: SetState }) {
   const [region, setRegion] = useState<RosterRegion>(state.region ?? "NA");
@@ -823,23 +827,24 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
         <div className={`logsync__status small ${status.error ? "is-error" : ""}`} role="status">
           {(status.error ?? status.message) && <p>{status.error ?? status.message}</p>}
           {status.hidden && (
-            <p className="logsync__warn">
-              Logs for {status.hidden.join(", ")} are not public on lostark.bible, so they can't be read.
+            <p className="logsync__warn" title={LOGS_HELP}>
+              Private logs: {status.hidden.join(", ")} ·{" "}
+              <a href="https://lostark.bible/me/logs" target="_blank" rel="noopener noreferrer">
+                make public
+              </a>
             </p>
           )}
-          {status.misses && <p className="muted">Couldn't find {status.misses.join(", ")} on lostark.bible ({region}).</p>}
-          {(status.hidden || status.noLogs) && (
+          {status.misses && (
             <p className="muted">
-              {status.noLogs && !status.hidden ? "No logs found on lostark.bible. " : ""}
-              Syncing needs public logs: upload clears with LOA Logs, link your roster on{" "}
+              Not found on {region}: {status.misses.join(", ")}
+            </p>
+          )}
+          {status.noLogs && !status.hidden && (
+            <p className="muted" title={LOGS_HELP}>
+              No logs on lostark.bible yet ·{" "}
               <a href="https://lostark.bible/me/rosters/add" target="_blank" rel="noopener noreferrer">
-                lostark.bible
-              </a>{" "}
-              and set each character's logs to Public in{" "}
-              <a href="https://lostark.bible/me/logs" target="_blank" rel="noopener noreferrer">
-                log settings
+                link your roster
               </a>
-              .
             </p>
           )}
         </div>

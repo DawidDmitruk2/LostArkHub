@@ -445,19 +445,18 @@ function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRe
     <section id="recent-clears" className="homelogs" aria-label="Recent clears">
       <div className="homelogs__head">
         <h2 className="eyebrow">Recent clears</h2>
-        <div className="homelogs__switch" role="group" aria-label="Percentile">
-          <button type="button" aria-pressed={!normalized} onClick={() => setNormalized(false)}>
-            Bracketed
-          </button>
-          <button
-            type="button"
-            aria-pressed={normalized}
-            onClick={() => setNormalized(true)}
-            title="Normalized for party buffs (DPS only; supports keep their normal percentile)"
-          >
-            Normalized
-          </button>
-        </div>
+        <button
+          type="button"
+          className="homelogs__switch"
+          role="switch"
+          aria-checked={normalized}
+          aria-label="Normalized percentile"
+          onClick={() => setNormalized(!normalized)}
+          title="Switch between bracketed and normalized percentiles (normalized is for party buffs; DPS only, supports keep their normal percentile)"
+        >
+          <span data-on={!normalized || undefined}>Bracketed</span>
+          <span data-on={normalized || undefined}>Normalized</span>
+        </button>
       </div>
       <div className="homelogs__body">
         {props.rosterNames.length > 0 && (
