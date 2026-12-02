@@ -537,7 +537,10 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
   flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; cursor: pointer;
   color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 6px; opacity: 0; transition: opacity 0.15s;
 }
-.friendcard:hover .friendcard__edit, .friendcard__edit:focus-visible { opacity: 1; }
+.friendcard:hover .friendcard__edit, .charcard:hover .friendcard__edit, .friendcard__edit:focus-visible { opacity: 1; }
+.charcard__name { display: flex; align-items: center; gap: 4px; }
+.charname { color: inherit; text-decoration: none; }
+.charname:hover { color: var(--gold-2); text-decoration: underline; text-underline-offset: 3px; }
 .friendcard__edit:hover { color: var(--gold-2); border-color: var(--border-strong); }
 @media (hover: none) { .friendcard__edit { opacity: 1; } }
 .friendchars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
