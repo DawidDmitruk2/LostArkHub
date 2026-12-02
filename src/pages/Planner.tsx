@@ -41,7 +41,7 @@ import {
 } from "../lib/planner";
 import { CoinIcon, CombatPowerValue, GoldRatio, fmtG, goldTotal } from "../components/Gold";
 import { RoleToggle } from "../components/RoleToggle";
-import { clearModesSince, clearsSince, type LogsPayload } from "../lib/logs";
+import { LOGS_PRIVATE, clearModesSince, clearsSince, type LogsPayload } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
@@ -344,10 +344,11 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
             <p className="charcard__gold small" title={`Unbound ${fmtG(gold.gained.unbound)} / ${fmtG(gold.available.unbound)} · Bound ${fmtG(gold.gained.bound)} / ${fmtG(gold.available.bound)}`}>
               <CoinIcon />
               <GoldRatio gained={goldTotal(gold.gained)} available={goldTotal(gold.available)} />
-              <span className="charcard__split muted">
-                <span>Unbound {fmtG(gold.gained.unbound)}</span>
-                {gold.available.bound > 0 && <span> · Bound {fmtG(gold.gained.bound)}</span>}
-              </span>
+              {gold.available.bound > 0 && (
+                <span className="charcard__split muted">
+                  Bound {fmtG(gold.gained.bound)} / {fmtG(gold.available.bound)}
+                </span>
+              )}
             </p>
           )}
         </div>
@@ -718,7 +719,7 @@ function RosterImport(props: {
 const AUTO_SYNC_KEY = "lah.logsync";
 const AUTO_SYNC_EVERY = 10 * 60_000;
 
-type SyncStatus = { loading?: boolean; message?: string; error?: string; misses?: string[] };
+type SyncStatus = { loading?: boolean; message?: string; error?: string; misses?: string[]; hidden?: string[]; noLogs?: boolean };
 
 /** Reads every character's public lostark.bible logs and ticks off gates cleared since the weekly reset. */
 function LogSync({ state, setState }: { state: PlannerState; setState: SetState }) {
@@ -746,13 +747,17 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
         const clears: Record<string, Record<string, number[]>> = {};
         const modes: Record<string, Record<string, string>> = {};
         const misses: string[] = [];
+        const hidden: string[] = [];
+        let withLogs = 0;
         let added = 0;
         let raidsAdded = 0;
         setState((s) => {
           for (const c of s.characters) {
             const r = byName.get(c.name.toLowerCase());
-            if (!r || "error" in r) misses.push(c.name);
+            if (r && "error" in r && r.error === LOGS_PRIVATE) hidden.push(c.name);
+            else if (!r || "error" in r) misses.push(c.name);
             else {
+              if (r.logs.length) withLogs++;
               clears[c.id] = clearsSince(r.logs, since);
               modes[c.id] = clearModesSince(r.logs, since);
             }
@@ -774,7 +779,14 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
               : quiet
                 ? undefined
                 : "Up to date. No new clears in the logs since reset.",
-          misses: misses.length && !quiet ? misses : undefined,
+          // Only explain missing logs after a sync you started, not the quiet one when the page opens.
+          ...(quiet
+            ? {}
+            : {
+                misses: misses.length ? misses : undefined,
+                hidden: hidden.length ? hidden : undefined,
+                noLogs: !added && !raidsAdded && !withLogs && !hidden.length,
+              }),
         });
       } catch (err) {
         setStatus(quiet ? {} : { error: err instanceof Error ? err.message : "Sync failed" });
@@ -807,11 +819,30 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
           {status.loading ? "Reading logs…" : "↻ Sync from logs"}
         </button>
       </div>
-      {(status.message || status.error || status.misses) && (
-        <p className={`logsync__status small ${status.error ? "is-error" : ""}`} role="status">
-          {status.error ?? status.message}
-          {status.misses && <span className="muted"> No public logs for {status.misses.join(", ")}.</span>}
-        </p>
+      {(status.message || status.error || status.misses || status.hidden || status.noLogs) && (
+        <div className={`logsync__status small ${status.error ? "is-error" : ""}`} role="status">
+          {(status.error ?? status.message) && <p>{status.error ?? status.message}</p>}
+          {status.hidden && (
+            <p className="logsync__warn">
+              Logs for {status.hidden.join(", ")} are not public on lostark.bible, so they can't be read.
+            </p>
+          )}
+          {status.misses && <p className="muted">Couldn't find {status.misses.join(", ")} on lostark.bible ({region}).</p>}
+          {(status.hidden || status.noLogs) && (
+            <p className="muted">
+              {status.noLogs && !status.hidden ? "No logs found on lostark.bible. " : ""}
+              Syncing needs public logs: upload clears with LOA Logs, link your roster on{" "}
+              <a href="https://lostark.bible/me/rosters/add" target="_blank" rel="noopener noreferrer">
+                lostark.bible
+              </a>{" "}
+              and set each character's logs to Public in{" "}
+              <a href="https://lostark.bible/me/logs" target="_blank" rel="noopener noreferrer">
+                log settings
+              </a>
+              .
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

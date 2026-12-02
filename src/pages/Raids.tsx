@@ -83,6 +83,20 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
         <div>
           <p className="eyebrow">{raid.kind}</p>
           <h2>{raid.name}</h2>
+          {(raid.bossType || raid.weakness) && (
+            <p className="guide__monster">
+              {raid.bossType && (
+                <span>
+                  <small>Type</small> {raid.bossType}
+                </span>
+              )}
+              {raid.weakness && (
+                <span>
+                  <small>Weak to</small> {raid.weakness}
+                </span>
+              )}
+            </p>
+          )}
         </div>
         <dl className="ilvls">
           {tiers.map((t) => (
@@ -101,6 +115,8 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
         </dl>
       </header>
 
+      <hr className="guide__rule" />
+
       <div className="guide__bar">
       <div className="segmented" role="tablist" aria-label="Difficulty">
         <button role="tab" aria-selected={mode === "hard"} onClick={() => setMode("hard")}>
@@ -116,11 +132,6 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
           </svg>
           Minimum DPS ↗
         </a>
-        {edit.canEdit && !editing && (
-          <button className="btn btn--ghost guide__edit" onClick={() => setEditing(true)}>
-            Edit text
-          </button>
-        )}
       </div>
 
       {editing ? (
@@ -203,6 +214,17 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
             {l.label} ↗
           </a>
         ))}
+        {edit.canEdit && !editing && (
+          <button
+            className="btn btn--ghost guide__edit"
+            onClick={() => {
+              setEditing(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            ✎ Edit guide
+          </button>
+        )}
       </footer>
     </article>
   );
@@ -214,9 +236,8 @@ export function Raids({ slug }: { slug?: string }) {
   const original = RAID_GUIDES.find((r) => r.slug === slug) ?? RAID_GUIDES[0];
   const raid = applyText(original, edits.guides[original.slug]);
 
-  // Load edited text (and, once sign-in settles, whether you may edit).
+  // Load edited text straight away (everyone sees it, signed in or not); reload once sign-in settles to learn whether you may edit.
   useEffect(() => {
-    if (status === "loading") return;
     api<{ guides: Record<string, GuideText>; canEdit: boolean }>("/api/raidguides")
       .then((d) => setEdits({ guides: d.guides ?? {}, canEdit: d.canEdit }))
       .catch(() => undefined); // Keep the built-in text if the API isn't reachable.

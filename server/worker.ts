@@ -2,7 +2,7 @@
  * Cloudflare Workers entry point. Static files in dist/ are served by the ASSETS binding;
  * wrangler.jsonc sends /api/* here first (run_worker_first), everything else goes straight to assets.
  */
-import { balance, streams } from "../functions/api/feeds";
+import { balance, liveStreams, streams } from "../functions/api/feeds";
 import { onRequestGet as character } from "../functions/api/character";
 import { onRequestGet as logs } from "../functions/api/logs";
 import { onRequestGet as news } from "../functions/api/news";
@@ -64,6 +64,7 @@ type Handler = (req: Request, env: WorkerEnv, ctx: ExecutionContext) => Response
 const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/news": { GET: (request, _env, ctx) => news({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/streams": { GET: (request, _env, ctx) => streams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
+  "/api/streams/live": { GET: (request, _env, ctx) => liveStreams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/balance": { GET: (request, _env, ctx) => balance({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/roster": { GET: (request) => roster({ request }) },
   "/api/logs": { GET: (request) => logs({ request }) },

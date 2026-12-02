@@ -80,6 +80,16 @@ describe("planner", () => {
     expect(rollover(s, P)).toBe(s);
   });
 
+  it("a reset keeps every raid, difficulty, gold setting and activity; only the ticks clear", () => {
+    let s = addActivity(withChar(), "c1", { name: "Guardian", gates: 3, reset: "weekly" }, "g1");
+    s = setRaidGold(s, "c1", "serca", false);
+    s = toggleAll(s, "c1", "serca", 2);
+    s = toggleGate(s, "c1", "g1", 1);
+    const after = rollover(s, { daily: 5, weekly: 5 });
+    expect(after.characters).toEqual(s.characters);
+    expect(after.done).toEqual({});
+  });
+
   it("changes a raid slot, keeping progress only for a difficulty change", () => {
     let s = toggleGate(withChar(), "c1", "serca", 0);
     s = setRaid(s, "c1", 2, { raidId: "serca", mode: 0 });

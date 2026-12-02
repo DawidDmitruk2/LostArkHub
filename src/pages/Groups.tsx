@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Modal } from "../components/Modal";
 import { CLASSES } from "../data/classes";
-import { PLANNER_RAIDS, raidById } from "../data/plannerRaids";
+import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
 import { useAuth } from "../lib/auth";
 import { periodsNow, useFriends } from "../lib/friends";
 import { blockReason, loadGroups, memberIsSupport, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
@@ -14,7 +14,7 @@ import { useStored } from "../lib/store";
 
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
 
-const MODE_SHORT: Record<string, string> = { Normal: "NM", Hard: "HM", Nightmare: "Night", "Level 1": "L1", "Level 2": "L2", "Level 3": "L3" };
+const MODE_SHORT: Record<string, string> = { Matching: "Match", Normal: "NM", Hard: "HM", Nightmare: "Night", "Level 1": "L1", "Level 2": "L2", "Level 3": "L3" };
 
 function NewGroupDialog({ onCreate, onClose }: { onCreate: (raidId: string, mode: number) => void; onClose: () => void }) {
   return (
@@ -26,7 +26,7 @@ function NewGroupDialog({ onCreate, onClose }: { onCreate: (raidId: string, mode
               {r.name} <small>· {r.players} players</small>
             </span>
             <span className="raidlist__modes">
-              {r.modes.map((m, i) => (
+              {modesInOrder(r).map(({ mode: m, index: i }) => (
                 <button key={m.label} type="button" className="modechip" title={`${m.label} · item level ${m.ilvl}`} onClick={() => onCreate(r.id, i)}>
                   {MODE_SHORT[m.label] ?? m.label}
                   <small>{m.ilvl}</small>

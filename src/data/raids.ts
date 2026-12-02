@@ -30,6 +30,9 @@ export interface RaidGuide {
   slug: string;
   name: string;
   kind: string;
+  /** Monster type and elemental weakness of the bosses, shown under the raid name. */
+  bossType?: string;
+  weakness?: string;
   /** Labels used in-game for the two difficulties covered here. */
   labels: { normal?: string; hard: string; nightmare: string };
   ilvl: { normal: number; hard: number; nightmare: number };
@@ -48,13 +51,15 @@ export const RAID_GUIDES: RaidGuide[] = [
     slug: "cathedral",
     name: "Horizon Cathedral",
     kind: "Abyssal Dungeon",
+    bossType: "Humanoid",
+    weakness: "Dark",
     labels: { normal: "Level 1", hard: "Level 2", nightmare: "Level 3" },
     ilvl: { normal: 1700, hard: 1720, nightmare: 1750 },
     intro:
       "Archbishop Arcenos and his mutated form. A bell-and-guard fight: most patterns are about aiming the boss at the bell or timing Just Guards. Difficulties are called Level 1–3 in-game.",
     general: [
       "Revives are unlimited, but you can only revive 10 seconds after dying. If the whole party is down at once it's a wipe.",
-      "Monster type Humanoid, weak to Dark. Both bosses can be taunted.",
+      "Both bosses can be taunted.",
       "Depleting the purple stagger bar gives a long damage window. Save burst for it.",
     ],
     nightmareGeneral: [

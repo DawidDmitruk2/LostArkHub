@@ -70,6 +70,14 @@ export function GuideEditor(props: {
       <p className="callout">Editing the text everyone sees. Empty lines are dropped when you save.</p>
 
       <section className="guide__block">
+        <h3>Boss type &amp; weakness</h3>
+        <div className="ged__gatehead">
+          <input value={t.bossType ?? ""} maxLength={40} placeholder="Type, e.g. Demon" aria-label="Boss type" onChange={(e) => setT({ ...t, bossType: e.target.value })} />
+          <input value={t.weakness ?? ""} maxLength={40} placeholder="Weak to, e.g. Holy" aria-label="Weakness" onChange={(e) => setT({ ...t, weakness: e.target.value })} />
+        </div>
+      </section>
+
+      <section className="guide__block">
         <h3>Good to know</h3>
         <Lines label="Good to know" lines={t.general} placeholder="A tip for the whole raid" onChange={(general) => setT({ ...t, general })} />
       </section>
