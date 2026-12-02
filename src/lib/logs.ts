@@ -216,6 +216,24 @@ function buffShares(players: RawEntity[]): number[] | undefined {
 }
 
 /**
+ * Reads only what is asked for from SvelteKit's flat devalue array. A log page is ~0.5-1 MB, almost all of it skill
+ * breakdowns; hydrating all of it costs more CPU than a free-plan Worker gets, so walk just the needed paths.
+ */
+function devalueReader(data: unknown[]) {
+  const at = (i: unknown): unknown => (typeof i === "number" && i >= 0 ? data[i] : undefined);
+  /** Field `key` of the object at index `i`, as a raw (unresolved) value. */
+  const field = (obj: unknown, key: string): unknown => (obj && typeof obj === "object" && !Array.isArray(obj) ? at((obj as Record<string, unknown>)[key]) : undefined);
+  /** Fully resolve a small subtree (dictionaries of numbers or name lists). */
+  const small = (v: unknown, depth = 0): unknown => {
+    if (depth > 3) return undefined;
+    if (Array.isArray(v)) return v.map((i) => small(at(i), depth + 1));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, i]) => [k, small(at(i), depth + 1)]));
+    return v;
+  };
+  return { root: at(0), field, small, list: (v: unknown) => (Array.isArray(v) ? v.map(at) : []) };
+}
+
+/**
  * Parse a `/logs/<id>/__data.json` response into one entry per player. DPS players get their own buff uptimes;
  * supports get their party's (close to, but not always exactly, lostark.bible's own figure).
  */
@@ -223,53 +241,64 @@ export function parseLogPage(id: string, body: unknown): LogPlayer[] | { error: 
   const b = body as { nodes?: ({ data?: unknown[] } | null)[] };
   for (const node of b?.nodes ?? []) {
     if (!Array.isArray(node?.data)) continue;
-    const root = hydrate(node.data) as { encounterInfo?: Record<string, unknown> } | undefined;
-    const info = root?.encounterInfo as
-      | {
-          parseInfo?: Record<string, number>;
-          normalizedParseInfo?: Record<string, number>;
-          contributionParseInfo?: Record<string, number>;
-          encounter?: {
-            currentBossName?: unknown;
-            difficulty?: unknown;
-            duration?: unknown;
-            lastCombatPacket?: unknown;
-            fightStart?: unknown;
-            entityList?: RawEntity[];
-            encounterDamageStats?: { misc?: { partyInfo?: Record<string, unknown> } };
-          };
-        }
-      | undefined;
-    const enc = info?.encounter;
-    if (!enc || typeof enc.currentBossName !== "string") continue;
-    const players = (Array.isArray(enc.entityList) ? enc.entityList : []).filter((e) => e?.entityType === "PLAYER" && typeof e.name === "string");
-    const isSupport = (p: RawEntity) => (typeof p.spec === "string" && SUPPORT_SPECS.has(p.spec)) || !!info?.contributionParseInfo?.[p.name as string];
-    const parties = Object.values(enc.encounterDamageStats?.misc?.partyInfo ?? {}).filter(Array.isArray) as string[][];
-    const timestamp = Number(enc.lastCombatPacket) || Number(enc.fightStart) || 0;
+    const r = devalueReader(node.data);
+    const info = r.field(r.root, "encounterInfo");
+    const enc = r.field(info, "encounter");
+    const boss = r.field(enc, "currentBossName");
+    if (typeof boss !== "string") continue;
+    const dict = (v: unknown) => (r.small(v) ?? {}) as Record<string, number>;
+    const parseInfo = dict(r.field(info, "parseInfo"));
+    const normalizedInfo = dict(r.field(info, "normalizedParseInfo"));
+    const contributionInfo = dict(r.field(info, "contributionParseInfo"));
+    const partyInfo = (r.small(r.field(r.field(r.field(enc, "encounterDamageStats"), "misc"), "partyInfo")) ?? {}) as Record<string, unknown>;
+    const players: RawEntity[] = [];
+    for (const e of r.list(r.field(enc, "entityList"))) {
+      if (r.field(e, "entityType") !== "PLAYER" || typeof r.field(e, "name") !== "string") continue;
+      const ds = r.field(e, "damageStats");
+      players.push({
+        name: r.field(e, "name"),
+        class: r.field(e, "class"),
+        spec: r.field(e, "spec"),
+        damageStats: Object.fromEntries(["damageDealt", "dps", ...BUFF_FIELDS].map((k) => [k, r.field(ds, k)])) as RawStats,
+      });
+    }
+    const isSupport = (p: RawEntity) => (typeof p.spec === "string" && SUPPORT_SPECS.has(p.spec)) || typeof contributionInfo[p.name as string] === "number";
+    const parties = Object.values(partyInfo).filter(Array.isArray) as string[][];
+    const duration = r.field(enc, "duration");
+    const timestamp = Number(r.field(enc, "lastCombatPacket")) || Number(r.field(enc, "fightStart")) || 0;
     return players.map((p): LogPlayer => {
       const name = p.name as string;
       const support = isSupport(p);
       const party = parties.find((names) => names.includes(name)) ?? players.map((x) => x.name as string);
       const buffs = support ? buffShares(players.filter((x) => party.includes(x.name as string) && !isSupport(x))) : undefined;
-      const percentile = info?.parseInfo?.[name];
-      const normalized = info?.normalizedParseInfo?.[name];
+      const percentile = parseInfo[name];
+      const normalized = normalizedInfo[name];
       return {
         id,
         name,
         ...(typeof p.class === "string" ? { className: p.class } : {}),
-        boss: enc.currentBossName as string,
-        difficulty: String(enc.difficulty ?? ""),
+        boss,
+        difficulty: String(r.field(enc, "difficulty") ?? ""),
         timestamp,
         ...(typeof p.damageStats?.dps === "number" ? { dps: p.damageStats.dps } : {}),
         ...(support ? { support: true } : {}),
         ...(buffs ? { buffs } : {}),
         ...(typeof percentile === "number" ? { percentile } : {}),
         ...(!support && typeof normalized === "number" ? { normalizedPercentile: normalized } : {}),
-        ...(typeof enc.duration === "number" ? { duration: enc.duration } : {}),
+        ...(typeof duration === "number" ? { duration } : {}),
       };
     });
   }
   return { error: "Log not found" };
+}
+
+/**
+ * Find a log in the characters' own recent logs (their last ~25 clears): small to fetch, and carries
+ * lostark.bible's exact figures, support uptimes included. Returns the matching characters' entries.
+ */
+export async function findInCharacterLogs(region: RosterRegion, names: string[], id: string, f: typeof fetch = fetch): Promise<LogPlayer[]> {
+  const results = await fetchManyLogs(region, names, f);
+  return Object.entries(results).flatMap(([name, r]) => ("logs" in r ? r.logs.filter((l) => l.id === id).map((l) => ({ ...l, name })) : []));
 }
 
 /** Fetch one log from lostark.bible. */
