@@ -36,7 +36,7 @@ describe("lostark.bible logs", () => {
   it("parses the logs page data", () => {
     const parsed = parseLogs(sample);
     expect("logs" in parsed && parsed.logs).toHaveLength(5);
-    expect("logs" in parsed && parsed.logs[0]).toEqual({ boss: "Witch of Agony, Serca", difficulty: "Nightmare", timestamp: T0 + 10 });
+    expect("logs" in parsed && parsed.logs[0]).toEqual({ id: "a", boss: "Witch of Agony, Serca", difficulty: "Nightmare", timestamp: T0 + 10 });
     expect(parseLogs(page({ logsEnabled: true, isPublic: false, logs: [] }))).toEqual({ error: "Logs are private" });
     expect(parseLogs({ type: "redirect", location: "/character/NA/Foo" })).toEqual({ redirect: "/character/NA/Foo" });
   });
@@ -116,13 +116,13 @@ describe("log details", () => {
         logsEnabled: true,
         isPublic: true,
         logs: [
-          { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, bdps: 900, rContribution: 0.5, buffs: [0.9, 0.95, 0.8, 0.3] },
+          { id: "Ab-1", boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, bdps: 900, rContribution: 0.5, buffs: [0.9, 0.95, 0.8, 0.3] },
           { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200, udps: 150, buffs: [0.9, 0.95, 0.8, 0.3], percentile: 0.9, normalizedPercentile: 0.8, duration: 400000 },
         ],
       }),
     );
     expect("logs" in parsed && parsed.logs).toEqual([
-      { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, support: true, buffs: [0.9, 0.95, 0.8, 0.3] },
+      { id: "Ab-1", boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 5, dps: 100, support: true, buffs: [0.9, 0.95, 0.8, 0.3] },
       { boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 6, dps: 200, percentile: 0.9, normalizedPercentile: 0.8, duration: 400000 },
     ]);
   });

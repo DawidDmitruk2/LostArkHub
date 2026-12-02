@@ -8,7 +8,7 @@ import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { characterPageUrl } from "../lib/roster";
-import { describeLog, type LogEntry, type LogsPayload } from "../lib/logs";
+import { describeLog, logPageUrl, type LogEntry, type LogsPayload } from "../lib/logs";
 import { STATUS_REGIONS, type RegionStatus, type ServerStatusPayload, type StatusRegion } from "../lib/serverStatus";
 
 const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -125,7 +125,7 @@ const BUFF_LABELS = ["AP", "Brand", "Identity", "T"];
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 type NamedLog = LogEntry & { name: string };
-const LOGS_CACHE_KEY = "lah:homeLogs:v3";
+const LOGS_CACHE_KEY = "lah:homeLogs:v4";
 const NORMALIZED_KEY = "lah:normalizedParse";
 const LOGS_CACHE_MS = 5 * 60_000;
 
@@ -255,9 +255,21 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
                     {l.difficulty && <span className={`homelogs__tag homelogs__tag--${diffClass(l.difficulty)}`}>{l.difficulty}</span>}
                     {gate && <span className="homelogs__tag">Gate {gate}</span>}
                   </span>
-                  <span className="homelogs__title">
-                    {l.name} · {raid}
-                  </span>
+                  {l.id ? (
+                    <a
+                      className="homelogs__title homelogs__link"
+                      href={logPageUrl(l.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open this log on lostark.bible"
+                    >
+                      {l.name} · {raid}
+                    </a>
+                  ) : (
+                    <span className="homelogs__title">
+                      {l.name} · {raid}
+                    </span>
+                  )}
                 </span>
                 <span role="cell" className="homelogs__num">
                   {parse !== undefined && <span className={`homelogs__pct homelogs__pct--${pctTier(parse)}`}>{Math.floor(parse * 100)}</span>}

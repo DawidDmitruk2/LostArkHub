@@ -247,6 +247,8 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .homelogs__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .homelogs__enc { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .homelogs__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.homelogs__link { color: inherit; }
+.homelogs__link:hover { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
 .homelogs__tags { display: flex; gap: 4px; }
 .homelogs__tag { font-size: 0.68rem; line-height: 1; padding: 3px 5px; border-radius: 4px; background: rgb(255 255 255 / 0.08); color: var(--muted); }
 .homelogs__tag--hard { color: #f5d547; }
