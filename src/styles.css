@@ -255,12 +255,23 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   :is(.eyebrow, .homelogs__main > p, .homelogs__switch, .homelogs__table, .homelogs__chars) { opacity: 1; }
 .homelogs .eyebrow { color: var(--muted); }
 .homelogs__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.homelogs__switch { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: rgb(255 255 255 / 0.02); font: inherit; cursor: pointer; }
+/* One button; a pill slides under the selected half. Both halves share one width so the slide is even. */
+.homelogs__switch {
+  position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 2px; border: 1px solid var(--border); border-radius: 999px;
+  background: rgb(255 255 255 / 0.02); font: inherit; cursor: pointer;
+}
+.homelogs__switch::before {
+  content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 999px;
+  background: var(--surface-3); transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.homelogs__switch[aria-checked="true"]::before { transform: translateX(100%); }
 .homelogs__switch span {
-  font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: var(--muted); transition: background 0.15s ease, color 0.15s ease;
+  position: relative; text-align: center; font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  color: var(--muted); transition: color 0.28s ease;
 }
 .homelogs__switch:hover span { color: var(--text); }
-.homelogs__switch span[data-on] { background: var(--surface-3); color: var(--text); }
+.homelogs__switch span[data-on] { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .homelogs__switch::before, .homelogs__switch span { transition: none; } }
 /* The table keeps the section's width; the character list hangs outside it on the left. */
 .homelogs__body { position: relative; }
 .homelogs__main { min-width: 0; }
