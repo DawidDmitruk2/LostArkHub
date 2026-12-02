@@ -125,7 +125,7 @@ const BUFF_LABELS = ["AP", "Brand", "Identity", "T"];
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 type NamedLog = LogEntry & { name: string };
-const LOGS_CACHE_KEY = "lah:homeLogs:v6";
+const LOGS_CACHE_KEY = "lah:homeLogs:v7";
 const RECENT_LOGS = 10;
 const NORMALIZED_KEY = "lah:normalizedParse";
 const LOGS_CACHE_MS = 5 * 60_000;
@@ -303,6 +303,11 @@ function LogTable(props: {
               {parse !== undefined && <span className={`homelogs__pct homelogs__pct--${pctTier(parse)}`}>{Math.floor(parse * 100)}</span>}
             </span>
             <span role="cell" className="homelogs__num homelogs__perf" title={supportPerf ? BUFF_LABELS.join(" · ") : undefined}>
+              {l.dead && (
+                <span className="homelogs__dead" title="Dead" role="img" aria-label="Died">
+                  💀
+                </span>
+              )}
               {supportPerf
                 ? l.buffs!.slice(0, BUFF_LABELS.length).map((v, i) => (
                     <span key={i}>
