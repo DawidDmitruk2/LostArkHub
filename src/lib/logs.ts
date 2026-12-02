@@ -3,6 +3,7 @@
  * Boss names come from LOA Logs' encounter list (github.com/snoww/loa-logs, src/lib/constants/encounters.ts).
  */
 import { raidById } from "../data/plannerRaids";
+import type { PlannerState } from "./planner";
 import { ROSTER_ORIGIN, hydrate, type RosterRegion } from "./roster";
 
 export interface LogEntry {
@@ -112,13 +113,19 @@ interface RawLog {
   duration?: unknown;
 }
 
-/** Planner raid name and 1-based gate for a log, falling back to the boss name for untracked fights. */
-export function describeLog(log: Pick<LogEntry, "boss" | "difficulty">): { raid: string; gate?: number } {
+/** Planner raid name and 1-based gate for a log (gate left out for single-gate raids); null for untracked fights. */
+export function describeLog(log: Pick<LogEntry, "boss" | "difficulty">): { raid: string; gate?: number } | null {
   const hit = BOSS_GATES[log.boss];
   const g = gateForLog(log);
   const raid = g ? raidById(g.raidId) : undefined;
-  if (!hit || !raid) return { raid: log.boss };
+  if (!hit || !raid) return null;
   return { raid: raid.name, ...(raid.gates > 1 ? { gate: hit.gate + 1 } : {}) };
+}
+
+/** Short raid + gate label, e.g. "Kazeros G2", or "Kazeros Extreme" for a single-gate raid. */
+export function raidGateLabel(log: Pick<LogEntry, "boss" | "difficulty">): string | null {
+  const d = describeLog(log);
+  return d ? (d.gate ? `${d.raid} G${d.gate}` : d.raid) : null;
 }
 
 /** Parse a `/character/<region>/<name>/logs/__data.json` response. */
@@ -159,13 +166,19 @@ export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: str
 /** A log's page on lostark.bible. */
 export const logPageUrl = (id: string) => `${ROSTER_ORIGIN}/logs/${encodeURIComponent(id)}`;
 
+/** How long the server waits for lostark.bible per request; a slow page shouldn't hold up the whole roster. */
+export const UPSTREAM_TIMEOUT_MS = 8000;
+
 const logsUrl = (path: string) => `${ROSTER_ORIGIN}${path.replace(/\/$/, "")}/logs/__data.json`;
 
 /** Fetch one character's recent logs, following lostark.bible's name-capitalisation redirects. */
 export async function fetchLogs(region: RosterRegion, name: string, f: typeof fetch = fetch): Promise<CharacterLogs> {
   let path = `/character/${region}/${encodeURIComponent(name.trim())}`;
   for (let hop = 0; hop < 3; hop++) {
-    const res = await f(logsUrl(path), { headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" } });
+    const res = await f(logsUrl(path), {
+      headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "application/json" },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
     if (res.status === 403) throw new Error("lostark.bible refused the request from this server");
     if (res.status === 404) return { error: "Character not found on lostark.bible" };
     if (!res.ok) return { error: `lostark.bible responded ${res.status}` };
@@ -189,10 +202,66 @@ export async function fetchManyLogs(region: RosterRegion, names: string[], f: ty
         results[n] = await fetchLogs(region, n, f);
       } catch (err) {
         if (err instanceof Error && /refused/.test(err.message)) throw err;
-        results[n] = { error: err instanceof Error ? err.message : "Lookup failed" };
+        const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+        results[n] = { error: timedOut ? "lostark.bible took too long to answer" : err instanceof Error ? err.message : "Lookup failed" };
       }
     }
   };
   await Promise.all(Array.from({ length: Math.min(parallel, names.length) }, worker));
   return results;
+}
+
+/** sessionStorage key holding when the planner was last synced from logs (the planner and home page share it). */
+export const LOG_SYNC_KEY = "lah.logsync";
+
+/** How long the browser waits for /api/logs before trying once more. */
+const CLIENT_TIMEOUT_MS = 30_000;
+
+/**
+ * Browser side: the roster's logs from /api/logs, with a time limit and one retry, so a slow or stuck
+ * request (lostark.bible is often slow right after a clear is uploaded) can't leave the page loading forever.
+ */
+export async function fetchRosterLogs(region: RosterRegion, names: string[]): Promise<LogsPayload> {
+  const url = `/api/logs?region=${region}&names=${encodeURIComponent(names.join(","))}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS), ...(attempt > 0 ? { cache: "no-store" as const } : {}) });
+      const body = (await res.json()) as LogsPayload | { error: string; blocked?: boolean };
+      if (!res.ok || "error" in body) {
+        const blocked = "blocked" in body && body.blocked;
+        throw Object.assign(
+          new Error(blocked ? "lostark.bible isn't accepting requests from this site right now. Tick gates by hand for now." : "error" in body ? body.error : `Sync failed (${res.status})`),
+          { final: true },
+        );
+      }
+      return body;
+    } catch (err) {
+      const final = !!(err as { final?: boolean }).final;
+      if (final || attempt >= 1) {
+        const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+        throw timedOut ? new Error("lostark.bible is taking too long. Try again in a minute.") : err;
+      }
+    }
+  }
+}
+
+/** Per-character gate clears and difficulties since `since`, keyed by planner character id. */
+export function rosterClears(state: Pick<PlannerState, "characters">, results: LogsPayload["results"], since: number) {
+  const byName = new Map(Object.entries(results).map(([n, r]) => [n.toLowerCase(), r]));
+  const clears: Record<string, Record<string, number[]>> = {};
+  const modes: Record<string, Record<string, string>> = {};
+  const misses: string[] = [];
+  const hidden: string[] = [];
+  let withLogs = 0;
+  for (const c of state.characters) {
+    const r = byName.get(c.name.toLowerCase());
+    if (r && "error" in r && r.error === LOGS_PRIVATE) hidden.push(c.name);
+    else if (!r || "error" in r) misses.push(c.name);
+    else {
+      if (r.logs.length) withLogs++;
+      clears[c.id] = clearsSince(r.logs, since);
+      modes[c.id] = clearModesSince(r.logs, since);
+    }
+  }
+  return { clears, modes, misses, hidden, withLogs };
 }

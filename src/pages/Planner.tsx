@@ -41,7 +41,7 @@ import {
 } from "../lib/planner";
 import { CoinIcon, CombatPowerValue, GoldRatio, fmtG, goldTotal } from "../components/Gold";
 import { RoleToggle } from "../components/RoleToggle";
-import { LOGS_PRIVATE, clearModesSince, clearsSince, type LogsPayload } from "../lib/logs";
+import { LOG_SYNC_KEY, fetchRosterLogs, rosterClears } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, characterPageUrl, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
@@ -729,7 +729,7 @@ function RosterImport(props: {
   );
 }
 
-const AUTO_SYNC_KEY = "lah.logsync";
+const AUTO_SYNC_KEY = LOG_SYNC_KEY;
 const AUTO_SYNC_EVERY = 10 * 60_000;
 
 type SyncStatus = { loading?: boolean; message?: string; error?: string; misses?: string[]; hidden?: string[]; noLogs?: boolean };
@@ -749,32 +749,17 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
       setStatus({ loading: true });
       try {
         sessionStorage.setItem(AUTO_SYNC_KEY, String(Date.now()));
-        const res = await fetch(`/api/logs?region=${region}&names=${encodeURIComponent(namesKey)}`);
-        const body = (await res.json()) as LogsPayload | { error: string; blocked?: boolean };
-        if (!res.ok || "error" in body) {
-          const blocked = "blocked" in body && body.blocked;
-          throw new Error(blocked ? "lostark.bible isn't accepting requests from this site right now. Tick gates by hand for now." : "error" in body ? body.error : `Sync failed (${res.status})`);
-        }
+        const body = await fetchRosterLogs(region, names);
         const since = currentPeriods(new Date()).weekly;
-        const byName = new Map(Object.entries(body.results).map(([n, r]) => [n.toLowerCase(), r]));
-        const clears: Record<string, Record<string, number[]>> = {};
-        const modes: Record<string, Record<string, string>> = {};
-        const misses: string[] = [];
-        const hidden: string[] = [];
+        let misses: string[] = [];
+        let hidden: string[] = [];
         let withLogs = 0;
         let added = 0;
         let raidsAdded = 0;
         setState((s) => {
-          for (const c of s.characters) {
-            const r = byName.get(c.name.toLowerCase());
-            if (r && "error" in r && r.error === LOGS_PRIVATE) hidden.push(c.name);
-            else if (!r || "error" in r) misses.push(c.name);
-            else {
-              if (r.logs.length) withLogs++;
-              clears[c.id] = clearsSince(r.logs, since);
-              modes[c.id] = clearModesSince(r.logs, since);
-            }
-          }
+          const found = rosterClears(s, body.results, since);
+          ({ misses, hidden, withLogs } = found);
+          const { clears, modes } = found;
           const out = applyClears({ ...s, region }, clears, modes);
           added = out.added;
           raidsAdded = out.raidsAdded;
@@ -802,6 +787,8 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
               }),
         });
       } catch (err) {
+        // Let the next visit try again rather than waiting out the 10 minutes.
+        sessionStorage.removeItem(AUTO_SYNC_KEY);
         setStatus(quiet ? {} : { error: err instanceof Error ? err.message : "Sync failed" });
       } finally {
         busy.current = false;
