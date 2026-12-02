@@ -104,8 +104,10 @@ export function roleOf(c: Pick<Character, "className" | "role" | "combatPower">)
 export function combatPowerFor(c: Pick<Character, "className" | "role" | "combatPower" | "cpByRole">): CombatPower | null {
   const role = roleOf(c);
   const byRole = c.cpByRole?.[role];
-  // lostark.bible only estimates support combat power, so supports always show "≈".
-  if (byRole) return { score: byRole, ...(role === "support" ? { support: true, estimate: true } : {}) };
+  // lostark.bible only estimates support combat power, so supports always show "≈". Role-switching classes
+  // (Valkyrie and co.) take their score from cpByRole but keep the roster's "estimated" flag.
+  const estimate = role === "support" || !!c.combatPower?.estimate;
+  if (byRole) return { score: byRole, ...(role === "support" ? { support: true } : {}), ...(estimate ? { estimate: true } : {}) };
   if (c.combatPower && !!c.combatPower.support === (role === "support")) return role === "support" ? { ...c.combatPower, estimate: true } : c.combatPower;
   return null;
 }
