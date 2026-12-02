@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyClears, defaultState, addCharacter, newCharacter, progressKey, addRaid } from "./planner";
-import { clearModesSince, clearsSince, describeLog, fetchLogs, gateForLog, logIdFromInput, parseLogPage, parseLogs } from "./logs";
+import { clearModesSince, clearsSince, describeLog, fetchLogs, gateForLog, parseLogs } from "./logs";
 
 /** SvelteKit devalue encoding: every value lives in a flat array and objects point at indexes. */
 function encode(root: unknown): unknown[] {
@@ -131,55 +131,5 @@ describe("log details", () => {
     expect(describeLog({ boss: "Corvus Tul Rak", difficulty: "Hard" })).toEqual({ raid: "Serca", gate: 2 });
     expect(describeLog({ boss: "Death Incarnate Kazeros", difficulty: "Extreme Normal" })).toEqual({ raid: "Kazeros Extreme" });
     expect(describeLog({ boss: "Valtan", difficulty: "Normal" })).toEqual({ raid: "Valtan" });
-  });
-});
-
-describe("pasted log links", () => {
-  it("reads the log id from a link", () => {
-    expect(logIdFromInput("https://lostark.bible/logs/KjaMZ0t")).toBe("KjaMZ0t");
-    expect(logIdFromInput("  lostark.bible/logs/l2FNleu?tab=dmg ")).toBe("l2FNleu");
-    expect(logIdFromInput("KjaMZ0t")).toBe("KjaMZ0t");
-    expect(logIdFromInput("https://example.com/whatever")).toBeNull();
-  });
-
-  it("turns a log page into one entry per player, with party buff uptimes for supports", () => {
-    const stats = (dealt: number, dps: number, ap: number) => ({ damageDealt: dealt, dps, buffedBySupport: ap, debuffedBySupport: dealt, buffedByIdentity: 0, buffedByHat: 0 });
-    const body = {
-      type: "data",
-      nodes: [
-        { type: "data", data: [{ userData: -1 }] },
-        {
-          type: "data",
-          data: encode({
-            encounterInfo: {
-              parseInfo: { Dps: 0.9, Sup: 0.5 },
-              normalizedParseInfo: { Dps: 0.8 },
-              contributionParseInfo: { Sup: 0.6 },
-              encounter: {
-                currentBossName: "Corvus Tul Rak",
-                difficulty: "Hard",
-                duration: 300000,
-                lastCombatPacket: 1000,
-                encounterDamageStats: { misc: { partyInfo: { 0: ["Dps", "Sup"], 1: ["Other"] } } },
-                entityList: [
-                  { name: "Corvus Tul Rak", entityType: "BOSS", damageStats: stats(1, 1, 0) },
-                  { name: "Dps", entityType: "PLAYER", class: "Slayer", spec: "Predator", damageStats: stats(100, 50, 90) },
-                  { name: "Sup", entityType: "PLAYER", class: "Bard", spec: "Desperate Salvation", damageStats: stats(5, 2, 0) },
-                  { name: "Other", entityType: "PLAYER", class: "Slayer", spec: "Predator", damageStats: stats(100, 40, 10) },
-                ],
-              },
-            },
-          }),
-        },
-      ],
-    };
-    const players = parseLogPage("abc1", body);
-    expect(Array.isArray(players) && players.map((p) => p.name)).toEqual(["Dps", "Sup", "Other"]);
-    expect(Array.isArray(players) && players[0]).toEqual({
-      id: "abc1", name: "Dps", className: "Slayer", boss: "Corvus Tul Rak", difficulty: "Hard", timestamp: 1000, dps: 50, percentile: 0.9, normalizedPercentile: 0.8, duration: 300000,
-    });
-    // The support's uptimes come from its own party's DPS ("Dps"), not the other party.
-    expect(Array.isArray(players) && players[1]).toMatchObject({ name: "Sup", support: true, buffs: [0.9, 1, 0, 0], percentile: 0.5 });
-    expect(parseLogPage("x", { nodes: [] })).toEqual({ error: "Log not found" });
   });
 });

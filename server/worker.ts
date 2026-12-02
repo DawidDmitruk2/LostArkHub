@@ -5,7 +5,6 @@
 import { balance, liveStreams, streams } from "../functions/api/feeds";
 import { onRequestGet as character } from "../functions/api/character";
 import { onRequestGet as logs } from "../functions/api/logs";
-import { onRequestGet as oneLog } from "../functions/api/log";
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
 import { onRequestGet as serverStatus } from "../functions/api/status";
@@ -37,7 +36,7 @@ export interface WorkerEnv extends Env {
   LOOKUP_LIMITER?: RateLimiter;
 }
 
-const LOOKUP_PATHS = new Set(["/api/roster", "/api/logs", "/api/log", "/api/character", "/api/auth/google/start", "/api/auth/discord/start", "/api/auth/discord/callback"]);
+const LOOKUP_PATHS = new Set(["/api/roster", "/api/logs", "/api/character", "/api/auth/google/start", "/api/auth/discord/start", "/api/auth/discord/callback"]);
 
 function cookieValue(req: Request, name: string): string | null {
   for (const part of (req.headers.get("cookie") ?? "").split(";")) {
@@ -71,7 +70,6 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/status": { GET: (request, _env, ctx) => serverStatus({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/roster": { GET: (request) => roster({ request }) },
   "/api/logs": { GET: (request) => logs({ request }) },
-  "/api/log": { GET: (request, _env, ctx) => oneLog({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/character": { GET: (request) => character({ request }) },
   "/api/friends": { "*": (req, env) => handleFriends(req, env) },
   "/api/tldr": { "*": (req, env) => handleTldr(req, env) },
