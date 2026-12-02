@@ -109,16 +109,21 @@ function ServerStatus() {
 }
 
 const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const dateFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+const exactFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-function clearedAt(ts: number, now: Date): string {
-  const d = new Date(ts);
-  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
-  const day = days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? dayFmt.format(d) : dateFmt.format(d);
-  return `${day} ${timeFmt.format(d)}`;
+/** "just now", "5 minutes ago", "3 hours ago", "6 days ago", "2 months ago". */
+function timeAgo(ts: number, now: Date): string {
+  const mins = Math.max(0, Math.floor((now.getTime() - ts) / 60_000));
+  const unit = (n: number, u: string) => `${n} ${u}${n === 1 ? "" : "s"} ago`;
+  if (mins < 1) return "just now";
+  if (mins < 60) return unit(mins, "minute");
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return unit(hours, "hour");
+  const days = Math.floor(hours / 24);
+  if (days < 30) return unit(days, "day");
+  const months = Math.floor(days / 30);
+  if (months < 12) return unit(months, "month");
+  return unit(Math.floor(days / 365), "year");
 }
 
 const BUFF_LABELS = ["AP", "Brand", "Identity", "T"];
@@ -321,8 +326,8 @@ function LogTable(props: {
             <span role="cell" className="homelogs__num homelogs__dur">
               {l.duration ? fmtDuration(l.duration) : ""}
             </span>
-            <span role="cell" className="homelogs__num">
-              {clearedAt(l.timestamp, now)}
+            <span role="cell" className="homelogs__num" title={exactFmt.format(l.timestamp)}>
+              {timeAgo(l.timestamp, now)}
             </span>
             <span role="cell" className="homelogs__savecell">
               <button
