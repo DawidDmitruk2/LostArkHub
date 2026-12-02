@@ -3,13 +3,13 @@ import { KR_YOUTUBE_STREAMS, findLoaonVideo, type FeedPayload, type Video } from
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
-import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, rollover, rosterGold, type PlannerState } from "../lib/planner";
+import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, raidsLeft, rollover, rosterGold, type PlannerState } from "../lib/planner";
 import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { characterPageUrl } from "../lib/roster";
-import { LOG_SYNC_KEY, fetchRosterLogs, logPageUrl, raidGateLabel, rosterClears, type LogEntry } from "../lib/logs";
+import { LOG_SYNC_KEY, fetchRosterLogs, isPartial, latestAcross, latestLogsByName, logPageUrl, raidGateLabel, rosterClears,type NamedLog } from "../lib/logs";
 import { STATUS_REGIONS, type RegionStatus, type ServerStatusPayload, type StatusRegion } from "../lib/serverStatus";
 
 const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -196,7 +196,6 @@ function timeAgo(ts: number, now: Date): string {
 const BUFF_LABELS = ["AP", "Brand", "Identity", "T"];
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-type NamedLog = LogEntry & { name: string };
 const LOGS_CACHE_KEY = "lah:homeLogs:v7";
 const RECENT_LOGS = 10;
 const NORMALIZED_KEY = "lah:normalizedParse";
@@ -250,18 +249,10 @@ function useRecentLogs(state: PlannerState, setState: ReturnType<typeof usePlann
         } catch {
           /* storage disabled */
         }
-        const latest: LogsByName = {};
-        for (const [name, r] of Object.entries(body.results)) {
-          if (!("logs" in r) || r.logs.length === 0) continue;
-          latest[name] = r.logs
-            .map((l) => ({ ...l, name }))
-            .sort((a, b) => b.timestamp - a.timestamp)
-            .slice(0, RECENT_LOGS);
-        }
+        const latest: LogsByName = latestLogsByName(body.results, RECENT_LOGS);
         // Don't keep a result where lostark.bible timed out for someone: the next visit should ask again.
-        const partial = Object.values(body.results).some((r) => "error" in r && /too long/.test(r.error));
         try {
-          if (partial) sessionStorage.removeItem(LOGS_CACHE_KEY);
+          if (isPartial(body.results)) sessionStorage.removeItem(LOGS_CACHE_KEY);
           else sessionStorage.setItem(LOGS_CACHE_KEY, JSON.stringify({ key, at: Date.now(), logs: latest }));
         } catch {
           /* storage full or disabled */
@@ -447,10 +438,7 @@ function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRe
     ? null
     : selected
       ? findLogs(selected)
-      : Object.values(byName)
-          .flat()
-          .sort((a, b) => b.timestamp - a.timestamp)
-          .slice(0, RECENT_LOGS);
+      : latestAcross(byName, RECENT_LOGS);
   if (props.rosterNames.length === 0 && saved.saved.length === 0) return null;
   const table = { now, normalized, isSaved: saved.isSaved, onToggleSave: saved.toggle };
   return (
@@ -519,30 +507,16 @@ function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRe
   );
 }
 
-/** Raids on the roster not fully cleared this week (counted like the roster's "cleared / total" column). */
-function raidsLeft(state: PlannerState): number {
-  let left = 0;
-  for (const c of state.characters)
-    for (const r of c.raids) {
-      const raid = raidById(r.raidId);
-      if (raid && (state.done[progressKey(c.id, r.raidId)]?.length ?? 0) < raid.gates) left++;
-    }
-  return left;
-}
+/** Uncleared raids across the roster, taken from the planner (its per-character "raids left"). */
+const rosterRaidsLeft = (state: PlannerState) => state.characters.reduce((n, c) => n + raidsLeft(state, c).length, 0);
 
 function RaidsLeft({ state }: { state: PlannerState }) {
   const total = state.characters.reduce((n, c) => n + c.raids.filter((r) => raidById(r.raidId)).length, 0);
   if (total === 0) return null;
-  const left = raidsLeft(state);
+  const left = rosterRaidsLeft(state);
   return (
     <p className={`raidsleft${left === 0 ? " raidsleft--done" : ""}`}>
-      {left === 0 ? (
-        "All raids cleared this week"
-      ) : (
-        <>
-          <span className="raidsleft__num">{left}</span> raid{left === 1 ? "" : "s"} left this week
-        </>
-      )}
+      Raids left this week: <span className="raidsleft__num">{left}</span>
     </p>
   );
 }
