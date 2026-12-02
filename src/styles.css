@@ -251,8 +251,8 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .homelogs { max-width: 820px; width: 100%; margin: 56px auto 0; display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 96px; }
 /* Everything stays faint; hovering either table, the character list or the switch lights the whole section up. */
 .homelogs .eyebrow, .homelogs__main > p, .homelogs__switch, .homelogs__table, .homelogs__chars { opacity: 0.4; transition: opacity 0.2s ease; }
-.homelogs:has(.homelogs__table:hover, .homelogs__chars:hover, .homelogs__switch:hover, .homelogs__main > p:hover, :focus-visible)
-  :is(.eyebrow, .homelogs__main > p, .homelogs__switch, .homelogs__table, .homelogs__chars) { opacity: 1; }
+/* The whole section (recent, saved and the character list) is one hover area: gaps between parts keep it lit. */
+.homelogs:is(:hover, :has(:focus-visible)) :is(.eyebrow, .homelogs__main > p, .homelogs__switch, .homelogs__table, .homelogs__chars) { opacity: 1; }
 .homelogs .eyebrow { color: var(--muted); }
 .homelogs__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* One button; a pill slides under the selected half. Both halves share one width so the slide is even. */
@@ -276,10 +276,10 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .homelogs__body { position: relative; }
 .homelogs__main { min-width: 0; }
 /* Character picker: click to show one character, click again for everyone. */
-.homelogs__chars { position: absolute; top: 0; right: calc(100% + 12px); width: 150px; display: flex; flex-direction: column; gap: 2px; }
+.homelogs__chars { position: absolute; top: 0; right: 100%; width: 162px; padding-right: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; }
 /* Not enough room beside the table: put the names in a row above it. */
 @media (max-width: 1160px) {
-  .homelogs__chars { position: static; width: auto; flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
+  .homelogs__chars { position: static; width: auto; padding-right: 0; flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
 }
 .homelogs__char {
   font: inherit; font-size: 0.82rem; text-align: left; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px;
