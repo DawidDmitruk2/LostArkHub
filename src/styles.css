@@ -203,12 +203,12 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 
 /* Countdown to the next LOA ON, a small pill above the page title. */
 .eventtimer {
-  display: inline-flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 4px 14px; border-radius: 999px;
+  display: inline-flex; flex-direction: column; align-items: center; gap: 1px; margin: 0 0 10px; padding: 5px 16px; border-radius: 12px;
   border: 1px solid rgb(224 183 90 / 0.3); background: rgb(224 183 90 / 0.06); font-size: 0.8rem; line-height: 1.4;
 }
-.eventtimer__name { color: var(--gold); font-weight: 600; letter-spacing: 0.02em; }
+.eventtimer__name { color: var(--gold); font-weight: 600; letter-spacing: 0.02em; font-size: 0.74rem; }
 .eventtimer__time { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.eventtimer--live { color: var(--text); font-weight: 600; }
+.eventtimer--live { flex-direction: row; gap: 8px; color: var(--text); font-weight: 600; }
 .eventtimer__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 6px rgb(255 112 112 / 0.7); animation: pulse 1.4s ease-in-out infinite; }
 .home__hero > .page__head { margin-top: auto; }
 .home__hero > .homeroster { margin-bottom: auto; }
