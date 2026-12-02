@@ -46,8 +46,16 @@ describe("planner", () => {
   it("toggles single gates and whole items", () => {
     let s = withChar();
     s = toggleGate(s, "c1", "serca", 1);
-    s = toggleGate(s, "c1", "serca", 0);
     expect(s.done[progressKey("c1", "serca")]).toEqual([0, 1]);
+    s = toggleGate(s, "c1", "serca", 0);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([]);
+    s = toggleGate(s, "c1", "serca", 0);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([0]);
+    s = toggleGate(s, "c1", "serca", 1);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([0, 1]);
+    s = toggleGate(s, "c1", "serca", 1);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([0]);
+    s = toggleGate(s, "c1", "serca", 1);
     s = toggleAll(s, "c1", "serca", 2);
     expect(s.done[progressKey("c1", "serca")]).toEqual([]);
     s = toggleAll(s, "c1", "serca", 2);
@@ -175,12 +183,13 @@ describe("gold", () => {
     expect(full.gained).toEqual({ bound: 0, unbound: 0 });
 
     s = toggleGate(s, "c1", "serca", 0);
+    // Ticking Cathedral G2 ticks G1 too: 16,000 + 24,000 bound.
     s = toggleGate(s, "c1", "cathedral", 1);
-    expect(characterGold(s, char()).gained).toEqual({ bound: 24000, unbound: 21000 });
+    expect(characterGold(s, char()).gained).toEqual({ bound: 40000, unbound: 21000 });
 
     s = setRaidGold(s, "c1", "serca", false);
     expect(characterGold(s, char()).available).toEqual({ bound: 40000, unbound: 48000 });
-    expect(rosterGold(s).gained).toEqual({ bound: 24000, unbound: 0 });
+    expect(rosterGold(s).gained).toEqual({ bound: 40000, unbound: 0 });
   });
 
   it("allows only 3 gold raids; a 4th raid is added without gold", () => {
