@@ -382,7 +382,7 @@ main > .page--home { flex: 1 0 auto; justify-content: center; gap: 36px; }
 .guide { padding: clamp(18px, 3vw, 30px); display: flex; flex-direction: column; gap: 22px; }
 .guide__head { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .guide__head > div { flex: 1 1 360px; display: flex; flex-direction: column; gap: 6px; }
-.guide__head h2 { font-size: 1.7rem; letter-spacing: -0.01em; }
+.guide__head h2 { font-size: clamp(1.9rem, 3.4vw, 2.5rem); line-height: 1.1; letter-spacing: -0.015em; }
 .ilvls { display: flex; gap: 6px; margin: 0; align-self: flex-start; }
 .ilvls div { text-align: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); min-width: 74px; transition: all 0.2s; }
 .ilvls dt { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
@@ -965,7 +965,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .homeroster__cgold { grid-area: gold; }
 
   .raidtabs { grid-template-columns: 1fr; gap: 6px; }
-  .guide__head h2 { font-size: 1.35rem; }
+  .guide__head h2 { font-size: 1.65rem; }
   .ilvls__wrap { width: 100%; }
   .ilvls { width: 100%; }
   .ilvls div { flex: 1; min-width: 0; padding: 8px 6px; }
