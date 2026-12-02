@@ -39,6 +39,32 @@ function Countdown(props: { label: string; next: Date; now: Date }) {
   );
 }
 
+/** LOA ON Winter 2026: KINTEX, Korea, and livestreamed; the show starts at 16:00 KST. */
+const LOAON = { name: "LOA ON Winter 2026", start: Date.parse("2026-12-19T16:00:00+09:00"), liveFor: 6 * 3_600_000 };
+
+/** A small countdown pill to the next LOA ON; says it's live during the show and disappears afterwards. */
+function EventCountdown({ now }: { now: Date }) {
+  const left = LOAON.start - now.getTime();
+  if (left < -LOAON.liveFor) return null;
+  const when = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(LOAON.start);
+  if (left <= 0) {
+    return (
+      <p className="eventtimer eventtimer--live" title={`Started ${when}`}>
+        <span className="eventtimer__dot" aria-hidden="true" />
+        {LOAON.name} is live
+      </p>
+    );
+  }
+  const p = splitDuration(left);
+  const parts = [p.days > 0 && `${p.days}d`, `${String(p.hours).padStart(2, "0")}h`, `${String(p.minutes).padStart(2, "0")}m`, `${String(p.seconds).padStart(2, "0")}s`].filter(Boolean);
+  return (
+    <p className="eventtimer" title={`${when} (your local time)`}>
+      <span className="eventtimer__name">{LOAON.name}</span>
+      <span className="eventtimer__time">{parts.join(" ")}</span>
+    </p>
+  );
+}
+
 const periodsAt = (d: Date) => ({ daily: lastDailyReset(d, RESET_SCHEDULE).getTime(), weekly: lastWeeklyReset(d, RESET_SCHEDULE).getTime() });
 
 function usePlanner(now: Date) {
@@ -532,6 +558,7 @@ export function Home() {
       <div className="home__hero">
         <ServerStatus />
         <header className="page__head page__head--center">
+          <EventCountdown now={now} />
           <h1>Reset timers</h1>
           <p className="muted">NA &amp; EU servers · shown in your local time</p>
         </header>
