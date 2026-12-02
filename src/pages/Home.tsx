@@ -125,18 +125,21 @@ const BUFF_LABELS = ["AP", "Brand", "Identity", "T"];
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 type NamedLog = LogEntry & { name: string };
-const LOGS_CACHE_KEY = "lah:homeLogs";
+const LOGS_CACHE_KEY = "lah:homeLogs:v2";
 const LOGS_CACHE_MS = 5 * 60_000;
 
-/** The roster's 4 most recent clears from lostark.bible, kept quiet at the bottom of the page. */
-function RecentLogs({ state, now }: { state: PlannerState; now: Date }) {
+/** The roster's 4 most recent clears from lostark.bible (null while loading, [] when there are none). */
+function useRecentLogs(state: PlannerState): NamedLog[] | null {
   const region = state.region ?? "NA";
   const names = state.characters.map((c) => c.name).filter(Boolean).slice(0, 40);
   const key = `${region}:${names.join(",")}`;
   const [logs, setLogs] = useState<NamedLog[] | null>(null);
 
   useEffect(() => {
-    if (names.length === 0) return;
+    if (names.length === 0) {
+      setLogs([]);
+      return;
+    }
     let alive = true;
     try {
       const cached = JSON.parse(sessionStorage.getItem(LOGS_CACHE_KEY) ?? "null") as { key: string; at: number; logs: NamedLog[] } | null;
@@ -169,38 +172,84 @@ function RecentLogs({ state, now }: { state: PlannerState; now: Date }) {
     };
   }, [key]);
 
-  if (names.length === 0 || (logs && logs.length === 0)) return null;
+  return logs;
+}
 
+/** Percentile colour bands, as on lostark.bible. */
+function pctTier(p: number): string {
+  const v = Math.floor(p * 100);
+  if (v >= 100) return "gold";
+  if (v >= 99) return "pink";
+  if (v >= 95) return "orange";
+  if (v >= 75) return "purple";
+  if (v >= 50) return "blue";
+  if (v >= 25) return "green";
+  return "gray";
+}
+
+const fmtDuration = (ms: number) => {
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+const diffClass = (d: string) => (/nightmare/i.test(d) ? "nightmare" : /hard|extreme|level/i.test(d) ? "hard" : "normal");
+
+function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
+  if (logs && logs.length === 0) return null;
   return (
-    <section className="homelogs" aria-label="Latest clears">
-      <h2 className="eyebrow">Latest clears</h2>
+    <section id="recent-clears" className="homelogs" aria-label="Recent clears">
+      <h2 className="eyebrow">Recent clears</h2>
       {!logs ? (
         <p className="muted small">Loading…</p>
       ) : (
-        <ul className="homelogs__list">
+        <div className="homelogs__table" role="table">
+          <div className="homelogs__row homelogs__row--head" role="row">
+            <span role="columnheader">Encounter</span>
+            <span role="columnheader" className="homelogs__num">Percentile</span>
+            <span role="columnheader" className="homelogs__num">Performance</span>
+            <span role="columnheader" className="homelogs__num homelogs__dur">Duration</span>
+            <span role="columnheader" className="homelogs__num">Cleared</span>
+          </div>
           {logs.map((l) => {
             const { raid, gate } = describeLog(l);
-            const perf =
-              l.support && l.buffs?.length
-                ? l.buffs
-                    .slice(0, BUFF_LABELS.length)
-                    .map((v, i) => `${BUFF_LABELS[i]} ${pct(v)}`)
-                    .join(" · ")
-                : l.dps !== undefined
-                  ? `${compactFmt.format(l.dps)} DPS`
-                  : null;
-            const details = [gate ? `Gate ${gate}` : null, l.name, perf, clearedAt(l.timestamp, now)].filter(Boolean);
+            const supportPerf = l.support && l.buffs?.length;
             return (
-              <li key={`${l.name}:${l.timestamp}:${l.boss}`} className="homelogs__item">
-                <p className="homelogs__raid">
-                  {raid}
-                  {l.difficulty && <span className="homelogs__diff"> {l.difficulty}</span>}
-                </p>
-                <p className="homelogs__meta">{details.join(" · ")}</p>
-              </li>
+              <div key={`${l.name}:${l.timestamp}:${l.boss}`} className="homelogs__row" role="row">
+                <span role="cell" className="homelogs__enc">
+                  <span className="homelogs__tags">
+                    {l.difficulty && <span className={`homelogs__tag homelogs__tag--${diffClass(l.difficulty)}`}>{l.difficulty}</span>}
+                    {gate && <span className="homelogs__tag">Gate {gate}</span>}
+                  </span>
+                  <span className="homelogs__title">
+                    {l.name} · {raid}
+                  </span>
+                </span>
+                <span role="cell" className="homelogs__num">
+                  {l.percentile !== undefined && (
+                    <span className={`homelogs__pct homelogs__pct--${pctTier(l.percentile)}`}>{Math.floor(l.percentile * 100)}</span>
+                  )}
+                </span>
+                <span role="cell" className="homelogs__num homelogs__perf" title={supportPerf ? BUFF_LABELS.join(" · ") : undefined}>
+                  {supportPerf
+                    ? l.buffs!.slice(0, BUFF_LABELS.length).map((v, i) => (
+                        <span key={i}>
+                          <small>{BUFF_LABELS[i]}</small> {pct(v)}
+                        </span>
+                      ))
+                    : l.dps !== undefined
+                      ? compactFmt.format(l.dps)
+                      : "–"}
+                </span>
+                <span role="cell" className="homelogs__num homelogs__dur">
+                  {l.duration ? fmtDuration(l.duration) : ""}
+                </span>
+                <span role="cell" className="homelogs__num">
+                  {clearedAt(l.timestamp, now)}
+                </span>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
     </section>
   );
@@ -276,6 +325,7 @@ export function Home() {
   const now = useNow();
   const s = RESET_SCHEDULE;
   const state = usePlanner(now);
+  const logs = useRecentLogs(state);
 
   return (
     <section className="page page--home">
@@ -290,8 +340,23 @@ export function Home() {
           <Countdown label="Weekly reset" now={now} next={nextWeeklyReset(now, s)} />
         </div>
         <RosterSummary state={state} />
+        {!(logs && logs.length === 0) && (
+          <a
+            href="#recent-clears"
+            className="home__scrollhint"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById("recent-clears")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          >
+            Recent clears
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M12 5v14m-6-6 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </a>
+        )}
       </div>
-      <RecentLogs state={state} now={now} />
+      <RecentLogs logs={logs} now={now} />
     </section>
   );
 }
