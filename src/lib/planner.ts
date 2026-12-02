@@ -104,8 +104,9 @@ export function roleOf(c: Pick<Character, "className" | "role" | "combatPower">)
 export function combatPowerFor(c: Pick<Character, "className" | "role" | "combatPower" | "cpByRole">): CombatPower | null {
   const role = roleOf(c);
   const byRole = c.cpByRole?.[role];
-  if (byRole) return { score: byRole, ...(role === "support" ? { support: true } : {}) };
-  if (c.combatPower && !!c.combatPower.support === (role === "support")) return c.combatPower;
+  // lostark.bible only estimates support combat power, so supports always show "≈".
+  if (byRole) return { score: byRole, ...(role === "support" ? { support: true, estimate: true } : {}) };
+  if (c.combatPower && !!c.combatPower.support === (role === "support")) return role === "support" ? { ...c.combatPower, estimate: true } : c.combatPower;
   return null;
 }
 
