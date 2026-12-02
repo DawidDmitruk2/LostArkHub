@@ -6,6 +6,7 @@ import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, split
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
+import { characterPageUrl } from "../lib/roster";
 
 const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
 
@@ -83,7 +84,15 @@ function RosterSummary({ now }: { now: Date }) {
           const done = raids.length > 0 && cleared === raids.length;
           return (
             <li key={c.id} className={done ? "is-done" : ""}>
-              <span className="homeroster__name">{c.name}</span>
+              <a
+                className="homeroster__name charname"
+                href={characterPageUrl(state.region ?? "NA", c.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Open ${c.name} on lostark.bible`}
+              >
+                {c.name}
+              </a>
               <span className="homeroster__info muted small">{[c.className, c.ilvl].filter(Boolean).join(" · ")}</span>
               {(() => {
                 // Combat power for the role this character plays (support characters show their support score).

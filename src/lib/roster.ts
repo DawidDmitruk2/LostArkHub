@@ -209,6 +209,9 @@ export function parsePastedRoster(text: string): RosterMember[] {
   return [...seen.values()].sort((a, b) => b.ilvl - a.ilvl);
 }
 
+/** A character's lostark.bible page. */
+export const characterPageUrl = (region: RosterRegion, name: string) => `${ROSTER_ORIGIN}/character/${region}/${encodeURIComponent(name.trim())}`;
+
 export const rosterPageUrl = (region: RosterRegion, name: string) =>
   `${ROSTER_ORIGIN}/character/${region}/${encodeURIComponent(name.trim())}/roster`;
 

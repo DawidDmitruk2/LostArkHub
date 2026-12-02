@@ -19,7 +19,7 @@ export interface Friend {
   updatedAt: string | null;
 }
 
-interface FriendsResponse {
+export interface FriendsResponse {
   code: string;
   friends: { code: string; name: string; picture: string; planner: unknown; updatedAt: string | null }[];
 }
@@ -41,7 +41,7 @@ const loadNicknames = (v: unknown): Nicknames | null =>
     ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"))
     : null;
 
-function toFriends(r: FriendsResponse, nicknames: Nicknames): Friend[] {
+export function toFriends(r: FriendsResponse, nicknames: Nicknames): Friend[] {
   const periods = periodsNow();
   return r.friends.map((f) => {
     const p = loadPlanner(f.planner);
@@ -50,6 +50,8 @@ function toFriends(r: FriendsResponse, nicknames: Nicknames): Friend[] {
     return { ...f, planner, displayName: nick || topCharacterName(planner) || `Friend ${f.code.slice(0, 4)}`, renamed: !!nick };
   });
 }
+
+const FRIENDS_POLL = 60_000;
 
 /** The signed-in user's friend code and friends. Does nothing while signed out. */
 export function useFriends() {
@@ -87,6 +89,29 @@ export function useFriends() {
   useEffect(() => {
     if (status === "signed-in") void refresh();
   }, [status, refresh]);
+
+  // Keep friends' progress current: re-check quietly every minute while the tab is visible, and when you come back to it.
+  useEffect(() => {
+    if (status !== "signed-in") return;
+    let last = Date.now();
+    const quiet = () => {
+      if (document.visibilityState !== "visible") return;
+      last = Date.now();
+      api<FriendsResponse>("/api/friends")
+        .then(apply)
+        .catch(() => undefined);
+    };
+    const id = setInterval(quiet, FRIENDS_POLL);
+    // Coming back to the tab: refresh unless we just did.
+    const onShow = () => Date.now() - last > 10_000 && quiet();
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", onShow);
+    };
+  }, [status]);
 
   /** Set a nickname for a friend; an empty name goes back to their top character's name. */
   const rename = useCallback(

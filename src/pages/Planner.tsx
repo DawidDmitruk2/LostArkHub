@@ -43,7 +43,7 @@ import { CoinIcon, CombatPowerValue, GoldRatio, fmtG, goldTotal } from "../compo
 import { RoleToggle } from "../components/RoleToggle";
 import { LOGS_PRIVATE, clearModesSince, clearsSince, type LogsPayload } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
-import { ROSTER_REGIONS, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
+import { ROSTER_REGIONS, characterPageUrl, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 
@@ -332,8 +332,21 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               }}
             />
           ) : (
-            <h2 onDoubleClick={() => setEditing(true)} title="Double-click to rename">
-              {char.name}
+            <h2 className="charcard__name">
+              <a
+                className="charname"
+                href={characterPageUrl(state.region ?? "NA", char.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Open ${char.name} on lostark.bible`}
+              >
+                {char.name}
+              </a>
+              <button className="friendcard__edit" onClick={() => setEditing(true)} aria-label={`Rename ${char.name}`} title="Rename">
+                <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
+                  <path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+                </svg>
+              </button>
             </h2>
           )}
           <p className="muted small charcard__info">
