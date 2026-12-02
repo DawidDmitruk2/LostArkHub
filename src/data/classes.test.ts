@@ -1,0 +1,23 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { CLASSES, classIcon } from "./classes";
+
+describe("classIcon", () => {
+  it("has an icon file for every class", () => {
+    for (const c of CLASSES) {
+      const icon = classIcon(c.name)!;
+      expect(existsSync(`public${icon}`), c.name).toBe(true);
+    }
+    expect(classIcon("guardian knight")).toBe("/classes/guardian-knight.png");
+  });
+
+  it("falls back to the base class icon, and none without a class", () => {
+    expect(classIcon("Warrior Male")).toBe("/classes/warrior.png");
+    expect(classIcon("Martial Artist Female")).toBe("/classes/martial-artist.png");
+    expect(classIcon("Gunner Female")).toBe("/classes/gunner.png");
+    expect(classIcon("Something New")).toBe("/classes/warrior.png");
+    for (const g of ["warrior", "mage", "martial-artist", "assassin", "gunner", "specialist"]) expect(existsSync(`public/classes/${g}.png`)).toBe(true);
+    expect(classIcon("")).toBeNull();
+    expect(classIcon(undefined)).toBeNull();
+  });
+});

@@ -333,6 +333,9 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
             />
           ) : (
             <h2 className="charcard__name">
+              {classIcon(char.className) && (
+                <img className="charcard__class" src={classIcon(char.className)!} alt={char.className} title={char.className} width={20} height={20} />
+              )}
               <a
                 className="charname"
                 href={characterPageUrl(state.region ?? "NA", char.name)}
@@ -342,11 +345,6 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               >
                 {char.name}
               </a>
-              {classIcon(char.className) ? (
-                <img className="charcard__class" src={classIcon(char.className)!} alt={char.className} title={char.className} width={20} height={20} />
-              ) : (
-                char.className && <span className="charcard__ilvl muted small">{char.className}</span>
-              )}
               {!!char.ilvl && <span className="charcard__ilvl muted small" title="Item level">{char.ilvl}</span>}
               <button className="friendcard__edit" onClick={() => setEditing(true)} aria-label={`Rename ${char.name}`} title="Rename">
                 <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
