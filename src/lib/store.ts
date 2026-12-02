@@ -5,7 +5,7 @@ import { load, save } from "./storage";
  * Small app-wide store for user data that is saved locally and, when signed in,
  * synced to the account. Keys map 1:1 to localStorage keys.
  */
-export const SYNC_KEYS = { planner: "lah.planner", builds: "lah.builds", groups: "lah.groups", notepad: "lah.notepad", friendNames: "lah.friendNames" } as const;
+export const SYNC_KEYS = { planner: "lah.planner", builds: "lah.builds", groups: "lah.groups", notepad: "lah.notepad", friendNames: "lah.friendNames", savedLogs: "lah.savedLogs" } as const;
 export type SyncKey = keyof typeof SYNC_KEYS;
 export type UserData = Partial<Record<SyncKey, unknown>>;
 
