@@ -224,9 +224,9 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
             type="button"
             aria-pressed={normalized}
             onClick={() => toggle(true)}
-            title="Normalised for party buffs (DPS only; supports keep their normal percentile)"
+            title="Normalized for party buffs (DPS only; supports keep their normal percentile)"
           >
-            Normalised
+            Normalized
           </button>
         </div>
       </div>
@@ -246,7 +246,7 @@ function RecentLogs({ logs, now }: { logs: NamedLog[] | null; now: Date }) {
           {logs.map((l) => {
             const { raid, gate } = describeLog(l);
             const supportPerf = l.support && l.buffs?.length;
-            // Like lostark.bible: supports have no normalised percentile, so they keep the normal one.
+            // Like lostark.bible: supports have no normalized percentile, so they keep the normal one.
             const parse = normalized && !l.support ? l.normalizedPercentile : l.percentile;
             return (
               <div key={`${l.name}:${l.timestamp}:${l.boss}`} className="homelogs__row" role="row">
