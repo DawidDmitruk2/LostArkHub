@@ -63,6 +63,17 @@ const text = (s: string | undefined) => decode((s ?? "").replace(/<[^>]*>/g, " "
 /** Titles of the channel's broadcasts, e.g. "[LIVE] 로스트아크 On Air l 2026.11.20 19:00". */
 export const isLivestream = (title: string) => /\blive\b|on\s*air|라이브|생방송|로아온|loa\s*on/i.test(title);
 
+/**
+ * The LOA ON broadcast in the channel feed: a video titled "로아온" / "LOA ON" published from a week before the show on.
+ * (Plain "로스트아크 On Air" streams don't match.)
+ */
+export function findLoaonVideo(videos: Pick<Video, "title" | "url" | "published">[], start: number): string | null {
+  const hit = videos
+    .filter((v) => /로아온|\bloa\s*-?\s*on\b/i.test(v.title) && Date.parse(v.published) >= start - 7 * 86_400_000)
+    .sort((a, b) => Date.parse(a.published) - Date.parse(b.published))[0];
+  return hit?.url ?? null;
+}
+
 /** Parse a YouTube channel Atom feed. */
 export function parseYouTubeFeed(xml: string): Video[] {
   return xml
