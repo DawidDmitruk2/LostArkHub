@@ -58,6 +58,10 @@ button { font: inherit; color: inherit; }
 .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
 .error { color: var(--red); font-size: 0.88rem; width: 100%; }
 
+/* No visible scrollbars anywhere (scrolling still works). */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
 /* ---------- Top bar & tabs ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 10;
@@ -193,7 +197,11 @@ main > .page { flex: 0 0 auto; }
 /* ---------- Home ---------- */
 main > .page--home { flex: 1 0 auto; gap: 0; }
 /* The hero fills the first screen; the latest clears sit just below the fold. */
-.home__hero { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 36px; min-height: calc(100svh - 64px - 96px); }
+/* Fills the screen below the 64px top bar and main's 40px top padding; the content is centred and the
+   "Recent clears" hint sits on the bottom edge of the screen. */
+.home__hero { position: relative; display: flex; flex-direction: column; gap: 36px; min-height: calc(100svh - 64px - 40px); }
+.home__hero > .page__head { margin-top: auto; }
+.home__hero > .homeroster { margin-bottom: auto; }
 
 /* Server status, top right of the home page. */
 .serverstatus {
@@ -210,7 +218,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 
 /* "Recent clears" hint at the bottom of the first screen. */
 .home__scrollhint {
-  align-self: center; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; margin-top: -12px;
+  align-self: center; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 14px;
   color: var(--muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6;
 }
 .home__scrollhint:hover { color: var(--text); opacity: 1; }
