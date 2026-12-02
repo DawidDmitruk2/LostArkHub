@@ -360,6 +360,9 @@ export interface GuideGateText {
 
 /** The editable text of one raid guide. Item levels, gold and minimum DPS stay in the site's data. */
 export interface GuideText {
+  /** Monster type and elemental weakness, shown under the raid name. */
+  bossType?: string;
+  weakness?: string;
   general: string[];
   nightmareGeneral: string[];
   gates: GuideGateText[];
@@ -400,7 +403,11 @@ export function cleanGuideText(v: unknown): GuideText | null {
     }
     gates.push({ name: x.name.trim(), boss: x.boss.trim(), hard, nightmare });
   }
-  return { general, nightmareGeneral, gates };
+  const short = (x: unknown) => (x === undefined ? "" : typeof x === "string" && x.length <= 40 ? x.trim() : null);
+  const bossType = short(t.bossType);
+  const weakness = short(t.weakness);
+  if (bossType === null || weakness === null) return null;
+  return { ...(bossType ? { bossType } : {}), ...(weakness ? { weakness } : {}), general, nightmareGeneral, gates };
 }
 
 /**

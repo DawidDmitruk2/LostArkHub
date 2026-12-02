@@ -17,48 +17,17 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
 
 ## What's inside
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>⏳ Home: reset timers</h3>
-      Live countdowns to the <b>daily</b> (10:00 UTC) and <b>weekly</b> (Wednesday) reset for NA &amp; EU, shown in your own timezone, plus a quick look at your roster.
-    </td>
-    <td width="50%" valign="top">
-      <h3>✅ Planner: raid checklist</h3>
-      Tick off raids gate by gate for every character on your roster, or <b>sync clears from public lostark.bible logs</b>. Track <b>gold per raid, per character and for the whole roster</b>, split into bound and unbound gold, and pick which 3 raids pay gold. Add your own weekly or daily activities. Everything <b>clears itself at reset</b>.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>⚔️ Raids: newest raid guides</h3>
-      <b>Belgardin</b>, <b>Horizon Cathedral</b> and <b>Serca</b>. Read the Hard guide gate by gate, then flip to <b>Nightmare</b> to see exactly what changes.
-    </td>
-    <td width="50%" valign="top">
-      <h3>🛡️ Builds: every class</h3>
-      All 30 classes grouped by archetype, each linking straight to its <b>Lost Ark Nexus</b> community guide. You can also save links to your own builds.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>📰 News: straight from the source</h3>
-      The latest posts from <b>playlostark.com</b>, plus tabs for the latest <b>Korean livestreams</b>, short <b>TL;DR</b> notes and <b>balance patches</b>.
-    </td>
-    <td width="50%" valign="top">
-      <h3>🔐 Sign in with Google or Discord</h3>
-      Optional. Sign in once and your <b>characters, planner progress and saved builds</b> sync between your PC, laptop and phone.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>👥 Friends</h3>
-      Swap friend codes and see which raids your friends still have left this week.
-    </td>
-    <td width="50%" valign="top">
-      <h3>📚 Guides &amp; extras</h3>
-      System guides from <b>Lost Ark Nexus</b>, a <b>raid group planner</b> for 4- and 8-player groups and a personal notepad.
-    </td>
-  </tr>
-</table>
+| | Feature | What it does |
+|:-:|---|---|
+| ⏳ | **Home** | Live countdowns to the daily and weekly reset (NA & EU) in your timezone, plus a quick look at your roster. |
+| ✅ | **Planner** | Weekly checklist per character, gate by gate. Syncs clears from public lostark.bible logs, tracks gold per raid, character and roster, and lets you pick your 3 gold raids. Raids and activities stay put at reset; only the ticks clear. |
+| ⚔️ | **Raid guides** | Belgardin, Horizon Cathedral and Serca: the Hard guide gate by gate, then exactly what Nightmare changes. Item level, gold, boss type and weakness up top. |
+| 👥 | **Raid groups** | Plan 4- and 8-player groups from your roster and friends, and share them by link. |
+| 🛡️ | **Builds** | All classes grouped by archetype, linking to Lost Ark Nexus guides, plus your own saved builds. |
+| 📚 | **Guides** | System guides from Lost Ark Nexus, gathered in one place. |
+| 📰 | **News** | playlostark.com posts, Korean livestreams (with live and upcoming streams highlighted), TL;DR notes and balance patches. |
+| 📝 | **Notepad** | Personal notes; `[text](https://…)` turns into a gold link you can click. |
+| 🔐 | **Sign in** | Optional Google or Discord sign-in syncs your characters, planner and builds across devices. Swap friend codes to see what your friends have left this week. |
 
 ## Screens
 

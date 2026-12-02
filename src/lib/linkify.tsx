@@ -50,3 +50,28 @@ export function linkify(text: string): ReactNode[] {
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
+
+export type NoteSegment = { at: number; text: string } | { at: number; text: string; label: string; url: string };
+
+/**
+ * Splits note text into plain runs and links, each with its position in the text. `[label](https://…)` becomes a link
+ * shown as its label; bare URLs are links shown as written. `text` is always the exact source slice.
+ */
+export function noteSegments(text: string): NoteSegment[] {
+  const links: { at: number; text: string; label: string; url: string }[] = [];
+  const rest = text.replace(NAMED_RE, (m, label: string, url: string, at: number) => {
+    links.push({ at, text: m, label: label.trim() || shortUrl(url), url });
+    return " ".repeat(m.length);
+  });
+  for (const m of rest.matchAll(URL_RE)) links.push({ at: m.index ?? 0, text: m[0], label: m[0], url: m[0] });
+  links.sort((a, b) => a.at - b.at);
+  const out: NoteSegment[] = [];
+  let last = 0;
+  for (const l of links) {
+    if (l.at > last) out.push({ at: last, text: text.slice(last, l.at) });
+    out.push(l);
+    last = l.at + l.text.length;
+  }
+  if (last < text.length) out.push({ at: last, text: text.slice(last) });
+  return out;
+}

@@ -78,15 +78,19 @@ export function clearModesSince(logs: LogEntry[], since: number): Record<string,
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.difficulty]));
 }
 
+/** Error for a character whose lostark.bible logs aren't public (the planner explains how to fix it). */
+export const LOGS_PRIVATE = "Logs are private";
+
 /** Parse a `/character/<region>/<name>/logs/__data.json` response. */
 export function parseLogs(body: unknown): { logs: LogEntry[] } | { redirect: string } | { error: string } {
   const b = body as { type?: string; location?: string; nodes?: ({ data?: unknown[] } | null)[] };
   if (b?.type === "redirect" && typeof b.location === "string") return { redirect: b.location };
-  for (const node of b?.nodes ?? []) {
-    if (!Array.isArray(node?.data)) continue;
-    const root = hydrate(node.data) as { logs?: unknown; logsEnabled?: unknown; isPublic?: unknown } | undefined;
+  const roots = (b?.nodes ?? []).map((node) => (Array.isArray(node?.data) ? (hydrate(node.data) as Record<string, unknown> | undefined) : undefined));
+  // lostark.bible shows "Logs for this character are not public" when logs are switched off or the character has no header.
+  const noHeader = roots.some((r) => r && "header" in r && !r.header);
+  for (const root of roots as ({ logs?: unknown; logsEnabled?: unknown; isPublic?: unknown } | undefined)[]) {
     if (!root || !("logs" in root)) continue;
-    if (root.logsEnabled === false || root.isPublic === false) return { error: "Logs are private" };
+    if (root.logsEnabled === false || root.isPublic === false || noHeader) return { error: LOGS_PRIVATE };
     const list = Array.isArray(root.logs) ? root.logs : [];
     const logs = list
       .filter((l): l is { boss: string; difficulty: string; timestamp: number } => !!l && typeof l.boss === "string")

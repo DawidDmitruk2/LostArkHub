@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import snapshot from "../data/news-snapshot.json";
-import { KR_YOUTUBE_STREAMS, MAXROLL_NEWS, type BalancePatch, type FeedPayload, type Video } from "../lib/feeds";
+import { KR_YOUTUBE_STREAMS, MAXROLL_NEWS, type BalancePatch, type FeedPayload, type LiveStream, type Video } from "../lib/feeds";
+import { formatDuration } from "../lib/resets";
+import { useNow } from "../lib/useNow";
 import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
 import { Tldr } from "./Tldr";
@@ -117,10 +119,51 @@ function useFeed<T>(path: string) {
 
 const fmtDateTime = (iso: string) => (iso ? dateFmt.format(new Date(iso)) : "");
 
+const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Banner for a stream that is on air now or scheduled to start, from /api/streams/live. */
+function LiveBanner() {
+  const { items } = useFeed<LiveStream>("/api/streams/live");
+  const now = useNow();
+  if (!items?.length) return null;
+  return (
+    <div className="livebanners">
+      {items.map((s) => {
+        const start = s.start ? new Date(s.start) : null;
+        const until = start ? start.getTime() - now.getTime() : 0;
+        return (
+          <a key={s.id} className={`livebanner livebanner--${s.state}`} href={s.url} target="_blank" rel="noopener noreferrer">
+            <img src={s.thumbnail} alt="" className="livebanner__img" />
+            <span className="livebanner__body">
+              <span className="livebanner__tag">
+                {s.state === "live" ? (
+                  <>
+                    <span className="livebanner__dot" aria-hidden="true" /> Live now
+                  </>
+                ) : (
+                  "Upcoming stream"
+                )}
+              </span>
+              <strong className="livebanner__title">{s.title}</strong>
+              <span className="livebanner__when muted small">
+                {s.state === "live"
+                  ? start && `Started ${whenFmt.format(start)}`
+                  : start && `${whenFmt.format(start)}${until > 0 ? ` · starts in ${formatDuration(until)}` : " · starting soon"}`}
+              </span>
+            </span>
+            <span className="livebanner__cta">{s.state === "live" ? "Watch ↗" : "Open ↗"}</span>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
 function KoreaLive() {
   const { items, error } = useFeed<Video>("/api/streams");
   return (
     <>
+      <LiveBanner />
       <p className="muted news__lead">
         Broadcasts from the official Korean{" "}
         <a href={KR_YOUTUBE_STREAMS} target="_blank" rel="noopener noreferrer">

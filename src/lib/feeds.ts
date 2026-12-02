@@ -165,3 +165,55 @@ export function mergeBalance(maxroll: BalancePatch[], korean: Notice[]): Balance
   }
   return out;
 }
+
+/** A broadcast that is on air now, or scheduled to start. */
+export interface LiveStream {
+  id: string;
+  title: string;
+  url: string;
+  thumbnail: string;
+  state: "live" | "upcoming";
+  /** ISO time it started (live) or is scheduled to start (upcoming). */
+  start: string;
+}
+
+/** Video ids on the channel's /streams tab, in page order (newest and scheduled first), without repeats. */
+export function parseStreamsPageIds(html: string, limit = 3): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/"videoId":"([\w-]{11})"/g)) {
+    if (!out.includes(m[1])) out.push(m[1]);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Live state of one YouTube watch page: on air now, scheduled for later, or neither (null).
+ * Reads `liveBroadcastDetails` (isLiveNow, startTimestamp, endTimestamp) from the page data.
+ */
+export function parseLiveDetails(html: string, id: string, now = Date.now()): LiveStream | null {
+  const raw = /"liveBroadcastDetails":(\{[^}]*\})/.exec(html)?.[1];
+  if (!raw) return null;
+  let d: { isLiveNow?: boolean; startTimestamp?: string; endTimestamp?: string };
+  try {
+    d = JSON.parse(raw) as typeof d;
+  } catch {
+    return null;
+  }
+  if (d.endTimestamp) return null;
+  const start = d.startTimestamp ? new Date(d.startTimestamp) : null;
+  const upcoming = /"isUpcoming":true/.test(html) || (!!start && start.getTime() > now);
+  const state = d.isLiveNow ? "live" : upcoming ? "upcoming" : null;
+  if (!state) return null;
+  // A schedule left in the past for over a day is a stream that never happened.
+  if (state === "upcoming" && start && start.getTime() < now - 86_400_000) return null;
+  const title = text(/<meta name="title" content="([^"]*)"/.exec(html)?.[1]) || text(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1]).replace(/ - YouTube$/, "");
+  return {
+    id,
+    title,
+    url: `https://www.youtube.com/watch?v=${id}`,
+    thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    state,
+    start: start && !Number.isNaN(start.getTime()) ? start.toISOString() : "",
+  };
+}
