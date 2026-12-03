@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CLASSES, classIcon } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
@@ -82,8 +82,13 @@ function Row(props: {
   onRemove: () => void;
 }) {
   const complete = props.done.length >= props.gates;
+  const partial = !complete && props.done.length > 0;
+  const pct = props.gates > 0 ? Math.min(100, (props.done.length / props.gates) * 100) : 0;
   return (
-    <li className={`activity ${complete ? "is-complete" : ""}`}>
+    <li
+      className={`activity ${complete ? "is-complete" : ""} ${partial ? "is-partial" : ""}`}
+      style={partial ? ({ "--progress": `${pct}%` } as CSSProperties) : undefined}
+    >
       <div className="activity__top">
         <button
           className="activity__check"
