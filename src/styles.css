@@ -379,11 +379,15 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .activity__top { display: flex; align-items: center; gap: 9px; }
 .activity:hover { border-color: var(--border-strong); }
 .activity.is-complete { background: var(--green-soft); border-color: rgb(95 208 138 / 0.3); }
-.activity.is-partial {
-  background:
-    linear-gradient(to right, rgb(95 208 138 / 0.07) var(--progress, 0%), transparent var(--progress, 0%)),
-    rgb(0 0 0 / 0.22);
+/* Faint green fill showing the share of gates cleared; clip-path animates as gates are ticked. */
+.activity { isolation: isolate; }
+.activity::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: inherit; background: rgb(95 208 138 / 0.07);
+  clip-path: inset(0 calc(100% - var(--progress, 0%)) 0 0);
+  transition: clip-path 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
+@media (prefers-reduced-motion: reduce) { .activity::before { transition: none; } }
 .activity__check {
   width: 22px; height: 22px; padding: 0; flex: none; display: grid; place-items: center; cursor: pointer;
   border-radius: 50%; border: 2px solid var(--border-strong); background: transparent; color: transparent;

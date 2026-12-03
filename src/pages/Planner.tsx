@@ -82,13 +82,9 @@ function Row(props: {
   onRemove: () => void;
 }) {
   const complete = props.done.length >= props.gates;
-  const partial = !complete && props.done.length > 0;
   const pct = props.gates > 0 ? Math.min(100, (props.done.length / props.gates) * 100) : 0;
   return (
-    <li
-      className={`activity ${complete ? "is-complete" : ""} ${partial ? "is-partial" : ""}`}
-      style={partial ? ({ "--progress": `${pct}%` } as CSSProperties) : undefined}
-    >
+    <li className={`activity ${complete ? "is-complete" : ""}`} style={{ "--progress": `${pct}%` } as CSSProperties}>
       <div className="activity__top">
         <button
           className="activity__check"
