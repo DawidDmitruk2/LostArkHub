@@ -221,11 +221,11 @@ const CLIENT_TIMEOUT_MS = 30_000;
  * Browser side: the roster's logs from /api/logs, with a time limit and one retry, so a slow or stuck
  * request (lostark.bible is often slow right after a clear is uploaded) can't leave the page loading forever.
  */
-export async function fetchRosterLogs(region: RosterRegion, names: string[]): Promise<LogsPayload> {
+export async function fetchRosterLogs(region: RosterRegion, names: string[], fresh = false): Promise<LogsPayload> {
   const url = `/api/logs?region=${region}&names=${encodeURIComponent(names.join(","))}`;
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS), ...(attempt > 0 ? { cache: "no-store" as const } : {}) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS), ...(fresh || attempt > 0 ? { cache: "no-store" as const } : {}) });
       const body = (await res.json()) as LogsPayload | { error: string; blocked?: boolean };
       if (!res.ok || "error" in body) {
         const blocked = "blocked" in body && body.blocked;

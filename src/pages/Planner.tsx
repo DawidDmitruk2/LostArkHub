@@ -737,6 +737,8 @@ function RosterImport(props: {
 
 const AUTO_SYNC_KEY = LOG_SYNC_KEY;
 const AUTO_SYNC_EVERY = 10 * 60_000;
+/** Whether this page load has checked the logs yet: a refresh (a new page load) always checks. */
+let syncedThisLoad = false;
 
 type SyncStatus = { loading?: boolean; message?: string; error?: string; misses?: string[]; hidden?: string[]; noLogs?: boolean };
 
@@ -753,13 +755,13 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
   const busy = useRef(false);
 
   const run = useCallback(
-    async (quiet = false) => {
+    async (quiet = false, fresh = false) => {
       if (busy.current || !namesKey) return;
       busy.current = true;
       setStatus({ loading: true });
       try {
         sessionStorage.setItem(AUTO_SYNC_KEY, String(Date.now()));
-        const body = await fetchRosterLogs(region, names);
+        const body = await fetchRosterLogs(region, names, fresh || !quiet);
         const since = currentPeriods(new Date()).weekly;
         let misses: string[] = [];
         let hidden: string[] = [];
@@ -807,9 +809,15 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
     [namesKey, region, setState],
   );
 
-  // Check the logs quietly when the planner opens (at most every 10 minutes), once a region is known.
+  // Check the logs quietly when the planner opens, once a region is known: always on a page load or refresh,
+  // and at most every 10 minutes when coming back to the planner from another page of the site.
   useEffect(() => {
     if (!state.region || !namesKey) return;
+    if (!syncedThisLoad) {
+      syncedThisLoad = true;
+      void run(true, true);
+      return;
+    }
     const last = Number(sessionStorage.getItem(AUTO_SYNC_KEY) ?? 0);
     if (Date.now() - last > AUTO_SYNC_EVERY) void run(true);
   }, [state.region, namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
