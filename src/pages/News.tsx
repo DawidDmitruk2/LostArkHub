@@ -32,16 +32,21 @@ function NewsCard({ item, featured }: { item: NewsItem; featured?: boolean }) {
   );
 }
 
+/** Whether this page load has fetched the news yet: a refresh (a new page load) always checks for new posts. */
+let checkedThisLoad = false;
+
 function useOfficialNews() {
   const [data, setData] = useState<NewsPayload>(snapshot as NewsPayload);
   const [status, setStatus] = useState<Status>("loading");
 
   useEffect(() => {
     const ctrl = new AbortController();
-    fetch("/api/news", { signal: ctrl.signal })
+    const fresh = !checkedThisLoad;
+    fetch(fresh ? "/api/news?fresh=1" : "/api/news", { signal: ctrl.signal, ...(fresh ? { cache: "no-store" as const } : {}) })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: NewsPayload) => {
         if (!Array.isArray(d.items) || d.items.length === 0) throw new Error("empty");
+        checkedThisLoad = true;
         setData(d);
         setStatus("live");
       })
