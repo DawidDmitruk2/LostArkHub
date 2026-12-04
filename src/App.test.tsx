@@ -91,8 +91,10 @@ describe("routing", () => {
     expect(html).not.toMatch(/reddit\.com|youtube\.com/);
   });
 
-  it("news renders the bundled items before the live fetch", () => {
-    expect(render("/news")).toContain("playlostark.com/en-us/news/articles/");
+  it("news shows a loading message until the live fetch arrives", () => {
+    const html = render("/news");
+    expect(html).toContain("Loading news…");
+    expect(html).not.toContain("playlostark.com/en-us/news/articles/");
   });
 
   it("shared raid group links open a read-only page", () => {
