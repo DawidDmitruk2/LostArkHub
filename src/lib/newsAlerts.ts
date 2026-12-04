@@ -16,7 +16,7 @@ export type NewsSection = (typeof NEWS_SECTIONS)[number];
  * Test switch: site admins (ADMIN_EMAILS) see every dot on each page load, cleared the normal way by visiting News.
  * Set to false to turn the test off.
  */
-export const TEST_DOTS_FOR_ADMINS = true;
+export const TEST_DOTS_FOR_ADMINS = false;
 
 const TAB_SEEN_KEY = "lah.newsSeen";
 const NAV_SEEN_KEY = "lah.newsSeen.nav";
