@@ -665,11 +665,6 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 /* ---------- Planner: logs sync ---------- */
 .logsync { display: flex; flex-direction: column; gap: 6px; margin-left: auto; align-items: flex-end; }
 .logsync__controls { display: flex; gap: 6px; }
-.logsync select {
-  background: rgb(0 0 0 / 0.25); color: var(--text); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm); padding: 0 10px; font: inherit; font-size: 0.88rem;
-}
-.logsync select option { background: var(--surface-solid); }
 .logsync__status { color: var(--green); text-align: right; max-width: 420px; }
 .logsync__status.is-error { color: var(--red); }
 .logsync__status { display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; line-height: 1.35; }

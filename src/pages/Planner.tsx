@@ -17,6 +17,8 @@ import {
   goldRaidCount,
   GOLD_RAIDS,
   importCharacters,
+  regionOf,
+  setDefaultRegion,
   loadPlanner,
   newCharacter,
   progressKey,
@@ -41,7 +43,7 @@ import {
 } from "../lib/planner";
 import { CoinIcon, CombatPowerValue, GoldRatio, fmtG, goldTotal } from "../components/Gold";
 import { RoleToggle } from "../components/RoleToggle";
-import { LOG_SYNC_KEY, fetchRosterLogs, rosterClears } from "../lib/logs";
+import { LOG_SYNC_KEY, fetchCharacterLogs, rosterClears } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, characterPageUrl, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
@@ -339,7 +341,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               )}
               <a
                 className="charname"
-                href={characterPageUrl(state.region ?? "NA", char.name)}
+                href={characterPageUrl(regionOf(state, char), char.name)}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Open ${char.name} on lostark.bible`}
@@ -494,6 +496,7 @@ function NewCharacterForm(props: { region?: RosterRegion; onAdd: (info: NewChara
         if (!typed) return;
         props.onAdd({
           name: typed,
+          region,
           ...(cls ? { className: cls } : {}),
           ...(n > 0 ? { ilvl: n } : {}),
           ...(found?.combatPower && found.className === cls ? { combatPower: found.combatPower } : {}),
@@ -748,10 +751,11 @@ const LOGS_HELP =
 
 /** Reads every character's public lostark.bible logs and ticks off gates cleared since the weekly reset. */
 function LogSync({ state, setState }: { state: PlannerState; setState: SetState }) {
-  const [region, setRegion] = useState<RosterRegion>(state.region ?? "NA");
   const [status, setStatus] = useState<SyncStatus>({});
-  const names = state.characters.map((c) => c.name);
-  const namesKey = names.join(",");
+  const chars = state.characters.map((c) => ({ name: c.name, region: regionOf(state, c) }));
+  // Region and name of every character: syncing again when either changes.
+  const namesKey = chars.map((c) => `${c.region}:${c.name}`).join(",");
+  const regionByName = new Map(chars.map((c) => [c.name, c.region]));
   const busy = useRef(false);
 
   const run = useCallback(
@@ -761,7 +765,7 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
       setStatus({ loading: true });
       try {
         sessionStorage.setItem(AUTO_SYNC_KEY, String(Date.now()));
-        const body = await fetchRosterLogs(region, names, fresh || !quiet);
+        const results = await fetchCharacterLogs(chars, fresh || !quiet);
         const since = currentPeriods(new Date()).weekly;
         let misses: string[] = [];
         let hidden: string[] = [];
@@ -769,10 +773,10 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
         let added = 0;
         let raidsAdded = 0;
         setState((s) => {
-          const found = rosterClears(s, body.results, since);
+          const found = rosterClears(s, results, since);
           ({ misses, hidden, withLogs } = found);
           const { clears, modes } = found;
-          const out = applyClears({ ...s, region }, clears, modes);
+          const out = applyClears(s, clears, modes);
           added = out.added;
           raidsAdded = out.raidsAdded;
           return out.state;
@@ -806,13 +810,13 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
         busy.current = false;
       }
     },
-    [namesKey, region, setState],
+    [namesKey, setState],
   );
 
-  // Check the logs quietly when the planner opens, once a region is known: always on a page load or refresh,
+  // Check the logs quietly when the planner opens: always on a page load or refresh,
   // and at most every 10 minutes when coming back to the planner from another page of the site.
   useEffect(() => {
-    if (!state.region || !namesKey) return;
+    if (!namesKey) return;
     if (!syncedThisLoad) {
       syncedThisLoad = true;
       void run(true, true);
@@ -820,19 +824,12 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
     }
     const last = Number(sessionStorage.getItem(AUTO_SYNC_KEY) ?? 0);
     if (Date.now() - last > AUTO_SYNC_EVERY) void run(true);
-  }, [state.region, namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [namesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (names.length === 0) return null;
+  if (chars.length === 0) return null;
   return (
     <div className="logsync">
       <div className="logsync__controls">
-        <select value={region} onChange={(e) => setRegion(e.target.value as RosterRegion)} aria-label="lostark.bible region">
-          {ROSTER_REGIONS.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
         <button className="btn btn--ghost" onClick={() => void run()} disabled={status.loading} title="Tick off gates found in public lostark.bible logs">
           {status.loading ? "Reading logs…" : "↻ Sync from logs"}
         </button>
@@ -850,7 +847,7 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
           )}
           {status.misses && (
             <p className="muted">
-              Not found on {region}: {status.misses.join(", ")}
+              Not found on lostark.bible: {status.misses.map((n) => `${n} (${regionByName.get(n) ?? "?"})`).join(", ")}
             </p>
           )}
           {status.noLogs && !status.hidden && (
@@ -939,7 +936,7 @@ export function Planner() {
           region={state.region}
           onClose={() => setPanel("none")}
           onAdd={({ name, ...info }) => {
-            setState((s) => addCharacter(s, newCharacter(uid(), name, info)));
+            setState((s) => addCharacter(info.region ? setDefaultRegion(s, info.region) : s, newCharacter(uid(), name, info)));
             setPanel("none");
           }}
         />
@@ -950,7 +947,7 @@ export function Planner() {
           region={state.region}
           onClose={() => setPanel("none")}
           onImport={(members, region) => {
-            setState((s) => ({ ...importCharacters(s, members, uid), region }));
+            setState((s) => importCharacters(setDefaultRegion(s, region), members, uid, region));
             setPanel("none");
           }}
         />

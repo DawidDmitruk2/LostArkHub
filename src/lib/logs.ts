@@ -245,6 +245,25 @@ export async function fetchRosterLogs(region: RosterRegion, names: string[], fre
   }
 }
 
+/**
+ * Browser side: logs for characters that may play on different regions, one /api/logs call per region,
+ * merged into one result keyed by name. A region whose call fails marks only its own characters with the error;
+ * the call throws only when every region failed.
+ */
+export async function fetchCharacterLogs(chars: { name: string; region: RosterRegion }[], fresh = false): Promise<LogsPayload["results"]> {
+  const byRegion = new Map<RosterRegion, string[]>();
+  for (const c of chars) byRegion.set(c.region, [...(byRegion.get(c.region) ?? []), c.name]);
+  const groups = [...byRegion];
+  const settled = await Promise.allSettled(groups.map(([region, names]) => fetchRosterLogs(region, names, fresh)));
+  if (settled.every((s) => s.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
+  const results: LogsPayload["results"] = {};
+  settled.forEach((s, i) => {
+    if (s.status === "fulfilled") Object.assign(results, s.value.results);
+    else for (const n of groups[i][1]) results[n] = { error: s.reason instanceof Error ? s.reason.message : "Lookup failed" };
+  });
+  return results;
+}
+
 /** Per-character gate clears and difficulties since `since`, keyed by planner character id. */
 export function rosterClears(state: Pick<PlannerState, "characters">, results: LogsPayload["results"], since: number) {
   const byName = new Map(Object.entries(results).map(([n, r]) => [n.toLowerCase(), r]));
