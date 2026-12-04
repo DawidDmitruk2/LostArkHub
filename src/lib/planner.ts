@@ -1,5 +1,8 @@
 import { PLANNER_RAIDS, modeGold, raidById } from "../data/plannerRaids";
 
+/** lostark.bible region (same values as ROSTER_REGIONS in roster.ts). */
+export type Region = "NA" | "CE";
+
 export type ResetKind = "weekly" | "daily";
 
 /** A user-added activity. `gates` is optional: without it the activity is a single checkbox. */
@@ -38,6 +41,8 @@ export interface Character {
   role?: Role;
   /** Best combat power per role, read from lostark.bible for support-capable classes. */
   cpByRole?: { dps?: number; support?: number };
+  /** lostark.bible region the character plays on, used for its logs and page link. */
+  region?: Region;
   /** Filled in when imported from a lostark.bible roster or typed in by hand. */
   className?: string;
   ilvl?: number;
@@ -53,8 +58,23 @@ export interface PlannerState {
   done: Record<string, number[]>;
   /** Start timestamps of the reset periods `done` belongs to. */
   periods: { daily: number; weekly: number };
-  /** lostark.bible region of the roster, used to read clear logs. */
-  region?: "NA" | "CE";
+  /**
+   * Region last picked when adding or importing characters: the forms' default, and the region of
+   * characters saved before each character had its own.
+   */
+  region?: Region;
+}
+
+/** The lostark.bible region a character's logs and page are read from. */
+export const regionOf = (state: Pick<PlannerState, "region">, c: Pick<Character, "region">): Region => c.region ?? state.region ?? "NA";
+
+/**
+ * Make `region` the default for new characters. Characters without a region of their own first get the one
+ * they were read from until now, so changing the default never moves them to another region.
+ */
+export function setDefaultRegion(state: PlannerState, region: Region): PlannerState {
+  const characters = state.characters.map((c) => (c.region ? c : { ...c, region: regionOf(state, c) }));
+  return { ...state, characters, region };
 }
 
 export const progressKey = (charId: string, itemId: string) => `${charId}:${itemId}`;
@@ -83,6 +103,7 @@ export function pickRaids(ilvl: number | undefined): RaidSlot[] {
 }
 
 export interface CharacterInfo {
+  region?: Region;
   className?: string;
   ilvl?: number;
   combatPower?: CombatPower;
@@ -121,6 +142,7 @@ export function newCharacter(id: string, name: string, info: CharacterInfo = {})
   return {
     id,
     name: name.trim(),
+    ...(info.region ? { region: info.region } : {}),
     ...(info.className ? { className: info.className } : {}),
     ...(ilvl ? { ilvl } : {}),
     ...(info.combatPower ? { combatPower: info.combatPower } : {}),
@@ -297,13 +319,14 @@ export function addCharacter(state: PlannerState, char: Character): PlannerState
 }
 
 /**
- * Add imported roster characters (with raids picked from their item level). Characters already in
- * the planner (same name, any case) only get their class and item level refreshed.
+ * Add imported roster characters (with raids picked from their item level), on `region` when given.
+ * Characters already in the planner (same name, any case) only get their region, class and item level refreshed.
  */
 export function importCharacters(
   state: PlannerState,
   incoming: { name: string; className: string; ilvl: number; combatPower?: CombatPower; cpByRole?: { dps?: number; support?: number }; role?: Role }[],
   makeId: () => string,
+  region?: Region,
 ): PlannerState {
   let characters = [...state.characters];
   for (const m of incoming) {
@@ -311,6 +334,7 @@ export function importCharacters(
     if (i >= 0)
       characters[i] = {
         ...characters[i],
+        ...(region ? { region } : {}),
         ...(m.className ? { className: m.className } : {}),
         ...(m.combatPower ? { combatPower: m.combatPower } : {}),
         ...(m.cpByRole ? { cpByRole: m.cpByRole } : {}),
@@ -318,7 +342,7 @@ export function importCharacters(
         ...(!characters[i].role && m.role && canSwitchRole(m.className || characters[i].className) ? { role: m.role } : {}),
         ilvl: Math.floor(m.ilvl),
       };
-    else characters = [...characters, newCharacter(makeId(), m.name, m)];
+    else characters = [...characters, newCharacter(makeId(), m.name, { ...m, ...(region ? { region } : {}) })];
   }
   return { ...state, characters };
 }

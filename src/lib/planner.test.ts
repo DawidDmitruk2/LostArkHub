@@ -5,6 +5,8 @@ import {
   addRaid,
   defaultState,
   importCharacters,
+  regionOf,
+  setDefaultRegion,
   loadPlanner,
   newCharacter,
   pickRaids,
@@ -138,6 +140,26 @@ describe("importCharacters", () => {
     expect(s.characters).toHaveLength(1);
     expect(s.characters[0]).toMatchObject({ id: "c1", className: "Gunslinger", ilvl: 1805 });
     expect(s.characters[0].raids.map((r) => r.raidId)).toEqual(["kazeros", "cathedral", "serca"]);
+  });
+
+  it("stores the region on new and refreshed characters", () => {
+    const s = importCharacters(withChar(), [{ name: "main", className: "Bard", ilvl: 1740 }, { name: "Euro", className: "Bard", ilvl: 1740 }], id, "CE");
+    expect(s.characters.map((c) => c.region)).toEqual(["CE", "CE"]);
+  });
+});
+
+describe("regions", () => {
+  it("reads a character's own region, else the planner default, else NA", () => {
+    expect(regionOf({}, {})).toBe("NA");
+    expect(regionOf({ region: "CE" }, {})).toBe("CE");
+    expect(regionOf({ region: "CE" }, { region: "NA" })).toBe("NA");
+  });
+
+  it("changing the default region keeps older characters on the region they had", () => {
+    const old = { ...withChar(), region: "NA" as const };
+    const s = setDefaultRegion(old, "CE");
+    expect(s.region).toBe("CE");
+    expect(regionOf(s, s.characters[0])).toBe("NA");
   });
 });
 

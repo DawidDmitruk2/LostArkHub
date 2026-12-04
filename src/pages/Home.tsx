@@ -3,13 +3,13 @@ import { KR_YOUTUBE_STREAMS, findLoaonVideo, type FeedPayload, type Video } from
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
-import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, raidsLeft, rollover, rosterGold, type PlannerState } from "../lib/planner";
+import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, raidsLeft, regionOf, rollover, rosterGold, type PlannerState } from "../lib/planner";
 import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { characterPageUrl } from "../lib/roster";
-import { LOG_SYNC_KEY, fetchRosterLogs, isPartial, latestAcross, latestLogsByName, logPageUrl, raidGateLabel, rosterClears,type NamedLog } from "../lib/logs";
+import { LOG_SYNC_KEY, fetchCharacterLogs, isPartial, latestAcross, latestLogsByName, logPageUrl, raidGateLabel, rosterClears,type NamedLog } from "../lib/logs";
 import { STATUS_REGIONS, type RegionStatus, type ServerStatusPayload, type StatusRegion } from "../lib/serverStatus";
 
 const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -210,16 +210,18 @@ type LogsByName = Record<string, NamedLog[]>;
 type RecentLogsState = { logs: LogsByName | null; error: string | null; retry: () => void };
 
 function useRecentLogs(state: PlannerState, setState: ReturnType<typeof usePlanner>[1]): RecentLogsState {
-  const region = state.region ?? "NA";
-  const names = state.characters.map((c) => c.name).filter(Boolean).slice(0, 40);
-  const key = `${region}:${names.join(",")}`;
+  const chars = state.characters
+    .filter((c) => c.name)
+    .slice(0, 40)
+    .map((c) => ({ name: c.name, region: regionOf(state, c) }));
+  const key = chars.map((c) => `${c.region}:${c.name}`).join(",");
   const [logs, setLogs] = useState<LogsByName | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setError(null);
-    if (names.length === 0) {
+    if (chars.length === 0) {
       setLogs({});
       return;
     }
@@ -236,12 +238,12 @@ function useRecentLogs(state: PlannerState, setState: ReturnType<typeof usePlann
     setLogs(null);
     (async () => {
       try {
-        const body = await fetchRosterLogs(region, names);
+        const results = await fetchCharacterLogs(chars);
         if (!alive) return;
         // Tick off gates cleared since the weekly reset, as the planner's log sync does.
         const since = lastWeeklyReset(new Date(), RESET_SCHEDULE).getTime();
         setState((s) => {
-          const { clears, modes } = rosterClears(s, body.results, since);
+          const { clears, modes } = rosterClears(s, results, since);
           return applyClears(s, clears, modes).state;
         });
         try {
@@ -249,10 +251,10 @@ function useRecentLogs(state: PlannerState, setState: ReturnType<typeof usePlann
         } catch {
           /* storage disabled */
         }
-        const latest: LogsByName = latestLogsByName(body.results, RECENT_LOGS);
+        const latest: LogsByName = latestLogsByName(results, RECENT_LOGS);
         // Don't keep a result where lostark.bible timed out for someone: the next visit should ask again.
         try {
-          if (isPartial(body.results)) sessionStorage.removeItem(LOGS_CACHE_KEY);
+          if (isPartial(results)) sessionStorage.removeItem(LOGS_CACHE_KEY);
           else sessionStorage.setItem(LOGS_CACHE_KEY, JSON.stringify({ key, at: Date.now(), logs: latest }));
         } catch {
           /* storage full or disabled */
@@ -559,7 +561,7 @@ function RosterSummary({ state }: { state: PlannerState }) {
             <li key={c.id} className={done ? "is-done" : ""}>
               <a
                 className="homeroster__name charname"
-                href={characterPageUrl(state.region ?? "NA", c.name)}
+                href={characterPageUrl(regionOf(state, c), c.name)}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Open ${c.name} on lostark.bible`}
