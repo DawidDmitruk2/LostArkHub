@@ -5,6 +5,7 @@ import { formatDuration } from "../lib/resets";
 import { useNow } from "../lib/useNow";
 import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
+import { load, save } from "../lib/storage";
 import { Tldr } from "./Tldr";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -35,8 +36,19 @@ function NewsCard({ item, featured }: { item: NewsItem; featured?: boolean }) {
 /** Whether this page load has fetched the news yet: a refresh (a new page load) always checks for new posts. */
 let checkedThisLoad = false;
 
+/** The last news list this browser fetched, so a refresh shows it right away instead of the older bundled list. */
+const NEWS_KEY = "lah.news";
+
+/** The newer of the saved list and the bundled snapshot. */
+function initialNews(): NewsPayload {
+  const saved = load<NewsPayload | null>(NEWS_KEY, null);
+  const bundled = snapshot as NewsPayload;
+  const ok = saved && Array.isArray(saved.items) && saved.items.length > 0 && typeof saved.fetchedAt === "string";
+  return ok && saved.fetchedAt > bundled.fetchedAt ? saved : bundled;
+}
+
 function useOfficialNews() {
-  const [data, setData] = useState<NewsPayload>(snapshot as NewsPayload);
+  const [data, setData] = useState<NewsPayload>(initialNews);
   const [status, setStatus] = useState<Status>("loading");
 
   useEffect(() => {
@@ -47,6 +59,7 @@ function useOfficialNews() {
       .then((d: NewsPayload) => {
         if (!Array.isArray(d.items) || d.items.length === 0) throw new Error("empty");
         checkedThisLoad = true;
+        save(NEWS_KEY, d);
         setData(d);
         setStatus("live");
       })
