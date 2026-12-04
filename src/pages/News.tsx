@@ -5,7 +5,6 @@ import { formatDuration } from "../lib/resets";
 import { useNow } from "../lib/useNow";
 import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
-import { load, save } from "../lib/storage";
 import { Tldr } from "./Tldr";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -36,19 +35,9 @@ function NewsCard({ item, featured }: { item: NewsItem; featured?: boolean }) {
 /** Whether this page load has fetched the news yet: a refresh (a new page load) always checks for new posts. */
 let checkedThisLoad = false;
 
-/** The last news list this browser fetched, so a refresh shows it right away instead of the older bundled list. */
-const NEWS_KEY = "lah.news";
-
-/** The newer of the saved list and the bundled snapshot. */
-function initialNews(): NewsPayload {
-  const saved = load<NewsPayload | null>(NEWS_KEY, null);
-  const bundled = snapshot as NewsPayload;
-  const ok = saved && Array.isArray(saved.items) && saved.items.length > 0 && typeof saved.fetchedAt === "string";
-  return ok && saved.fetchedAt > bundled.fetchedAt ? saved : bundled;
-}
-
+/** Shows "Loading news…" until the live list arrives; falls back to the bundled snapshot if it can't be fetched. */
 function useOfficialNews() {
-  const [data, setData] = useState<NewsPayload>(initialNews);
+  const [data, setData] = useState<NewsPayload | null>(null);
   const [status, setStatus] = useState<Status>("loading");
 
   useEffect(() => {
@@ -59,12 +48,13 @@ function useOfficialNews() {
       .then((d: NewsPayload) => {
         if (!Array.isArray(d.items) || d.items.length === 0) throw new Error("empty");
         checkedThisLoad = true;
-        save(NEWS_KEY, d);
         setData(d);
         setStatus("live");
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setStatus("fallback");
+        if (e?.name === "AbortError") return;
+        setData(snapshot as NewsPayload);
+        setStatus("fallback");
       });
     return () => ctrl.abort();
   }, []);
@@ -75,8 +65,9 @@ function useOfficialNews() {
 function OfficialNews() {
   const { data, status } = useOfficialNews();
   const [cat, setCat] = useState("All");
-  const cats = ["All", ...Array.from(new Set(data.items.map((i) => i.category).filter(Boolean)))];
-  const items = data.items.filter((i) => cat === "All" || i.category === cat);
+  const all = data?.items ?? [];
+  const cats = ["All", ...Array.from(new Set(all.map((i) => i.category).filter(Boolean)))];
+  const items = all.filter((i) => cat === "All" || i.category === cat);
   const [first, ...rest] = items;
 
   return (
@@ -87,9 +78,10 @@ function OfficialNews() {
           official Lost Ark site
         </a>
         .{" "}
-        {status === "loading" && "Checking for updates…"}
-        {status === "fallback" && `Couldn't reach the live feed; showing news saved on ${fmtDate(data.fetchedAt.slice(0, 10))}.`}
+        {status === "fallback" && data && `Couldn't reach the live feed; showing news saved on ${fmtDate(data.fetchedAt.slice(0, 10))}.`}
       </p>
+
+      {!data && <p className="empty">Loading news…</p>}
 
       {cats.length > 2 && (
         <div className="chips news__filters" role="group" aria-label="Filter by category">
@@ -101,7 +93,7 @@ function OfficialNews() {
         </div>
       )}
 
-      {first ? (
+      {!data ? null : first ? (
         <div className="newsgrid">
           <NewsCard item={first} featured />
           {rest.map((i) => (
