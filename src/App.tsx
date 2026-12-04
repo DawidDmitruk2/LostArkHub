@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Account } from "./components/Account";
 import { Starfield } from "./components/Starfield";
+import { useAuth } from "./lib/auth";
+import { useNewsDots, type NewsDots } from "./lib/newsAlerts";
 import { linkHandler, usePath } from "./lib/router";
 import { Builds } from "./pages/Builds";
 import { Friends } from "./pages/Friends";
@@ -33,15 +35,15 @@ const PAGE_TITLES: Record<string, string> = {
   ...Object.fromEntries(EXTRAS.map((e) => [e.path, e.label])),
 };
 
-function Page({ path }: { path: string }) {
+function Page({ path, dots }: { path: string; dots: NewsDots }) {
   if (path === "/") return <Home />;
   if (path === "/planner") return <Planner />;
   if (path === "/raids" || path.startsWith("/raids/")) return <Raids slug={path.split("/")[2]} />;
   if (path === "/builds") return <Builds />;
   if (path === "/guides") return <Guides />;
-  if (NEWS_PATHS.includes(path)) return <News path={path} />;
+  if (NEWS_PATHS.includes(path)) return <News path={path} dots={dots} />;
   // TL;DR used to live under Extras.
-  if (path === "/extras/tldr") return <News path="/news/tldr" />;
+  if (path === "/extras/tldr") return <News path="/news/tldr" dots={dots} />;
   if (path === "/friends") return <Friends />;
   if (path.startsWith("/share/")) return <Shared id={path.slice("/share/".length)} />;
   if (path === "/extras" || path === "/extras/groups") return <Groups />;
@@ -69,6 +71,10 @@ export default function App({ initialPath }: { initialPath?: string }) {
   const active = TABS.find((t) => (t.path === "/" ? path === "/" : path.startsWith(t.path)));
   const inExtras = path === "/extras" || path.startsWith("/extras/");
   const title = path.startsWith("/share/") ? "Shared raid groups" : PAGE_TITLES[path] ?? (active && active.path !== "/" ? active.label : inExtras ? EXTRAS[0].label : null);
+
+  const { user } = useAuth();
+  // Checks for new news on every page load; red dots on the News tab and its sections until they're visited.
+  const newsDots = useNewsDots(path, !!user?.admin);
 
   const [extrasOpen, setExtrasOpen] = useState(false);
   const extrasBox = useRef<HTMLDivElement>(null);
@@ -122,6 +128,7 @@ export default function App({ initialPath }: { initialPath?: string }) {
                 aria-current={active?.path === t.path ? "page" : undefined}
               >
                 {t.label}
+                {t.path === "/news" && newsDots.nav && <span className="newdot" role="img" aria-label="New news" />}
               </a>
             ))}
             <div className={`tabmenu ${extrasOpen ? "is-open" : ""}`} ref={extrasBox}>
@@ -163,7 +170,7 @@ export default function App({ initialPath }: { initialPath?: string }) {
       </header>
 
       <main className="wrap">
-        <Page path={path} />
+        <Page path={path} dots={newsDots} />
       </main>
 
       <footer className="footer">
