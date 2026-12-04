@@ -5,6 +5,7 @@ import { formatDuration } from "../lib/resets";
 import { useNow } from "../lib/useNow";
 import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
+import { loadOfficialNews, type NewsDots, type NewsSection } from "../lib/newsAlerts";
 import { Tldr } from "./Tldr";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -32,9 +33,6 @@ function NewsCard({ item, featured }: { item: NewsItem; featured?: boolean }) {
   );
 }
 
-/** Whether this page load has fetched the news yet: a refresh (a new page load) always checks for new posts. */
-let checkedThisLoad = false;
-
 /** Shows "Loading news…" until the live list arrives; falls back to the bundled snapshot if it can't be fetched. */
 function useOfficialNews() {
   const [data, setData] = useState<NewsPayload | null>(null);
@@ -42,12 +40,9 @@ function useOfficialNews() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    const fresh = !checkedThisLoad;
-    fetch(fresh ? "/api/news?fresh=1" : "/api/news", { signal: ctrl.signal, ...(fresh ? { cache: "no-store" as const } : {}) })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: NewsPayload) => {
-        if (!Array.isArray(d.items) || d.items.length === 0) throw new Error("empty");
-        checkedThisLoad = true;
+    // Shared with the new-news check that runs on every page load, so the list is fetched fresh once per load.
+    loadOfficialNews(ctrl.signal)
+      .then((d) => {
         setData(d);
         setStatus("live");
       })
@@ -276,7 +271,7 @@ const NEWS_TABS = [
 
 export const NEWS_PATHS = NEWS_TABS.map((t) => t.path);
 
-export function News({ path = "/news" }: { path?: string }) {
+export function News({ path = "/news", dots }: { path?: string; dots?: NewsDots }) {
   const tab = NEWS_TABS.find((t) => t.path === path) ?? NEWS_TABS[0];
   return (
     <section className={`page ${tab.path === "/news/tldr" ? "page--tldrtab" : ""}`}>
@@ -287,6 +282,7 @@ export function News({ path = "/news" }: { path?: string }) {
         {NEWS_TABS.map((t) => (
           <a key={t.path} href={t.path} onClick={linkHandler(t.path)} className="subtab" aria-current={t === tab ? "page" : undefined}>
             {t.label}
+            {dots?.tabs[t.path as NewsSection] && <span className="newdot" role="img" aria-label="New" />}
           </a>
         ))}
       </nav>

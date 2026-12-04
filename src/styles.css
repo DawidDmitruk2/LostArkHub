@@ -83,6 +83,12 @@ button { font: inherit; color: inherit; }
 }
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab[aria-current="page"] { color: #1a1405; background: var(--gold); font-weight: 600; }
+/* Red "new" dot in the top-right corner of the News tab and its section tabs. */
+.tab, .subtab { position: relative; }
+.newdot {
+  position: absolute; top: 1px; right: 1px; width: 8px; height: 8px; border-radius: 50%;
+  background: #e5484d; box-shadow: 0 0 0 2px var(--bg, #0b0d12); pointer-events: none;
+}
 
 /* ---------- Account ---------- */
 .account { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; }
