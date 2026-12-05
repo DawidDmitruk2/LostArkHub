@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import snapshot from "../data/news-snapshot.json";
 import { KR_YOUTUBE_STREAMS, MAXROLL_NEWS, type BalancePatch, type FeedPayload, type LiveStream, type Video } from "../lib/feeds";
 import { formatDuration } from "../lib/resets";
@@ -106,6 +106,13 @@ function TldrEditor({
   );
 }
 
+/** How long a TL;DR panel takes to close; matches the .newstldr__drawer transition in styles.css. */
+const DRAWER_MS = 420;
+/** Newest posts shown: one big featured card and six below it. */
+const MAX_NEWS = 7;
+
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** Keeps the drawer mounted while it animates closed, and flips `shown` a frame after mounting so it animates open. */
 function useDrawer(open: boolean) {
   const [mounted, setMounted] = useState(open);
@@ -121,7 +128,7 @@ function useDrawer(open: boolean) {
       };
     }
     setShown(false);
-    const t = setTimeout(() => setMounted(false), 450);
+    const t = setTimeout(() => setMounted(false), DRAWER_MS);
     return () => clearTimeout(t);
   }, [open]);
   return { mounted, shown };
@@ -254,10 +261,21 @@ function OfficialNews() {
   const [cat, setCat] = useState("All");
   const all = data?.items ?? [];
   const cats = ["All", ...Array.from(new Set(all.map((i) => i.category).filter(Boolean)))];
-  const items = all.filter((i) => cat === "All" || i.category === cat);
+  const items = all.filter((i) => cat === "All" || i.category === cat).slice(0, MAX_NEWS);
   const [first, ...rest] = items;
   const edits = useNewsTldrEdits();
   const [openUrl, setOpenUrl] = useState<string | null>(null);
+  const switchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(switchTimer.current), []);
+  /** Switching TL;DRs closes the open one first, then opens the new one once it has finished closing. */
+  const setOpen = (url: string, open: boolean) => {
+    clearTimeout(switchTimer.current);
+    if (!open) return setOpenUrl(null);
+    if (openUrl && openUrl !== url && !reducedMotion()) {
+      setOpenUrl(null);
+      switchTimer.current = setTimeout(() => setOpenUrl(url), DRAWER_MS);
+    } else setOpenUrl(url);
+  };
   const card = (item: NewsItem, featured?: boolean) => {
     const tldr = edits.tldrs[item.url] ?? NEWS_TLDR[item.url];
     if (!tldr && !edits.canEdit) return <NewsCard key={item.url} item={item} featured={featured} />;
@@ -272,7 +290,7 @@ function OfficialNews() {
         canEdit={edits.canEdit}
         onSave={(t) => edits.save(item.url, t)}
         open={openUrl === item.url}
-        setOpen={(o) => setOpenUrl(o ? item.url : null)}
+        setOpen={(o) => setOpen(item.url, o)}
       />
     );
   };

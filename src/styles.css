@@ -644,7 +644,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 /* The drawer animates its height (grid rows 0fr -> 1fr), fades and slides in; each section then rises in turn. */
 .newstldr__drawer {
   grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; opacity: 0; transform: translateY(-8px);
-  transition: grid-template-rows 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease, transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: grid-template-rows 0.42s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease, transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); /* keep in step with DRAWER_MS in News.tsx */
 }
 .newstldr__drawer.is-open { grid-template-rows: 1fr; opacity: 1; transform: none; }
 .newstldr__inner { overflow: hidden; min-height: 0; }
