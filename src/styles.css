@@ -628,6 +628,14 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .newscard--featured .newscard__body { justify-content: center; padding: 28px; gap: 12px; }
 .newscard--featured .newscard__title { font-size: clamp(1.3rem, 2.6vw, 1.8rem); letter-spacing: -0.01em; }
 .newscard--featured .newscard__summary { font-size: 1rem; -webkit-line-clamp: 5; }
+.newstldr { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: -4px; }
+.newstldr__btn { cursor: pointer; font: inherit; font-size: 0.86rem; font-weight: 600; }
+.newstldr__panel {
+  width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 18px 28px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px;
+}
+.newstldr__panel h3 { font-size: 0.95rem; color: var(--gold-2); margin: 0 0 8px; }
+.newstldr__panel ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; color: #c9cedb; }
 .news__more { text-align: center; }
 
 /* ---------- Extras dropdown ---------- */
