@@ -347,6 +347,35 @@ export function importCharacters(
   return { ...state, characters };
 }
 
+/**
+ * Refresh class, item level and combat power of characters already in the planner on `region` from a fresh
+ * lostark.bible roster (matched by name, any case). Never adds characters, never touches raids or progress.
+ * Returns the same state object when nothing changed.
+ */
+export function refreshCharacters(
+  state: PlannerState,
+  members: { name: string; className: string; ilvl: number; combatPower?: CombatPower; cpByRole?: { dps?: number; support?: number } }[],
+  region: Region,
+): PlannerState {
+  const byName = new Map(members.map((m) => [m.name.toLowerCase(), m]));
+  let changed = false;
+  const characters = state.characters.map((c) => {
+    const m = regionOf(state, c) === region ? byName.get(c.name.toLowerCase()) : undefined;
+    if (!m) return c;
+    const next: Character = {
+      ...c,
+      ...(m.className ? { className: m.className } : {}),
+      ...(m.ilvl > 0 ? { ilvl: Math.floor(m.ilvl) } : {}),
+      ...(m.combatPower ? { combatPower: m.combatPower } : {}),
+      ...(m.cpByRole ? { cpByRole: m.cpByRole } : {}),
+    };
+    if (JSON.stringify(next) === JSON.stringify(c)) return c;
+    changed = true;
+    return next;
+  });
+  return changed ? { ...state, characters } : state;
+}
+
 /** Difficulty index for a log's difficulty name ("Hard", "Nightmare", "Extreme Hard", "Level 2"…), or -1. */
 export function modeIndex(raidId: string, difficulty: string | undefined): number {
   const raid = raidById(raidId);

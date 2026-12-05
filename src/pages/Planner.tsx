@@ -46,6 +46,7 @@ import { RoleToggle } from "../components/RoleToggle";
 import { LOG_SYNC_KEY, fetchCharacterLogs, rosterClears } from "../lib/logs";
 import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, characterPageUrl, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
+import { useRosterRefresh } from "../lib/rosterRefresh";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 
@@ -904,6 +905,7 @@ export function Planner() {
     },
   );
   const [panel, setPanel] = useState<"none" | "add" | "import">("none");
+  useRosterRefresh(state, setState);
 
   // Persist the rollover (and any format upgrade) when a reset passes while the page is open.
   useEffect(() => {
