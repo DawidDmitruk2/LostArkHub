@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import snapshot from "../data/news-snapshot.json";
 import { KR_YOUTUBE_STREAMS, MAXROLL_NEWS, type BalancePatch, type FeedPayload, type LiveStream, type Video } from "../lib/feeds";
 import { formatDuration } from "../lib/resets";
@@ -8,6 +8,8 @@ import { linkHandler } from "../lib/router";
 import { loadOfficialNews, type NewsDots, type NewsSection } from "../lib/newsAlerts";
 import { Tldr } from "./Tldr";
 import { NEWS_TLDR, type NewsTldr } from "../data/newsTldr";
+import { api, useAuth } from "../lib/auth";
+import { textToTldr, tldrToText } from "../lib/newsTldrText";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 const fmtDate = (iso: string) => (iso ? dateFmt.format(new Date(`${iso}T12:00:00Z`)) : "");
@@ -34,31 +36,142 @@ function NewsCard({ item, featured }: { item: NewsItem; featured?: boolean }) {
   );
 }
 
+interface NewsTldrEdits {
+  tldrs: Record<string, NewsTldr>;
+  canEdit: boolean;
+}
+
+/** Edited TL;DRs saved by the site owner (/api/newstldr); reloads once sign-in settles to learn whether you may edit. */
+function useNewsTldrEdits() {
+  const { status } = useAuth();
+  const [edits, setEdits] = useState<NewsTldrEdits>({ tldrs: {}, canEdit: false });
+  useEffect(() => {
+    api<NewsTldrEdits>("/api/newstldr")
+      .then((d) => setEdits({ tldrs: d.tldrs ?? {}, canEdit: !!d.canEdit }))
+      .catch(() => undefined); // Fall back to the built-in TL;DRs if the API isn't reachable.
+  }, [status]);
+  const save = async (url: string, tldr: NewsTldr | null) => {
+    const d = await api<NewsTldrEdits>("/api/newstldr", { method: "PUT", body: JSON.stringify({ url, tldr }) });
+    setEdits({ tldrs: d.tldrs ?? {}, canEdit: !!d.canEdit });
+  };
+  return { ...edits, save };
+}
+
+function TldrEditor({
+  initial,
+  edited,
+  onSave,
+  onCancel,
+}: {
+  initial: NewsTldr | undefined;
+  edited: boolean;
+  onSave: (t: NewsTldr | null) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState(() => (initial ? tldrToText(initial) : "## TL;DR\n- "));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (t: NewsTldr | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(t);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save");
+      setBusy(false);
+    }
+  };
+  const parsed = textToTldr(text);
+  return (
+    <div className="newstldr__editor">
+      <p className="muted small">
+        Start a section with <code>## Heading</code> and each point with <code>- </code>.
+      </p>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={18} spellCheck aria-label="TL;DR text" autoFocus />
+      {error && <p className="newstldr__error">{error}</p>}
+      <div className="newstldr__actions">
+        <button type="button" className="btn" disabled={busy || !parsed.sections.length} onClick={() => run(parsed)}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        <button type="button" className="btn btn--ghost" disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+        {edited && (
+          <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => run(null)} title="Throw away your edits and show the built-in TL;DR">
+            Reset to original
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** The latest official post with a TL;DR button in its top-right corner, opening a short summary under the card. */
-function FeaturedWithTldr({ item, tldr }: { item: NewsItem; tldr: NewsTldr }) {
+function FeaturedWithTldr({
+  item,
+  tldr,
+  edited,
+  canEdit,
+  onSave,
+}: {
+  item: NewsItem;
+  tldr: NewsTldr | undefined;
+  edited: boolean;
+  canEdit: boolean;
+  onSave: (t: NewsTldr | null) => Promise<void>;
+}) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const toggle = () => {
+    setOpen((o) => !o);
+    if (!tldr) setEditing(true);
+  };
   return (
     <div className="newstldr">
       <div className="newstldr__card">
         <NewsCard item={item} featured />
-        <button type="button" className="newstldr__btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? "Hide TL;DR" : "TL;DR"}
+        <button type="button" className="newstldr__btn" aria-expanded={open} aria-controls="newstldr-panel" onClick={toggle}>
+          {open ? "Hide TL;DR" : tldr ? "TL;DR" : "Add TL;DR"}
         </button>
       </div>
-      {open && (
-        <div className="newstldr__panel">
-          {tldr.sections.map((s) => (
-            <section key={s.heading}>
-              <h3>{s.heading}</h3>
-              <ul>
-                {s.points.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
+      <div className={`newstldr__drawer ${open ? "is-open" : ""}`} id="newstldr-panel" inert={!open}>
+        <div className="newstldr__inner">
+          <div className="newstldr__panel">
+            {canEdit && !editing && (
+              <button type="button" className="newstldr__edit" onClick={() => setEditing(true)}>
+                ✎ Edit
+              </button>
+            )}
+            {editing ? (
+              <TldrEditor
+                key={String(open)}
+                initial={tldr}
+                edited={edited}
+                onCancel={() => (tldr ? setEditing(false) : setOpen(false))}
+                onSave={async (t) => {
+                  await onSave(t);
+                  setEditing(false);
+                }}
+              />
+            ) : (
+              tldr && (
+                <div className="newstldr__sections">
+                  {tldr.sections.map((s, i) => (
+                    <section key={s.heading + i} style={{ "--i": i } as CSSProperties}>
+                      <h3>{s.heading}</h3>
+                      <ul>
+                        {s.points.map((p, j) => (
+                          <li key={j}>{p}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+              )
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -94,7 +207,9 @@ function OfficialNews() {
   const cats = ["All", ...Array.from(new Set(all.map((i) => i.category).filter(Boolean)))];
   const items = all.filter((i) => cat === "All" || i.category === cat);
   const [first, ...rest] = items;
-  const tldr = first && first === all[0] ? NEWS_TLDR[first.url] : undefined;
+  const edits = useNewsTldrEdits();
+  const latest = first && first === all[0] ? first : undefined;
+  const tldr = latest ? (edits.tldrs[latest.url] ?? NEWS_TLDR[latest.url]) : undefined;
 
   return (
     <>
@@ -121,7 +236,17 @@ function OfficialNews() {
 
       {!data ? null : first ? (
         <div className="newsgrid">
-          {tldr ? <FeaturedWithTldr item={first} tldr={tldr} /> : <NewsCard item={first} featured />}
+          {latest && (tldr || edits.canEdit) ? (
+            <FeaturedWithTldr
+              item={latest}
+              tldr={tldr}
+              edited={!!edits.tldrs[latest.url]}
+              canEdit={edits.canEdit}
+              onSave={(t) => edits.save(latest.url, t)}
+            />
+          ) : (
+            <NewsCard item={first} featured />
+          )}
           {rest.map((i) => (
             <NewsCard key={i.url} item={i} />
           ))}
