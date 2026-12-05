@@ -9,6 +9,7 @@
  *   tldrimg:<id>   { type, data }            an image attached to a note (base64), deleted when no note uses it
  *   guides         { sections, updatedAt }   the Guides page links, editable by ADMIN_EMAILS only
  *   raidguides     { guides, updatedAt }     edited raid guide text by raid slug, editable by ADMIN_EMAILS only
+ *   newstldr       { tldrs, updatedAt }      edited TL;DRs of official news posts by article URL, editable by ADMIN_EMAILS only
  */
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api";
 import type { GoogleUser } from "./google";
@@ -450,6 +451,71 @@ export async function handleRaidGuides(req: Request, env: Env, deps: { now?: () 
     else delete guides[body.slug];
     const record = { guides, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
     await env.LAH_KV.put("raidguides", JSON.stringify(record));
+    return json({ ...record, canEdit });
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
+}
+
+// ---------- News TL;DRs ----------
+
+export interface NewsTldrText {
+  sections: { heading: string; points: string[] }[];
+}
+
+const NEWS_ARTICLE = /^https:\/\/www\.playlostark\.com\/[a-z-]+\/news\/articles\/[a-z0-9-]{1,200}$/;
+const MAX_NEWSTLDR_BYTES = 64 * 1024;
+const MAX_NEWSTLDRS = 50;
+
+/** Trims a TL;DR and drops blank points and empty sections; null if it is malformed or too long. */
+export function cleanNewsTldr(input: unknown): NewsTldrText | null {
+  const raw = (input as { sections?: unknown } | null)?.sections;
+  if (!Array.isArray(raw) || raw.length > 20) return null;
+  const sections: NewsTldrText["sections"] = [];
+  for (const sec of raw as { heading?: unknown; points?: unknown }[]) {
+    if (typeof sec?.heading !== "string" || sec.heading.length > 120) return null;
+    if (!Array.isArray(sec.points) || sec.points.length > 40) return null;
+    if (!sec.points.every((p): p is string => typeof p === "string" && p.length <= 800)) return null;
+    const points = sec.points.map((p) => p.trim()).filter(Boolean);
+    if (points.length) sections.push({ heading: sec.heading.trim(), points });
+  }
+  return sections.length ? { sections } : null;
+}
+
+/** GET (anyone) / PUT { url, tldr } (admins only; tldr: null resets to the built-in one)  /api/newstldr */
+export async function handleNewsTldr(req: Request, env: Env, deps: { now?: () => number } = {}): Promise<Response> {
+  const s = configured(env) ? await getSession(req, env) : null;
+  const canEdit = configured(env) && isAdmin(env, s?.session.user);
+  const read = async () => (configured(env) ? await readJson<{ tldrs?: Record<string, NewsTldrText>; updatedAt?: string }>(env, "newstldr") : null);
+
+  if (req.method === "GET") {
+    const stored = await read();
+    return json({ tldrs: stored?.tldrs ?? {}, updatedAt: stored?.updatedAt ?? null, canEdit });
+  }
+
+  if (req.method === "PUT") {
+    if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    if (!canEdit) return json({ error: "Only the site owner can edit news TL;DRs" }, 403);
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_NEWSTLDR_BYTES) return json({ error: "Too large" }, 413);
+    let body: { url?: unknown; tldr?: unknown } = {};
+    try {
+      body = JSON.parse(text) as typeof body;
+    } catch {
+      return json({ error: "Invalid JSON" }, 400);
+    }
+    if (typeof body.url !== "string" || !NEWS_ARTICLE.test(body.url)) return json({ error: "Not an official news article" }, 400);
+    const clean = body.tldr === null ? null : cleanNewsTldr(body.tldr);
+    if (body.tldr !== null && !clean) return json({ error: "Some text is too long, or the TL;DR is empty" }, 400);
+    const tldrs = { ...((await read())?.tldrs ?? {}) };
+    delete tldrs[body.url];
+    if (clean) tldrs[body.url] = clean;
+    // Keep only the most recently saved ones.
+    const keys = Object.keys(tldrs);
+    for (const k of keys.slice(0, Math.max(0, keys.length - MAX_NEWSTLDRS))) delete tldrs[k];
+    const record = { tldrs, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
+    await env.LAH_KV.put("newstldr", JSON.stringify(record));
     return json({ ...record, canEdit });
   }
 

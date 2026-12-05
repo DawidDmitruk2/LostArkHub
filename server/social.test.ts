@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COOKIE, handleMe, type Env, type KV } from "./api";
 import type { GoogleUser } from "./google";
-import { handleFriends, handleGuides, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
+import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
 
 const ORIGIN = "https://hub.example";
 
@@ -224,5 +224,27 @@ describe("Raid guide text API", () => {
     expect(read.canEdit).toBe(false);
     expect((await put(owner, { slug: "serca", text: null })).status).toBe(200);
     expect((await (await handleRaidGuides(req("/api/raidguides", null), env)).json()).guides).toEqual({});
+  });
+});
+
+describe("News TL;DR API", () => {
+  const owner = user("o1", { email: "owner@example.com" });
+  const other = user("x9");
+  const url = "https://www.playlostark.com/en-us/news/articles/part-2-changes-gear-growth-systems";
+
+  it("anyone reads edits; only the owner saves or resets one", async () => {
+    const { env } = await setup([owner, other], { ADMIN_EMAILS: "owner@example.com" });
+    const put = (as: GoogleUser, body: unknown) => handleNewsTldr(req("/api/newstldr", as, { method: "PUT", body: JSON.stringify(body) }), env, { now: () => 0 });
+    const tldr = { sections: [{ heading: " Big picture ", points: ["One", "  "] }, { heading: "Empty", points: [] }] };
+    expect((await put(other, { url, tldr })).status).toBe(403);
+    expect((await put(owner, { url: "https://evil.example/x", tldr })).status).toBe(400);
+    expect((await put(owner, { url, tldr: { sections: [{ heading: "x", points: ["y".repeat(801)] }] } })).status).toBe(400);
+    expect((await put(owner, { url, tldr: { sections: [] } })).status).toBe(400);
+    expect((await put(owner, { url, tldr })).status).toBe(200);
+    const read = await (await handleNewsTldr(req("/api/newstldr", null), env)).json();
+    expect(read.tldrs[url]).toEqual({ sections: [{ heading: "Big picture", points: ["One"] }] });
+    expect(read.canEdit).toBe(false);
+    expect((await put(owner, { url, tldr: null })).status).toBe(200);
+    expect((await (await handleNewsTldr(req("/api/newstldr", null), env)).json()).tldrs).toEqual({});
   });
 });
