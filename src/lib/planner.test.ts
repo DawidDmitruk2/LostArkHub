@@ -5,6 +5,7 @@ import {
   addRaid,
   defaultState,
   importCharacters,
+  refreshCharacters,
   regionOf,
   setDefaultRegion,
   loadPlanner,
@@ -272,5 +273,28 @@ describe("support / DPS role", () => {
     expect(roleOf(s.characters[0])).toBe("support");
     s = setRole(s, "b1", "dps");
     expect(roleOf(s.characters[0])).toBe("dps");
+  });
+});
+
+describe("refreshCharacters", () => {
+  it("updates item level and combat power of characters on that region, without touching raids or adding anyone", () => {
+    const s = withChar();
+    const next = refreshCharacters(
+      s,
+      [
+        { name: "main", className: "Bard", ilvl: 1745.5, combatPower: { score: 2100, support: true } },
+        { name: "Other", className: "Berserker", ilvl: 1700 },
+      ],
+      "NA",
+    );
+    expect(next.characters).toHaveLength(1);
+    expect(next.characters[0]).toMatchObject({ name: "Main", className: "Bard", ilvl: 1745, combatPower: { score: 2100, support: true } });
+    expect(next.characters[0].raids).toEqual(s.characters[0].raids);
+  });
+
+  it("ignores other regions and returns the same state when nothing changed", () => {
+    const s = withChar();
+    expect(refreshCharacters(s, [{ name: "Main", className: "Bard", ilvl: 1800 }], "CE")).toBe(s);
+    expect(refreshCharacters(s, [{ name: "Main", className: "", ilvl: 1730 }], "NA")).toBe(s);
   });
 });

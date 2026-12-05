@@ -9,6 +9,7 @@ import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { characterPageUrl } from "../lib/roster";
+import { useRosterRefresh } from "../lib/rosterRefresh";
 import { LOG_SYNC_KEY, fetchCharacterLogs, isPartial, latestAcross, latestLogsByName, logPageUrl, raidGateLabel, rosterClears,type NamedLog } from "../lib/logs";
 import { STATUS_REGIONS, type RegionStatus, type ServerStatusPayload, type StatusRegion } from "../lib/serverStatus";
 
@@ -592,6 +593,7 @@ export function Home() {
   const now = useNow();
   const s = RESET_SCHEDULE;
   const [state, setState] = usePlanner(now);
+  useRosterRefresh(state, setState);
   const recent = useRecentLogs(state, setState);
   const saved = useSavedLogs();
   const rosterNames = state.characters.map((c) => c.name);
