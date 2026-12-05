@@ -106,73 +106,118 @@ function TldrEditor({
   );
 }
 
-/** The latest official post with a TL;DR button in its top-right corner, opening a short summary under the card. */
-function FeaturedWithTldr({
+/** Keeps the drawer mounted while it animates closed, and flips `shown` a frame after mounting so it animates open. */
+function useDrawer(open: boolean) {
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      let inner = 0;
+      const outer = requestAnimationFrame(() => (inner = requestAnimationFrame(() => setShown(true))));
+      return () => {
+        cancelAnimationFrame(outer);
+        cancelAnimationFrame(inner);
+      };
+    }
+    setShown(false);
+    const t = setTimeout(() => setMounted(false), 450);
+    return () => clearTimeout(t);
+  }, [open]);
+  return { mounted, shown };
+}
+
+/**
+ * A news card with a TL;DR button in its top-right corner. The summary opens as a full-width row right under the card
+ * (the grid packs the rest of that row's cards in before it).
+ */
+function CardWithTldr({
   item,
+  featured,
   tldr,
+  source,
   edited,
   canEdit,
   onSave,
 }: {
   item: NewsItem;
+  featured?: boolean;
   tldr: NewsTldr | undefined;
+  source?: NewsTldr["source"];
   edited: boolean;
   canEdit: boolean;
   onSave: (t: NewsTldr | null) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const { mounted, shown } = useDrawer(open);
+  const panelId = `newstldr-${item.url.split("/").pop()}`;
   const toggle = () => {
     setOpen((o) => !o);
     if (!tldr) setEditing(true);
   };
   return (
-    <div className="newstldr">
-      <div className="newstldr__card">
-        <NewsCard item={item} featured />
-        <button type="button" className="newstldr__btn" aria-expanded={open} aria-controls="newstldr-panel" onClick={toggle}>
+    <>
+      <div className={`newstldr__card ${featured ? "newstldr__card--featured" : ""}`}>
+        <NewsCard item={item} featured={featured} />
+        <button
+          type="button"
+          className={`newstldr__btn ${tldr ? "" : "newstldr__btn--add"}`}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={toggle}
+        >
           {open ? "Hide TL;DR" : tldr ? "TL;DR" : "Add TL;DR"}
         </button>
       </div>
-      <div className={`newstldr__drawer ${open ? "is-open" : ""}`} id="newstldr-panel" inert={!open}>
-        <div className="newstldr__inner">
-          <div className="newstldr__panel">
-            {canEdit && !editing && (
-              <button type="button" className="newstldr__edit" onClick={() => setEditing(true)}>
-                ✎ Edit
-              </button>
-            )}
-            {editing ? (
-              <TldrEditor
-                key={String(open)}
-                initial={tldr}
-                edited={edited}
-                onCancel={() => (tldr ? setEditing(false) : setOpen(false))}
-                onSave={async (t) => {
-                  await onSave(t);
-                  setEditing(false);
-                }}
-              />
-            ) : (
-              tldr && (
-                <div className="newstldr__sections">
-                  {tldr.sections.map((s, i) => (
-                    <section key={s.heading + i} style={{ "--i": i } as CSSProperties}>
-                      <h3>{s.heading}</h3>
-                      <ul>
-                        {s.points.map((p, j) => (
-                          <li key={j}>{p}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
-                </div>
-              )
-            )}
+      {mounted && (
+        <div className={`newstldr__drawer ${shown ? "is-open" : ""}`} id={panelId} inert={!open}>
+          <div className="newstldr__inner">
+            <div className="newstldr__panel">
+              {!featured && <p className="newstldr__for">{item.title}</p>}
+              {canEdit && !editing && (
+                <button type="button" className="newstldr__edit" onClick={() => setEditing(true)}>
+                  ✎ Edit
+                </button>
+              )}
+              {editing ? (
+                <TldrEditor
+                  initial={tldr}
+                  edited={edited}
+                  onCancel={() => (tldr ? setEditing(false) : setOpen(false))}
+                  onSave={async (t) => {
+                    await onSave(t);
+                    setEditing(false);
+                  }}
+                />
+              ) : (
+                tldr && (
+                  <>
+                    <div className="newstldr__sections">
+                      {tldr.sections.map((s, i) => (
+                        <section key={s.heading + i} style={{ "--i": i } as CSSProperties}>
+                          <h3>{s.heading}</h3>
+                          <ul>
+                            {s.points.map((p, j) => (
+                              <li key={j}>{p}</li>
+                            ))}
+                          </ul>
+                        </section>
+                      ))}
+                    </div>
+                    <p className="newstldr__source">
+                      <a href={source?.url ?? item.url} target="_blank" rel="noopener noreferrer" className="pill-link">
+                        {source?.label ?? "Read the full post"} ↗
+                      </a>
+                    </p>
+                  </>
+                )
+              )}
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 }
 
@@ -208,8 +253,22 @@ function OfficialNews() {
   const items = all.filter((i) => cat === "All" || i.category === cat);
   const [first, ...rest] = items;
   const edits = useNewsTldrEdits();
-  const latest = first && first === all[0] ? first : undefined;
-  const tldr = latest ? (edits.tldrs[latest.url] ?? NEWS_TLDR[latest.url]) : undefined;
+  const card = (item: NewsItem, featured?: boolean) => {
+    const tldr = edits.tldrs[item.url] ?? NEWS_TLDR[item.url];
+    if (!tldr && !edits.canEdit) return <NewsCard key={item.url} item={item} featured={featured} />;
+    return (
+      <CardWithTldr
+        key={item.url}
+        item={item}
+        featured={featured}
+        tldr={tldr}
+        source={NEWS_TLDR[item.url]?.source}
+        edited={!!edits.tldrs[item.url]}
+        canEdit={edits.canEdit}
+        onSave={(t) => edits.save(item.url, t)}
+      />
+    );
+  };
 
   return (
     <>
@@ -236,20 +295,8 @@ function OfficialNews() {
 
       {!data ? null : first ? (
         <div className="newsgrid">
-          {latest && (tldr || edits.canEdit) ? (
-            <FeaturedWithTldr
-              item={latest}
-              tldr={tldr}
-              edited={!!edits.tldrs[latest.url]}
-              canEdit={edits.canEdit}
-              onSave={(t) => edits.save(latest.url, t)}
-            />
-          ) : (
-            <NewsCard item={first} featured />
-          )}
-          {rest.map((i) => (
-            <NewsCard key={i.url} item={i} />
-          ))}
+          {card(first, true)}
+          {rest.map((i) => card(i))}
         </div>
       ) : (
         <p className="empty">No news in this category.</p>
