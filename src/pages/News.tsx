@@ -139,7 +139,12 @@ function CardWithTldr({
   edited,
   canEdit,
   onSave,
+  open,
+  setOpen,
 }: {
+  open: boolean;
+  /** Opening one card's TL;DR closes any other (the parent keeps which one is open). */
+  setOpen: (open: boolean) => void;
   item: NewsItem;
   featured?: boolean;
   tldr: NewsTldr | undefined;
@@ -148,12 +153,11 @@ function CardWithTldr({
   canEdit: boolean;
   onSave: (t: NewsTldr | null) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const { mounted, shown } = useDrawer(open);
   const panelId = `newstldr-${item.url.split("/").pop()}`;
   const toggle = () => {
-    setOpen((o) => !o);
+    setOpen(!open);
     if (!tldr) setEditing(true);
   };
   return (
@@ -253,6 +257,7 @@ function OfficialNews() {
   const items = all.filter((i) => cat === "All" || i.category === cat);
   const [first, ...rest] = items;
   const edits = useNewsTldrEdits();
+  const [openUrl, setOpenUrl] = useState<string | null>(null);
   const card = (item: NewsItem, featured?: boolean) => {
     const tldr = edits.tldrs[item.url] ?? NEWS_TLDR[item.url];
     if (!tldr && !edits.canEdit) return <NewsCard key={item.url} item={item} featured={featured} />;
@@ -266,6 +271,8 @@ function OfficialNews() {
         edited={!!edits.tldrs[item.url]}
         canEdit={edits.canEdit}
         onSave={(t) => edits.save(item.url, t)}
+        open={openUrl === item.url}
+        setOpen={(o) => setOpenUrl(o ? item.url : null)}
       />
     );
   };
