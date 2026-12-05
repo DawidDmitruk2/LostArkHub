@@ -7,7 +7,6 @@ import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
 import { loadOfficialNews, type NewsDots, type NewsSection } from "../lib/newsAlerts";
 import { Tldr } from "./Tldr";
-import { useAuth } from "../lib/auth";
 import { NEWS_TLDR, type NewsTldr } from "../data/newsTldr";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -35,14 +34,17 @@ function NewsCard({ item, featured }: { item: NewsItem; featured?: boolean }) {
   );
 }
 
-/** Admin-only test: a TL;DR button under the latest official post, opening a short summary. */
-function NewsTldrBox({ tldr }: { tldr: NewsTldr }) {
+/** The latest official post with a TL;DR button in its top-right corner, opening a short summary under the card. */
+function FeaturedWithTldr({ item, tldr }: { item: NewsItem; tldr: NewsTldr }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="newstldr">
-      <button type="button" className="pill-link newstldr__btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {open ? "Hide TL;DR" : "TL;DR"} <span className="muted small">(admin test)</span>
-      </button>
+      <div className="newstldr__card">
+        <NewsCard item={item} featured />
+        <button type="button" className="newstldr__btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Hide TL;DR" : "TL;DR"}
+        </button>
+      </div>
       {open && (
         <div className="newstldr__panel">
           {tldr.sections.map((s) => (
@@ -92,8 +94,7 @@ function OfficialNews() {
   const cats = ["All", ...Array.from(new Set(all.map((i) => i.category).filter(Boolean)))];
   const items = all.filter((i) => cat === "All" || i.category === cat);
   const [first, ...rest] = items;
-  const { user } = useAuth();
-  const tldr = user?.admin && first && first === all[0] ? NEWS_TLDR[first.url] : undefined;
+  const tldr = first && first === all[0] ? NEWS_TLDR[first.url] : undefined;
 
   return (
     <>
@@ -120,8 +121,7 @@ function OfficialNews() {
 
       {!data ? null : first ? (
         <div className="newsgrid">
-          <NewsCard item={first} featured />
-          {tldr && <NewsTldrBox tldr={tldr} />}
+          {tldr ? <FeaturedWithTldr item={first} tldr={tldr} /> : <NewsCard item={first} featured />}
           {rest.map((i) => (
             <NewsCard key={i.url} item={i} />
           ))}
