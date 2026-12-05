@@ -1,6 +1,6 @@
 /**
  * Hand-written TL;DRs for official news posts, keyed by article URL.
- * Test feature: only site admins see the TL;DR button (see OfficialNews in pages/News.tsx).
+ * Shown as a TL;DR button on the latest official post (see FeaturedWithTldr in pages/News.tsx).
  */
 export interface NewsTldr {
   sections: { heading: string; points: string[] }[];
