@@ -106,8 +106,30 @@ function SyncBadge() {
 }
 
 export function Account() {
-  const { status, user, signOut, error, sync } = useAuth();
+  const { status, user, signOut, deleteAccount, error, sync } = useAuth();
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) return;
+    setConfirmDelete(false);
+    setDeleteError(null);
+  }, [open]);
+
+  const onDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteAccount();
+      setOpen(false);
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "Couldn't delete the account");
+    } finally {
+      setDeleting(false);
+    }
+  };
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -176,6 +198,27 @@ export function Account() {
           <button role="menuitem" className="btn btn--ghost menu__signout" onClick={() => void signOut()}>
             Sign out
           </button>
+          {confirmDelete ? (
+            <div className="menu__danger" role="alertdialog" aria-label="Delete account">
+              <p className="small">
+                This permanently deletes your account: synced planner, builds, groups, notes, saved logs, friend code and
+                friends list. Friends will no longer see your planner. Data saved in this browser stays until you clear it.
+              </p>
+              {deleteError && <p className="small menu__danger-error">{deleteError}</p>}
+              <div className="menu__danger-actions">
+                <button className="btn btn--ghost" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                  Cancel
+                </button>
+                <button className="btn btn--delete" onClick={() => void onDelete()} disabled={deleting}>
+                  {deleting ? "Deleting…" : "Delete forever"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button role="menuitem" className="menu__delete" onClick={() => setConfirmDelete(true)}>
+              Delete account
+            </button>
+          )}
         </div>
       )}
     </div>

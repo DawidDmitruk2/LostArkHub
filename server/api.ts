@@ -83,9 +83,28 @@ const googleReady = (env: Env): env is ReadyEnv & { GOOGLE_CLIENT_ID: string } =
 /** Store a new session and return headers that set its cookie (used by every sign-in provider). */
 export async function sessionHeaders(env: ReadyEnv, id: string, session: Session, req: Request): Promise<Headers> {
   await env.LAH_KV.put(`session:${id}`, JSON.stringify(session), { expirationTtl: SESSION_TTL });
+  await rememberSession(env, session.user.sub, id);
   const headers = new Headers({ "cache-control": "no-store" });
   headers.append("set-cookie", sessionCookie(id, SESSION_TTL, isSecure(req)));
   return headers;
+}
+
+/** How many sign-ins per account are remembered, so deleting the account can end them all. */
+const MAX_SESSIONS = 20;
+
+async function sessionIds(env: ReadyEnv, sub: string): Promise<string[]> {
+  try {
+    const list = JSON.parse((await env.LAH_KV.get(`sessions:${sub}`)) ?? "[]");
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** sessions:<sub> lists the account's recent session ids; it expires with the newest session. */
+async function rememberSession(env: ReadyEnv, sub: string, id: string) {
+  const ids = [...(await sessionIds(env, sub)).filter((x) => x !== id), id].slice(-MAX_SESSIONS);
+  await env.LAH_KV.put(`sessions:${sub}`, JSON.stringify(ids), { expirationTtl: SESSION_TTL });
 }
 
 export const randomId = () => {
@@ -187,6 +206,34 @@ export async function handleLogout(req: Request, env: Env): Promise<Response> {
     if (s) await env.LAH_KV.delete(`session:${s.id}`);
   }
   return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0, isSecure(req)) });
+}
+
+/**
+ * DELETE /api/account: deletes the signed-in account and everything stored with it (synced data, profile, friend code,
+ * friends list) and ends every remembered session. Shared raid group links aren't tied to an account, so they stay
+ * until they expire.
+ */
+export async function handleDeleteAccount(req: Request, env: Env): Promise<Response> {
+  if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+  if (req.method !== "DELETE") return json({ error: "Method not allowed" }, 405, { allow: "DELETE" });
+  if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+  const s = await getSession(req, env);
+  if (!s) return json({ error: "Not signed in" }, 401);
+  const sub = s.session.user.sub;
+
+  let code: unknown;
+  try {
+    code = JSON.parse((await env.LAH_KV.get(`profile:${sub}`)) ?? "{}")?.code;
+  } catch {
+    code = undefined;
+  }
+  if (typeof code === "string" && code && (await env.LAH_KV.get(`code:${code}`)) === sub) await env.LAH_KV.delete(`code:${code}`);
+
+  const sessions = new Set([...(await sessionIds(env, sub)), s.id]);
+  const keys = [`data:${sub}`, `profile:${sub}`, `friends:${sub}`, `sessions:${sub}`, ...[...sessions].map((id) => `session:${id}`)];
+  for (const k of keys) await env.LAH_KV.delete(k);
+
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0, isSecure(req)), "cache-control": "no-store" });
 }
 
 /**

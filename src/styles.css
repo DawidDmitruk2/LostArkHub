@@ -124,6 +124,14 @@ button { font: inherit; color: inherit; }
 .menu__user { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .menu__user > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu__signout { width: 100%; }
+.menu__delete { align-self: center; background: none; border: 0; padding: 2px 4px; color: var(--muted); font-size: 0.75rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; opacity: 0.8; }
+.menu__delete:hover { color: var(--red); opacity: 1; }
+.menu__danger { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid rgb(255 112 112 / 0.35); background: rgb(255 112 112 / 0.07); }
+.menu__danger p { margin: 0; line-height: 1.45; }
+.menu__danger-error { color: var(--red); }
+.menu__danger-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.btn--delete { background: var(--red); border-color: var(--red); color: #1f0707; padding: 6px 12px; }
+.btn--delete:hover { background: #ff8f8f; border-color: #ff8f8f; color: #1f0707; }
 .sync { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
 .sync__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
 .sync--synced .sync__dot { background: var(--green); }

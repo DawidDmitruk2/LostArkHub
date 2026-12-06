@@ -101,14 +101,15 @@ export function Privacy() {
 
       <h2>How long we keep it</h2>
       <p>
-        Sessions expire after 30 days, and shared links after 180 days. Your account data stays until you ask us to delete
-        it. Deleting your account also removes your friend code and friends list, so friends can no longer see your planner.
+        Sessions expire after 30 days, and shared links after 180 days. Your account data stays until you delete it: open
+        the account menu (your picture, top right) and choose <strong>Delete account</strong>, or email us. Deleting your account
+        signs you out on every device and removes your friend code and friends list, so friends can no longer see your planner.
       </p>
 
       <h2>Your rights</h2>
       <p>
-        You can ask for a copy of your data, ask us to correct it, or ask us to delete your account and everything stored
-        with it. You can also object to or ask us to limit how we use it. Email <Mail /> from the address you signed in with,
+        You can ask for a copy of your data, ask us to correct it, or delete your account and everything stored with it
+        (from the account menu, or by asking us). You can also object to or ask us to limit how we use it. Email <Mail /> from the address you signed in with,
         and we'll reply within 30 days. If you're in the EU, you can also complain to your country's data protection
         authority.
       </p>

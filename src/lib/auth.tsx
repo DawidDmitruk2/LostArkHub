@@ -24,6 +24,8 @@ interface AuthState {
   /** Go to Google's or Discord's sign-in page; the browser comes back to /auth/callback. */
   startSignIn: (provider?: Provider) => void;
   signOut: () => Promise<void>;
+  /** Permanently deletes the account and its synced data on the server, then signs out. Throws if it fails. */
+  deleteAccount: () => Promise<void>;
   error: string | null;
 }
 
@@ -174,8 +176,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("signed-out");
   }, [push]);
 
+  const deleteAccount = useCallback(async () => {
+    // Drop any pending upload: it would recreate the data we're about to delete.
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    await api("/api/account", { method: "DELETE" });
+    setUser(null);
+    setSync("idle");
+    setLastSynced(null);
+    setStatus("signed-out");
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, providers, startSignIn, signOut, error }}>
+    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, providers, startSignIn, signOut, deleteAccount, error }}>
       {children}
     </AuthContext.Provider>
   );

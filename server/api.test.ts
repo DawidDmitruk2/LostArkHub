@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { COOKIE, OAUTH_COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env, type KV } from "./api";
+import { COOKIE, OAUTH_COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env, type KV } from "./api";
 import { verifyGoogleIdToken, type Jwk } from "./google";
 
 const CLIENT = "test-client.apps.googleusercontent.com";
@@ -197,5 +197,33 @@ describe("auth + data API", () => {
     expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
     expect(e.LAH_KV.map.has(`session:${SID}`)).toBe(false);
     expect(await (await handleMe(req("/api/auth/me", { cookie: `${COOKIE}=${SID}` }), e)).json()).toEqual({ user: null });
+  });
+
+  it("delete account removes data, profile, friend code, friends and every session", async () => {
+    const e = env();
+    const ids = ["b".repeat(64), "c".repeat(64)];
+    let n = 0;
+    for (const _ of ids) {
+      const body = JSON.stringify({ credential: await sign(claims()) });
+      await handleLogin(req("/api/auth/google", { method: "POST", body }), e, { ...deps, newId: () => ids[n++] });
+    }
+    const sub = claims().sub;
+    const other = "9".repeat(64);
+    await e.LAH_KV.put(`session:${other}`, JSON.stringify({ user: { ...claims(), sub: "someone-else" }, created: 0 }));
+    await e.LAH_KV.put(`data:${sub}`, JSON.stringify({ data: { planner: 1 } }));
+    await e.LAH_KV.put(`profile:${sub}`, JSON.stringify({ code: "ABCD2345", name: "", picture: "" }));
+    await e.LAH_KV.put("code:ABCD2345", sub);
+    await e.LAH_KV.put(`friends:${sub}`, "[]");
+    await e.LAH_KV.put("data:someone-else", "{}");
+
+    const del = (init: Parameters<typeof req>[1]) => handleDeleteAccount(req("/api/account", { method: "DELETE", ...init }), e);
+    expect((await del({ cookie: `${COOKIE}=${ids[0]}`, origin: "https://evil.example" })).status).toBe(403);
+    expect((await del({})).status).toBe(401);
+    expect((await handleDeleteAccount(req("/api/account", { cookie: `${COOKIE}=${ids[0]}` }), e)).status).toBe(405);
+
+    const res = await del({ cookie: `${COOKIE}=${ids[0]}` });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect([...e.LAH_KV.map.keys()].sort()).toEqual([`session:${other}`, "data:someone-else"].sort());
   });
 });

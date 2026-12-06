@@ -8,7 +8,7 @@ import { onRequestGet as logs } from "../functions/api/logs";
 import { onRequestGet as news } from "../functions/api/news";
 import { onRequestGet as roster } from "../functions/api/roster";
 import { onRequestGet as serverStatus } from "../functions/api/status";
-import { COOKIE, handleConfig, handleData, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
+import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
 import { handleDiscordCallback, handleDiscordStart } from "./discord";
 import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
 import { handleShare } from "./share";
@@ -83,6 +83,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/auth/logout": { POST: (req, env) => handleLogout(req, env) },
   "/api/auth/me": { GET: (req, env) => handleMe(req, env) },
   "/api/data": { "*": (req, env) => handleData(req, env) },
+  "/api/account": { "*": (req, env) => handleDeleteAccount(req, env) },
 };
 
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
