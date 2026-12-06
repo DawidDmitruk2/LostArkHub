@@ -110,8 +110,8 @@ export function Privacy() {
       <p>
         You can ask for a copy of your data, ask us to correct it, or delete your account and everything stored with it
         (from the account menu, or by asking us). You can also object to or ask us to limit how we use it. Email <Mail /> from the address you signed in with,
-        and we'll reply within 30 days. If you're in the EU, you can also complain to your country's data protection
-        authority.
+        and we'll reply within 30 days. You can also complain to a data protection authority: in Poland, the
+        President of the Personal Data Protection Office (UODO, uodo.gov.pl), or the authority in your own EU country.
       </p>
       <p>The site isn't meant for children under 16.</p>
 
