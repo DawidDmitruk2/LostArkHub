@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Modal } from "../components/Modal";
 import { CLASSES } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
@@ -101,7 +101,7 @@ function MemberPicker(props: { group: RaidGroup; index: number; onPick: (m: Grou
       </ul>
     );
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
     const ilvl = Math.floor(Number(form.ilvl));

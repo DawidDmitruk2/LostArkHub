@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { useFriends, type Friend } from "../lib/friends";
 import { raidsLeft } from "../lib/planner";
@@ -131,7 +131,7 @@ export function Friends() {
     );
   }
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (await add(input)) setInput("");
   };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type SubmitEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CLASSES, classIcon } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
@@ -241,7 +241,7 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
     setForm(blank);
     setOpen(null);
   };
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
     setState((s) => addActivity(s, char.id, { name: form.name, gates: form.gates || undefined, reset: form.reset }, uid()));
@@ -612,7 +612,7 @@ function RosterImport(props: {
     show(list);
   };
 
-  const lookup = async (e: FormEvent) => {
+  const lookup = async (e: SubmitEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     setStatus({ loading: true });

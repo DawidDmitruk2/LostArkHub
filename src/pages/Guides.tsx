@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { DEFAULT_GUIDES, NEXUS_ORIGIN, type PageGuideLink, type PageGuideSection } from "../data/guides";
 import { api, useAuth } from "../lib/auth";
 
@@ -13,7 +13,7 @@ function AddLink({ onAdd, onCancel }: { onAdd: (l: PageGuideLink) => void; onCan
   const [form, setForm] = useState({ title: "", url: "", blurb: "" });
   const url = form.url.trim();
   const fullUrl = url && !/^https?:\/\//i.test(url) ? `https://${url}` : url;
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     if (form.title.trim() && fullUrl) onAdd({ title: form.title.trim(), url: fullUrl, blurb: form.blurb.trim() });
   };

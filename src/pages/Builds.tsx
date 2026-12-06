@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { ARCHETYPES, CLASSES, NEXUS_TOOLS, nexusUrl, type Archetype } from "../data/classes";
 import { useStored } from "../lib/store";
 
@@ -24,7 +24,7 @@ function MyBuilds() {
   const [form, setForm] = useState({ name: "", className: CLASSES[0].name, url: "" });
   const [error, setError] = useState("");
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return setError("Give the build a name.");
     if (!isHttpUrl(form.url.trim())) return setError("Enter a full link starting with https://");
