@@ -14,7 +14,7 @@ export function Privacy() {
       </header>
 
       <p>
-        Lost Ark Hub is a free fan site run by one person. This page explains what data the site keeps about you, why, and how
+        Lost Ark Hub is a free fan site run by Dawid Dmitruk, a private individual in Poland, who is the controller of your personal data (contact: <Mail />). This page explains what data the site keeps about you, why, and how
         to have it removed. If you never sign in and never share a raid group, the site keeps nothing about you on its servers.
       </p>
 
