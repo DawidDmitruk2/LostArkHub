@@ -139,6 +139,8 @@ button { font: inherit; color: inherit; }
 /* ---------- Pages ---------- */
 main { flex: 1 0 auto; display: flex; flex-direction: column; padding: 40px 0 56px; }
 main > .page { flex: 0 0 auto; }
+/* Page content keeps its original 1120px width; only the top bar and the home page use the full screen. */
+main > .page:not(.page--home, .page--narrow) { width: 100%; max-width: 1120px; margin-inline: auto; }
 .page { display: flex; flex-direction: column; gap: 24px; animation: fade-in 0.25s ease-out; }
 .page--narrow { max-width: 760px; margin-inline: auto; width: 100%; }
 .page--tldr { max-width: 900px; }
