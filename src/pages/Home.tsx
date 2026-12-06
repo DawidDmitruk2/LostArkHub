@@ -612,8 +612,10 @@ export function Home() {
   return (
     <section className="page page--home">
       <div className="home__hero">
-        <TodayEvents now={now} />
-        <ServerStatus />
+        <div className="home__pills">
+          <TodayEvents now={now} />
+          <ServerStatus />
+        </div>
         <header className="page__head page__head--center">
           <EventCountdown now={now} />
           <h1>Reset timers</h1>
