@@ -126,10 +126,6 @@ button { font: inherit; color: inherit; }
 .menu__signout { width: 100%; }
 .menu__delete { align-self: center; background: none; border: 0; padding: 2px 4px; color: var(--muted); font-size: 0.75rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; opacity: 0.8; }
 .menu__delete:hover { color: var(--red); opacity: 1; }
-.menu__danger { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid rgb(255 112 112 / 0.35); background: rgb(255 112 112 / 0.07); }
-.menu__danger p { margin: 0; line-height: 1.45; }
-.menu__danger-error { color: var(--red); }
-.menu__danger-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .btn--delete { background: var(--red); border-color: var(--red); color: #1f0707; padding: 6px 12px; }
 .btn--delete:hover { background: #ff8f8f; border-color: #ff8f8f; color: #1f0707; }
 .sync { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
@@ -432,6 +428,23 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: 18px;
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
 }
+.modal--danger { background: rgb(2 3 6 / 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: backdrop-in 0.2s ease-out; }
+.raidpop--danger {
+  width: min(460px, 100%); padding: 20px; border-color: rgb(255 112 112 / 0.35);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 112 112 / 0.08), 0 0 60px -20px rgb(255 112 112 / 0.35);
+  animation: pop-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.raidpop--danger .eyebrow { color: var(--red); }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(14px) scale(0.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .modal--danger, .raidpop--danger { animation: none; } }
+.delacct { display: flex; flex-direction: column; gap: 14px; padding: 0 4px; font-size: 0.88rem; line-height: 1.5; }
+.delacct p { margin: 0; }
+.delacct ul { margin: 4px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
+.delacct em { font-style: normal; color: var(--text); }
+.delacct__label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text); }
+.delacct__error { color: var(--red); }
+.delacct__actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 .raidpop__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 0 4px 12px; }
 .raidpop__head h3 { font-size: 1.05rem; margin-top: 2px; }
 .raidpop .raidlist li { padding: 8px; }

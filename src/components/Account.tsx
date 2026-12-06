@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
+import { Modal } from "./Modal";
 import { linkHandler } from "../lib/router";
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -112,18 +113,12 @@ export function Account() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (open) return;
-    setConfirmDelete(false);
-    setDeleteError(null);
-  }, [open]);
-
   const onDelete = async () => {
     setDeleting(true);
     setDeleteError(null);
     try {
       await deleteAccount();
-      setOpen(false);
+      setConfirmDelete(false);
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : "Couldn't delete the account");
     } finally {
@@ -198,28 +193,56 @@ export function Account() {
           <button role="menuitem" className="btn btn--ghost menu__signout" onClick={() => void signOut()}>
             Sign out
           </button>
-          {confirmDelete ? (
-            <div className="menu__danger" role="alertdialog" aria-label="Delete account">
-              <p className="small">
-                This permanently deletes your account: synced planner, builds, groups, notes, saved logs, friend code and
-                friends list. Friends will no longer see your planner. Data saved in this browser stays until you clear it.
-              </p>
-              {deleteError && <p className="small menu__danger-error">{deleteError}</p>}
-              <div className="menu__danger-actions">
-                <button className="btn btn--ghost" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-                  Cancel
-                </button>
-                <button className="btn btn--delete" onClick={() => void onDelete()} disabled={deleting}>
-                  {deleting ? "Deleting…" : "Delete forever"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button role="menuitem" className="menu__delete" onClick={() => setConfirmDelete(true)}>
-              Delete account
-            </button>
-          )}
+          <button
+            role="menuitem"
+            className="menu__delete"
+            onClick={() => {
+              setDeleteError(null);
+              setConfirmDelete(true);
+              setOpen(false);
+            }}
+          >
+            Delete account
+          </button>
         </div>
+      )}
+      {confirmDelete && (
+        <Modal label="Delete account" eyebrow="Account" title="Delete your account?" onClose={() => !deleting && setConfirmDelete(false)} danger>
+          <div className="delacct">
+            <p>
+              This permanently deletes the account <strong>{user.email || user.name}</strong>. It can't be undone.
+            </p>
+            <div>
+              <p className="delacct__label">Deleted from our servers</p>
+              <ul>
+                <li>Your synced planner, builds, raid groups, notes and saved logs</li>
+                <li>Your friend code and friends list, so friends no longer see your planner</li>
+                <li>Every sign-in, so you're signed out on all your devices</li>
+              </ul>
+            </div>
+            <div>
+              <p className="delacct__label">Not deleted</p>
+              <ul>
+                <li>Shared raid group links. They expire on their own after 180 days.</li>
+                <li>
+                  The copy saved in this browser. If you sign in again later, it is uploaded to a new account. To remove it,
+                  clear this site's data: click the icon left of the address bar, then <em>Cookies and site data</em> (or{" "}
+                  <em>Site settings → Delete data</em>) in Chrome and Edge, or <em>Clear cookies and site data</em> in
+                  Firefox. Clearing all cookies and site data in your browser settings works too.
+                </li>
+              </ul>
+            </div>
+            {deleteError && <p className="delacct__error">{deleteError}</p>}
+            <div className="delacct__actions">
+              <button className="btn btn--ghost" onClick={() => setConfirmDelete(false)} disabled={deleting}>
+                Cancel
+              </button>
+              <button className="btn btn--delete" onClick={() => void onDelete()} disabled={deleting}>
+                {deleting ? "Deleting…" : "Delete forever"}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );
