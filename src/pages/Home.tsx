@@ -4,7 +4,7 @@ import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, raidsLeft, regionOf, rollover, rosterGold, type PlannerState } from "../lib/planner";
-import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration } from "../lib/resets";
+import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration, todaysEvents } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
@@ -120,6 +120,16 @@ function usePlanner(now: Date) {
     },
   );
   return [state, setState] as const;
+}
+
+/** Which hourly world events (Chaos Gate / Field Boss) are on today, top left of the home page. */
+function TodayEvents({ now }: { now: Date }) {
+  const events = todaysEvents(now, RESET_SCHEDULE);
+  return (
+    <p className="todayevents" title="Spawn every hour on the hour; the day changes at daily reset">
+      <span className="muted">Today:</span> <span className={events.length ? "todayevents__what" : "muted"}>{events.length ? events.join(" + ") : "No Chaos Gate or Field Boss"}</span>
+    </p>
+  );
 }
 
 const STATUS_LABEL: Record<RegionStatus, string> = { online: "Online", maintenance: "Maintenance", offline: "Offline" };
@@ -602,6 +612,7 @@ export function Home() {
   return (
     <section className="page page--home">
       <div className="home__hero">
+        <TodayEvents now={now} />
         <ServerStatus />
         <header className="page__head page__head--center">
           <EventCountdown now={now} />

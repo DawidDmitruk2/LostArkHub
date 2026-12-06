@@ -7,6 +7,7 @@ import {
   nextWeeklyReset,
   progress,
   DAY,
+  todaysEvents,
 } from "./resets";
 
 const S = { hourUtc: 10, weeklyDay: 3 }; // Wednesday 10:00 UTC
@@ -56,5 +57,17 @@ describe("helpers", () => {
     const last = utc("2026-11-30T10:00:00Z");
     expect(progress(utc("2026-11-30T22:00:00Z"), last, DAY)).toBeCloseTo(0.5);
     expect(progress(utc("2026-11-29T22:00:00Z"), last, DAY)).toBe(0);
+  });
+});
+
+describe("todaysEvents", () => {
+  it("follows the game day, not the calendar day", () => {
+    // Sunday 09:59 UTC is still Saturday's game day.
+    expect(todaysEvents(utc("2026-12-06T09:59:00Z"), S)).toEqual(["Chaos Gate"]);
+    expect(todaysEvents(utc("2026-12-06T10:00:00Z"), S)).toEqual(["Chaos Gate", "Field Boss"]);
+  });
+  it("has field boss on Tuesday and nothing on Wednesday", () => {
+    expect(todaysEvents(utc("2026-12-08T12:00:00Z"), S)).toEqual(["Field Boss"]);
+    expect(todaysEvents(utc("2026-12-09T12:00:00Z"), S)).toEqual([]);
   });
 });

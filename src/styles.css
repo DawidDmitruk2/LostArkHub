@@ -247,6 +247,13 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .serverstatus__dot--offline { background: var(--red); box-shadow: 0 0 6px rgb(255 112 112 / 0.6); }
 .serverstatus__wrench { color: #4da3ff; }
 
+/* Today's Chaos Gate / Field Boss, top left of the home page (mirrors the server status). */
+.todayevents {
+  position: absolute; top: -24px; left: 0; margin: 0; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em;
+}
+.todayevents__what { color: var(--gold); }
+
 /* "Recent clears" hint at the bottom of the first screen. */
 .home__scrollhint {
   align-self: center; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 14px;
@@ -348,6 +355,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 }
 @media (max-width: 640px) {
   .serverstatus { position: static; align-self: flex-end; margin-bottom: -20px; }
+  .todayevents { position: static; align-self: flex-start; margin-bottom: -20px; }
 }
 .countdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; max-width: 820px; width: 100%; margin-inline: auto; }
 .countdown {

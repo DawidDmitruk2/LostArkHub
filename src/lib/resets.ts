@@ -53,3 +53,13 @@ export function formatDuration(ms: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(sec)}s` : `${pad(h)}h ${pad(m)}m ${pad(sec)}s`;
 }
+
+/** Game days (by UTC weekday of the daily reset) with Chaos Gates / Field Bosses: Mon, Thu, Sat, Sun / Tue, Fri, Sun. */
+const CHAOS_GATE_DAYS = [1, 4, 6, 0];
+const FIELD_BOSS_DAYS = [2, 5, 0];
+
+/** What spawns hourly on the current game day; the game day starts at the daily reset, not midnight. */
+export function todaysEvents(now: Date, s: ResetSchedule): string[] {
+  const day = lastDailyReset(now, s).getUTCDay();
+  return [CHAOS_GATE_DAYS.includes(day) && "Chaos Gate", FIELD_BOSS_DAYS.includes(day) && "Field Boss"].filter((e): e is string => !!e);
+}
