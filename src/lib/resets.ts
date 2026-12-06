@@ -54,12 +54,27 @@ export function formatDuration(ms: number): string {
   return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(sec)}s` : `${pad(h)}h ${pad(m)}m ${pad(sec)}s`;
 }
 
-/** Game days (by UTC weekday of the daily reset) with Chaos Gates / Field Bosses: Mon, Thu, Sat, Sun / Tue, Fri, Sun. */
-const CHAOS_GATE_DAYS = [1, 4, 6, 0];
-const FIELD_BOSS_DAYS = [2, 5, 0];
+export type WorldEvent = "Chaos Gate" | "Field Boss";
+export const WORLD_EVENTS: WorldEvent[] = ["Chaos Gate", "Field Boss"];
+
+/** Game days (by UTC weekday of the daily reset) each event runs on: Mon, Thu, Sat, Sun / Tue, Fri, Sun. */
+const EVENT_DAYS: Record<WorldEvent, number[]> = { "Chaos Gate": [1, 4, 6, 0], "Field Boss": [2, 5, 0] };
+
+const eventsOnGameDay = (at: Date, s: ResetSchedule) => {
+  const day = lastDailyReset(at, s).getUTCDay();
+  return WORLD_EVENTS.filter((e) => EVENT_DAYS[e].includes(day));
+};
 
 /** What spawns hourly on the current game day; the game day starts at the daily reset, not midnight. */
-export function todaysEvents(now: Date, s: ResetSchedule): string[] {
-  const day = lastDailyReset(now, s).getUTCDay();
-  return [CHAOS_GATE_DAYS.includes(day) && "Chaos Gate", FIELD_BOSS_DAYS.includes(day) && "Field Boss"].filter((e): e is string => !!e);
+export function todaysEvents(now: Date, s: ResetSchedule): WorldEvent[] {
+  return eventsOnGameDay(now, s);
+}
+
+/** Next spawn of `event` strictly after `now`: events spawn on the hour, every hour of their game days. */
+export function nextSpawn(now: Date, event: WorldEvent, s: ResetSchedule): Date {
+  let t = Math.floor(now.getTime() / HOUR) * HOUR + HOUR;
+  for (let i = 0; i <= 8 * 24; i++, t += HOUR) {
+    if (eventsOnGameDay(new Date(t), s).includes(event)) return new Date(t);
+  }
+  throw new Error(`no spawn day for ${event}`);
 }

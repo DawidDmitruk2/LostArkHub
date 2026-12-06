@@ -8,6 +8,7 @@ import {
   progress,
   DAY,
   todaysEvents,
+  nextSpawn,
 } from "./resets";
 
 const S = { hourUtc: 10, weeklyDay: 3 }; // Wednesday 10:00 UTC
@@ -69,5 +70,18 @@ describe("todaysEvents", () => {
   it("has field boss on Tuesday and nothing on Wednesday", () => {
     expect(todaysEvents(utc("2026-12-08T12:00:00Z"), S)).toEqual(["Field Boss"]);
     expect(todaysEvents(utc("2026-12-09T12:00:00Z"), S)).toEqual([]);
+  });
+});
+
+describe("nextSpawn", () => {
+  it("is the next full hour on an event day", () => {
+    expect(nextSpawn(utc("2026-12-06T12:34:00Z"), "Field Boss", S).toISOString()).toBe("2026-12-06T13:00:00.000Z");
+    expect(nextSpawn(utc("2026-12-06T13:00:00Z"), "Field Boss", S).toISOString()).toBe("2026-12-06T14:00:00.000Z");
+  });
+  it("skips to the first hour of the next event day", () => {
+    // Sunday's game day ends at Monday 10:00 UTC; Monday has no Field Boss, Tuesday does.
+    expect(nextSpawn(utc("2026-12-07T09:30:00Z"), "Field Boss", S).toISOString()).toBe("2026-12-08T10:00:00.000Z");
+    // Wednesday has nothing; the next Chaos Gate is Thursday's first hour.
+    expect(nextSpawn(utc("2026-12-09T15:10:00Z"), "Chaos Gate", S).toISOString()).toBe("2026-12-10T10:00:00.000Z");
   });
 });

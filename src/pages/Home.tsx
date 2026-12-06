@@ -4,7 +4,7 @@ import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, raidsLeft, regionOf, rollover, rosterGold, type PlannerState } from "../lib/planner";
-import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration, todaysEvents } from "../lib/resets";
+import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration, todaysEvents, nextSpawn, WORLD_EVENTS } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
@@ -122,13 +122,57 @@ function usePlanner(now: Date) {
   return [state, setState] as const;
 }
 
-/** Which hourly world events (Chaos Gate / Field Boss) are on today, top left of the home page. */
+const spawnFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+/** "12m 05s", "3h 12m", "1d 04h". */
+function shortLeft(ms: number): string {
+  const p = splitDuration(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (p.days > 0) return `${p.days}d ${pad(p.hours)}h`;
+  if (p.hours > 0) return `${p.hours}h ${pad(p.minutes)}m`;
+  return `${p.minutes}m ${pad(p.seconds)}s`;
+}
+
+/**
+ * Which hourly world events (Chaos Gate / Field Boss) are on today, top left of the home page.
+ * Hover (or tap) expands it downward with the time to each event's next spawn.
+ */
 function TodayEvents({ now }: { now: Date }) {
   const events = todaysEvents(now, RESET_SCHEDULE);
-  return (
-    <p className="todayevents" title="Spawn every hour on the hour; the day changes at daily reset">
+  const head = (
+    <>
       <span className="muted">Today:</span> <span className={events.length ? "todayevents__what" : "muted"}>{events.length ? events.join(" + ") : "No Chaos Gate or Field Boss"}</span>
-    </p>
+    </>
+  );
+  // Today's events, or (on an empty day) when each one is back.
+  const shown = events.length ? events : WORLD_EVENTS;
+  return (
+    <div className="todayevents">
+      {/* Invisible copy that holds the pill's collapsed size in the layout, so expanding it never pushes the page down. */}
+      <p className="todayevents__head todayevents__sizer" aria-hidden="true">
+        {head}
+      </p>
+      <div className="todayevents__box" tabIndex={0}>
+        <p className="todayevents__head">{head}</p>
+        <div className="todayevents__more">
+          <ul className="todayevents__list">
+            {shown.map((e) => {
+              const at = nextSpawn(now, e, RESET_SCHEDULE);
+              return (
+                <li key={e}>
+                  <span>{e}</span>
+                  <span className="todayevents__left" title={spawnFmt.format(at)}>
+                    {events.length ? "in " : `${spawnFmt.format(at)} · `}
+                    {shortLeft(at.getTime() - now.getTime())}
+                  </span>
+                </li>
+              );
+            })}
+            <li className="todayevents__note muted">Spawns every hour on the hour</li>
+          </ul>
+        </div>
+      </div>
+    </div>
   );
 }
 

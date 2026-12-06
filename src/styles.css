@@ -252,13 +252,30 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 
 /* Today's Chaos Gate / Field Boss, top left of the home page (mirrors the server status). */
 /* Top row of the home page: today's events left, server status right; wraps on narrow phones. */
-.home__pills { position: absolute; top: -24px; left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; pointer-events: none; }
+.home__pills { position: absolute; top: -24px; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 5; }
 .home__pills > * { pointer-events: auto; }
-.todayevents {
-  margin: 0; padding: 5px 12px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--surface); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em;
+/* Today's events: the box sits over an invisible same-size copy and grows downward on hover/focus. */
+.todayevents { position: relative; z-index: 5; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; }
+.todayevents__head { margin: 0; padding: 5px 12px; white-space: nowrap; line-height: 1.5; }
+.todayevents__sizer { visibility: hidden; border: 1px solid transparent; }
+.todayevents__box {
+  position: absolute; top: 0; left: 0; min-width: 100%; border-radius: 15px; outline: none; cursor: default;
+  border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 .todayevents__what { color: var(--gold); }
+.todayevents__more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.25s ease, opacity 0.2s ease; }
+.todayevents__list { min-height: 0; overflow: hidden; list-style: none; margin: 0; padding: 0 12px; }
+.todayevents__list li { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; white-space: nowrap; }
+.todayevents__list li:first-child { border-top: 1px solid var(--border); padding-top: 7px; }
+.todayevents__list li:last-child { padding-bottom: 8px; }
+.todayevents__left { color: var(--text); font-variant-numeric: tabular-nums; }
+.todayevents__note { font-weight: 500; font-size: 0.7rem; letter-spacing: 0.02em; }
+.todayevents__box:hover, .todayevents__box:focus-visible, .todayevents__box:focus {
+  border-color: rgb(224 183 90 / 0.35); background: rgb(20 23 33 / 0.96); box-shadow: 0 14px 30px -12px rgb(0 0 0 / 0.7);
+}
+.todayevents__box:hover .todayevents__more, .todayevents__box:focus .todayevents__more { grid-template-rows: 1fr; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .todayevents__more, .todayevents__box { transition: none; } }
 
 /* "Recent clears" hint at the bottom of the first screen. */
 .home__scrollhint {
@@ -361,7 +378,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 }
 @media (max-width: 640px) {
   .home__pills { position: static; margin-bottom: -20px; }
-  .serverstatus, .todayevents { position: static; }
+  .serverstatus { position: static; }
 }
 .countdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; max-width: 820px; width: 100%; margin-inline: auto; }
 .countdown {
