@@ -15,24 +15,25 @@ export function Privacy() {
 
       <p>
         Lost Ark Hub is a free fan site run by one person. This page explains what data the site keeps about you, why, and how
-        to have it removed. If you never sign in, the site keeps nothing about you on its servers.
+        to have it removed. If you never sign in and never share a raid group, the site keeps nothing about you on its servers.
       </p>
 
       <h2>Without an account</h2>
       <p>
-        Your planner, builds, raid groups, notes and other settings are saved in your own browser (local storage). They stay on
-        your device and are never sent to us. Clearing your browser data deletes them.
+        Your planner, builds, raid groups, notes and other settings are saved in your own browser (local and session storage).
+        They stay on your device and are never sent to us. Clearing your browser data deletes them.
       </p>
       <p>
-        When you look up a character or roster, the name and region you typed are sent to our server, which fetches the public
-        data from lostark.bible. We don't keep a record of these lookups.
+        When you look up a character or roster, or the planner refreshes item levels and recent clears, the character names
+        and region are sent to our server, which fetches the public data from lostark.bible. We don't keep a record of these
+        lookups.
       </p>
 
       <h2>When you sign in</h2>
       <p>You can sign in with Google or Discord. From that account we receive and keep:</p>
       <ul>
         <li>your account ID (used to tell accounts apart)</li>
-        <li>your name, email address and profile picture</li>
+        <li>your name (for Discord, your display name or username), email address and profile picture</li>
         <li>whether your email address is verified</li>
       </ul>
       <p>
@@ -40,24 +41,32 @@ export function Privacy() {
         you're signed in we also store, so it syncs between your devices: your planner (characters, item levels, raid
         progress), builds, raid groups, notepad, friends and the names you gave them, and saved raid logs.
       </p>
+      <p>
+        This data can include other players' in-game character names, classes and item levels, for example in your raid
+        groups. This is public game information, and we only use it to show your own planner and groups back to you.
+      </p>
 
       <h2>Friends and sharing</h2>
       <ul>
         <li>
-          Signing in gives you a friend code. People you share it with and who add you can see your planner. They don't see
-          your Google or Discord name, email or picture.
+          Signing in gives you a friend code. Anyone you give it to can add you and see a read-only copy of your planner
+          (character names, classes, item levels and raid progress). They don't see your Google or Discord name, email or
+          picture, or your other data. Names you give your friends are only visible to you.
         </li>
         <li>
-          When you share a raid group, its contents are saved so anyone with the link can view it. Shared links expire
-          after 180 days.
+          Sharing a raid group doesn't need an account. We save what the shared page shows: the raids, titles and times, each
+          player's character name, class, item level and role, and a preview picture. Anyone with the link can view it, and
+          link previews (for example in Discord) show the picture. Shared links expire after 180 days. Email us if you want
+          one removed sooner.
         </li>
       </ul>
 
       <h2>Cookies</h2>
       <p>
         We use one cookie, <code>lah_session</code>, to keep you signed in. It lasts up to 30 days, or until you sign out.
-        While you're on the Google sign-in page, a second cookie (<code>lah_oauth</code>) lives for at most 10 minutes to make
-        sign-in safe. We use no advertising, tracking or analytics cookies.
+        While you're signing in, a second cookie (<code>lah_oauth</code> for Google, <code>lah_dstate</code> for Discord)
+        lives for at most 10 minutes to make sign-in safe. These cookies are strictly necessary, so we don't ask for consent.
+        We use no advertising, tracking or analytics cookies.
       </p>
 
       <h2>Who handles the data</h2>
@@ -72,26 +81,36 @@ export function Privacy() {
         <li>
           <strong>lostark.bible</strong> provides character data. We only send it the character names and region you look up.
         </li>
+        <li>
+          Some pictures load straight from other sites: news and guide images from playlostark.com, Maxroll and Contentful,
+          video thumbnails from YouTube, and profile pictures from Google or Discord. Like any website, those servers see your
+          IP address when your browser loads them.
+        </li>
       </ul>
+      <p>
+        Cloudflare, Google and Discord are based in the United States, so your data may be processed outside the EU. They
+        protect it with the safeguards the GDPR requires, such as the EU Standard Contractual Clauses.
+      </p>
       <p>We don't sell your data, show ads or share it with anyone else.</p>
 
       <h2>Why we use your data (GDPR)</h2>
       <p>
-        We use your data to provide the features you ask for: signing in, syncing and friends. Keeping sessions secure and
-        blocking abuse is in our legitimate interest.
+        We use your data to provide the features you ask for: signing in, syncing, friends and shared links. Keeping sessions
+        secure and blocking abuse (for example, rate limiting by IP address) is in our legitimate interest.
       </p>
 
       <h2>How long we keep it</h2>
       <p>
         Sessions expire after 30 days, and shared links after 180 days. Your account data stays until you ask us to delete
-        it.
+        it. Deleting your account also removes your friend code and friends list, so friends can no longer see your planner.
       </p>
 
       <h2>Your rights</h2>
       <p>
         You can ask for a copy of your data, ask us to correct it, or ask us to delete your account and everything stored
-        with it. Email <Mail /> from the address you signed in with. If you're in the EU, you can also complain to your
-        country's data protection authority.
+        with it. You can also object to or ask us to limit how we use it. Email <Mail /> from the address you signed in with,
+        and we'll reply within 30 days. If you're in the EU, you can also complain to your country's data protection
+        authority.
       </p>
       <p>The site isn't meant for children under 16.</p>
 
@@ -117,7 +136,10 @@ export function Terms() {
         <p className="muted small">Last updated {UPDATED}</p>
       </header>
 
-      <p>By using Lost Ark Hub you agree to these terms. If you don't agree, please don't use the site.</p>
+      <p>
+        By using Lost Ark Hub you agree to these terms. If you don't agree, please don't use the site. You must be at least 16
+        to create an account.
+      </p>
 
       <h2>Fan site</h2>
       <p>
@@ -139,7 +161,14 @@ export function Terms() {
           Don't misuse the site: no attacks, scraping that harms the service, getting around rate limits, or using shared
           links and names to harass others.
         </li>
+        <li>
+          Shared raid group links are public to anyone who has them. Only share what you're happy for others to see, and
+          don't put personal information about other people in titles or notes.
+        </li>
         <li>We may remove content or accounts that break these terms.</li>
+        <li>
+          You can stop using the site at any time and ask us to delete your account (see the privacy policy).
+        </li>
       </ul>
 
       <h2>Links to other sites</h2>
