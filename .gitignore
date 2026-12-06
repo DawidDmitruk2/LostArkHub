@@ -12,3 +12,4 @@ dist/
 # Private GDPR record of processing (not for the public repo)
 record-of-processing.md
 *.tsbuildinfo
+
