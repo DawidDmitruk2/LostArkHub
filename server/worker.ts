@@ -13,7 +13,6 @@ import { handleDiscordCallback, handleDiscordStart } from "./discord";
 import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
 import { handleShare } from "./share";
 import { handleSharePage } from "./sharePage";
-import { handleTranslateImage } from "./translate";
 
 interface Fetcher {
   fetch(request: Request): Promise<Response>;
@@ -76,7 +75,6 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/guides": { "*": (req, env) => handleGuides(req, env) },
   "/api/raidguides": { "*": (req, env) => handleRaidGuides(req, env) },
   "/api/newstldr": { "*": (req, env) => handleNewsTldr(req, env) },
-  "/api/tldr/translate": { POST: (req, env) => handleTranslateImage(req, env) },
   "/api/auth/config": { GET: (_req, env) => handleConfig(env) },
   "/api/auth/google": { POST: (req, env) => handleLogin(req, env) },
   "/api/auth/google/start": { GET: (req, env) => handleLoginStart(req, env) },

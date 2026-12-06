@@ -46,7 +46,5 @@ Reset countdowns, a weekly raid planner that follows you across devices, compact
 ---
 
 <div align="center">
-<sub>TL;DR image translation needs a Google Cloud API key with the Vision and Translation APIs enabled: <code>wrangler secret put GOOGLE_TRANSLATE_KEY</code>.</sub>
-
 <sub>Fan-made, not affiliated with Smilegate RPG or Amazon Games. Guides summarised from Maxroll and Lost Ark Nexus; news from playlostark.com.</sub>
 </div>

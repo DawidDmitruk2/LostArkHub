@@ -31,7 +31,6 @@
   },
   // Keep variables set in the Cloudflare dashboard across deploys. Set these there, not here (this repo is public):
   //   ADMIN_EMAILS            Google accounts allowed to edit TL;DR and Guides (comma-separated)
-  //   GOOGLE_TRANSLATE_KEY    secret: Google Cloud key for translating TL;DR images
   //   DISCORD_CLIENT_ID       Discord app id for "Continue with Discord"
   //   DISCORD_CLIENT_SECRET   secret: Discord app secret
   "keep_vars": true,

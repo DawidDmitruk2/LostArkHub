@@ -1125,8 +1125,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 /* ---------- TL;DR inside News ---------- */
 .tldr__page { display: flex; flex-direction: column; gap: 20px; max-width: 900px; width: 100%; }
-.tldr__translate { display: flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
-.tldr__translate input { accent-color: var(--gold); }
 
 /* ---------- Phones & small tablets ---------- */
 @media (max-width: 860px) {

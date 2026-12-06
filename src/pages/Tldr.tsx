@@ -12,7 +12,6 @@ import {
   wrapSelection,
   type Edit,
 } from "../lib/markdown";
-import { translateImage } from "../lib/translateImage";
 
 interface NoteImage {
   id: string;
@@ -56,27 +55,14 @@ async function prepareImage(file: File): Promise<Blob> {
   return file;
 }
 
-const TRANSLATE_PREF = "lah.tldr.translate";
-
-/** Upload one image; with `translate`, Korean text in it is replaced by an English translation first. */
-async function uploadImage(file: File, translate: boolean, onNote: (note: string) => void): Promise<NoteImage & { translated: number }> {
-  let blob = await prepareImage(file);
-  let translated = 0;
-  if (translate) {
-    try {
-      const out = await translateImage(blob);
-      blob = out.blob;
-      translated = out.translated;
-      if (out.note) onNote(`${file.name}: not translated. ${out.note}`);
-    } catch {
-      onNote(`${file.name}: translation failed, uploaded the original.`);
-    }
-  }
+/** Upload one image. */
+async function uploadImage(file: File): Promise<NoteImage> {
+  const blob = await prepareImage(file);
   if (blob.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is too large (max 1.5 MB)`);
   const res = await fetch("/api/tldr/images", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type || file.type }, body: blob });
   const out = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
   if (!res.ok || !out?.id) throw new Error(out?.error ?? `Upload failed (${res.status})`);
-  return { id: out.id, translated };
+  return { id: out.id };
 }
 
 /* ---------- Icons ---------- */
@@ -208,8 +194,6 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
   const [images, setImages] = useState<NoteImage[]>(props.note.images ?? []);
   const [uploading, setUploading] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadNote, setUploadNote] = useState<string | null>(null);
-  const [translate, setTranslate] = useState(() => typeof localStorage === "undefined" || localStorage.getItem(TRANSLATE_PREF) !== "off");
   const [preview, setPreview] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -246,13 +230,9 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
     if (room <= 0) return setUploadError(`A note can have up to ${MAX_IMAGES} images.`);
     setUploadError(pics.length > room ? `Only the first ${room} image${room === 1 ? "" : "s"} were added (max ${MAX_IMAGES}).` : null);
     setUploading((n) => n + Math.min(room, pics.length));
-    setUploadNote(null);
-    let translatedAreas = 0;
     for (const f of pics.slice(0, room)) {
       try {
-        const { translated, ...img } = await uploadImage(f, translate, setUploadNote);
-        translatedAreas += translated;
-        if (translatedAreas) setUploadNote(`Translated ${translatedAreas} Korean text area${translatedAreas === 1 ? "" : "s"} to English.`);
+        const img = await uploadImage(f);
         setImages((cur) => [...cur, img]);
       } catch (e) {
         setUploadError(e instanceof Error ? e.message : "Upload failed");
@@ -428,23 +408,11 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
           />
           {uploading > 0 && (
             <p className="small muted">
-              {translate ? "Translating and uploading" : "Uploading"} {uploading} image{uploading === 1 ? "" : "s"}…
+              Uploading {uploading} image{uploading === 1 ? "" : "s"}…
             </p>
           )}
         </div>
       )}
-      <label className="tldr__translate small">
-        <input
-          type="checkbox"
-          checked={translate}
-          onChange={(e) => {
-            setTranslate(e.target.checked);
-            localStorage.setItem(TRANSLATE_PREF, e.target.checked ? "on" : "off");
-          }}
-        />
-        Translate Korean text in new images to English (Google Translate)
-      </label>
-      {uploadNote && <p className="small muted">{uploadNote}</p>}
       {uploadError && <p className="roster__error small">{uploadError}</p>}
 
       <div className="addform__buttons">
