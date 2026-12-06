@@ -9,6 +9,7 @@ import { Friends } from "./pages/Friends";
 import { Groups } from "./pages/Groups";
 import { Guides } from "./pages/Guides";
 import { Home } from "./pages/Home";
+import { Privacy, Terms } from "./pages/Legal";
 import { NEWS_PATHS, News } from "./pages/News";
 import { Notepad } from "./pages/Notepad";
 import { Planner } from "./pages/Planner";
@@ -32,6 +33,8 @@ const EXTRAS = [
 const PAGE_TITLES: Record<string, string> = {
   "/friends": "Friends",
   "/news/tldr": "TL;DR",
+  "/privacy": "Privacy policy",
+  "/terms": "Terms of use",
   ...Object.fromEntries(EXTRAS.map((e) => [e.path, e.label])),
 };
 
@@ -48,6 +51,8 @@ function Page({ path, dots }: { path: string; dots: NewsDots }) {
   if (path.startsWith("/share/")) return <Shared id={path.slice("/share/".length)} />;
   if (path === "/extras" || path === "/extras/groups") return <Groups />;
   if (path === "/extras/notepad") return <Notepad />;
+  if (path === "/privacy") return <Privacy />;
+  if (path === "/terms") return <Terms />;
   if (path === "/auth/callback")
     return (
       <section className="page page--center">
@@ -180,6 +185,14 @@ export default function App({ initialPath }: { initialPath?: string }) {
             go to Lost Ark Nexus and Maxroll; news comes from playlostark.com; character data from lostark.bible; raid gold from
             the community Tylobic rewards sheet and minimum DPS from the community boss-data sheet.
           </p>
+          <nav className="footer__links" aria-label="Legal">
+            <a href="/privacy" onClick={linkHandler("/privacy")}>
+              Privacy policy
+            </a>
+            <a href="/terms" onClick={linkHandler("/terms")}>
+              Terms of use
+            </a>
+          </nav>
         </div>
       </footer>
     </>

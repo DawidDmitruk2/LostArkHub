@@ -993,6 +993,18 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* ---------- Footer ---------- */
 .footer { flex-shrink: 0; margin-top: auto; border-top: 1px solid var(--border); padding: 20px 0 28px; background: rgb(7 8 13 / 0.5); text-align: center; }
 .footer p { margin: 0; font-size: 0.75rem; opacity: 0.5; }
+.footer__links { display: flex; justify-content: center; gap: 18px; margin-top: 10px; font-size: 0.75rem; }
+.footer__links a { color: var(--muted); }
+.footer__links a:hover { color: var(--gold); }
+
+/* ---------- Privacy / Terms ---------- */
+.legal { gap: 14px; line-height: 1.6; }
+.legal header { margin-bottom: 6px; }
+.legal header p { margin: 6px 0 0; }
+.legal h2 { font-size: 1.1rem; margin-top: 14px; }
+.legal p, .legal ul { margin: 0; }
+.legal ul { padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
+.legal a { color: var(--gold); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 760px) {

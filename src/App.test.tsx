@@ -103,6 +103,14 @@ describe("routing", () => {
     expect(html).not.toContain("Page not found");
   });
 
+  it("privacy and terms pages render and are linked from the footer", () => {
+    const privacy = render("/privacy");
+    expect(privacy).toContain("Privacy policy</h1>");
+    expect(privacy).toContain('href="/terms"');
+    expect(render("/terms")).toContain("Terms of use</h1>");
+    expect(render("/")).toContain('href="/privacy"');
+  });
+
   it("unknown paths show a not-found page", () => {
     expect(render("/nope")).toContain("Page not found");
   });
