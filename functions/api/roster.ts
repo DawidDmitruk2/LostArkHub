@@ -2,7 +2,7 @@
  * Cloudflare Pages Function: GET /api/roster?region=NA&name=Foo
  * Proxies a character's roster from lostark.bible (which sends no CORS headers).
  */
-import { fetchRoster, isRegion, type RosterPayload } from "../../src/lib/roster";
+import { fetchRoster, isRegion, type RosterPayload } from "../../src/lib/roster.ts";
 
 interface Ctx {
   request: Request;

@@ -4,7 +4,7 @@
  * `?fresh=1` (sent on a page load or refresh) skips the cache and checks playlostark.com again, unless the cached
  * copy is under a minute old, so lots of refreshes still reach the official site at most once a minute.
  */
-import { NEWS_SOURCE, parseNews, type NewsPayload } from "../../src/lib/news";
+import { NEWS_SOURCE, parseNews, type NewsPayload } from "../../src/lib/news.ts";
 
 const TTL = 1800;
 const FRESH_MIN_AGE_MS = 60_000;

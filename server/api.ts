@@ -2,7 +2,7 @@
  * Request handlers for sign-in, session and user data, used by the Worker (server/worker.ts),
  * the Pages Functions in functions/api/ and the tests. Storage is a Cloudflare KV namespace bound as LAH_KV.
  */
-import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google";
+import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google.ts";
 
 export interface KV {
   get(key: string): Promise<string | null>;

@@ -11,7 +11,7 @@
  *   raidguides     { guides, updatedAt }     edited raid guide text by raid slug, editable by ADMIN_EMAILS only
  *   newstldr       { tldrs, updatedAt }      edited TL;DRs of official news posts by article URL, editable by ADMIN_EMAILS only
  */
-import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api";
+import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
 import type { GoogleUser } from "./google";
 
 export const MAX_FRIENDS = 50;

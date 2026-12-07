@@ -7,6 +7,7 @@ import { NEWS_SOURCE, type NewsItem, type NewsPayload } from "../lib/news";
 import { linkHandler } from "../lib/router";
 import { loadOfficialNews, type NewsDots, type NewsSection } from "../lib/newsAlerts";
 import { Tldr } from "./Tldr";
+import { NEWS_TABS } from "../lib/newsTabs";
 import { NEWS_TLDR, type NewsTldr } from "../data/newsTldr";
 import { api, useAuth } from "../lib/auth";
 import { textToTldr, tldrToText } from "../lib/newsTldrText";
@@ -490,14 +491,6 @@ function BalancePatches() {
   );
 }
 
-const NEWS_TABS = [
-  { path: "/news", label: "Official news" },
-  { path: "/news/korea-live", label: "Korea livestreams" },
-  { path: "/news/tldr", label: "TL;DR" },
-  { path: "/news/balance", label: "Balance patches" },
-];
-
-export const NEWS_PATHS = NEWS_TABS.map((t) => t.path);
 
 export function News({ path = "/news", dots }: { path?: string; dots?: NewsDots }) {
   const tab = NEWS_TABS.find((t) => t.path === path) ?? NEWS_TABS[0];

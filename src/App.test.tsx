@@ -1,5 +1,25 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// renderToString can't wait for lazy pages, so the tests render the real pages directly.
+vi.mock("./pages/lazy", async () => {
+  const [b, f, g, gu, l, n, no, p, r, s] = await Promise.all([
+    import("./pages/Builds"),
+    import("./pages/Friends"),
+    import("./pages/Groups"),
+    import("./pages/Guides"),
+    import("./pages/Legal"),
+    import("./pages/News"),
+    import("./pages/Notepad"),
+    import("./pages/Planner"),
+    import("./pages/Raids"),
+    import("./pages/Shared"),
+  ]);
+  return {
+    Builds: b.Builds, Friends: f.Friends, Groups: g.Groups, Guides: gu.Guides, Privacy: l.Privacy, Terms: l.Terms,
+    News: n.News, Notepad: no.Notepad, Planner: p.Planner, Raids: r.Raids, Shared: s.Shared, preloadPages: () => {},
+  };
+});
 import App from "./App";
 import { AuthProvider } from "./lib/auth";
 import { CLASSES, nexusUrl } from "./data/classes";

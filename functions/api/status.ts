@@ -2,7 +2,7 @@
  * GET /api/status
  * NA and CE server status from the official Lost Ark site, cached at the edge for a minute.
  */
-import { STATUS_SOURCE, parseServerStatus, type ServerStatusPayload } from "../../src/lib/serverStatus";
+import { STATUS_SOURCE, parseServerStatus, type ServerStatusPayload } from "../../src/lib/serverStatus.ts";
 
 const TTL = 60;
 

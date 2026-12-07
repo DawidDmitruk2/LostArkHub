@@ -8,7 +8,7 @@
  * Only what the shared page shows is stored: group raid/difficulty/title/time and each player's name, class,
  * item level and role. Friend codes and where a player came from are dropped. Links expire after 180 days.
  */
-import { json, randomId, sameOrigin, type Env, type KV } from "./api";
+import { json, randomId, sameOrigin, type Env, type KV } from "./api.ts";
 
 export const SHARE_ID = /^[0-9a-f]{12}$/;
 const TTL = 60 * 60 * 24 * 180;

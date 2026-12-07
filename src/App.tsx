@@ -1,20 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./components/Account";
 import { Starfield } from "./components/Starfield";
 import { useAuth } from "./lib/auth";
 import { useNewsDots, type NewsDots } from "./lib/newsAlerts";
 import { linkHandler, usePath } from "./lib/router";
-import { Builds } from "./pages/Builds";
-import { Friends } from "./pages/Friends";
-import { Groups } from "./pages/Groups";
-import { Guides } from "./pages/Guides";
+import { NEWS_PATHS } from "./lib/newsTabs";
 import { Home } from "./pages/Home";
-import { Privacy, Terms } from "./pages/Legal";
-import { NEWS_PATHS, News } from "./pages/News";
-import { Notepad } from "./pages/Notepad";
-import { Planner } from "./pages/Planner";
-import { Raids } from "./pages/Raids";
-import { Shared } from "./pages/Shared";
+import { Builds, Friends, Groups, Guides, News, Notepad, Planner, Privacy, Raids, Shared, Terms, preloadPages } from "./pages/lazy";
 
 const TABS = [
   { path: "/", label: "Home" },
@@ -108,6 +100,10 @@ export default function App({ initialPath }: { initialPath?: string }) {
   }, [initialPath, livePath]);
 
   useEffect(() => {
+    if (!initialPath) preloadPages();
+  }, [initialPath]);
+
+  useEffect(() => {
     document.title = title ? `${title} · Lost Ark Hub` : "Lost Ark Hub";
   }, [title]);
 
@@ -175,7 +171,10 @@ export default function App({ initialPath }: { initialPath?: string }) {
       </header>
 
       <main className="wrap">
-        <Page path={path} dots={newsDots} />
+        {/* Empty while a page's code loads (normally already prefetched); keeps the footer from jumping up. */}
+        <Suspense fallback={<section className="page page--loading" />}>
+          <Page path={path} dots={newsDots} />
+        </Suspense>
       </main>
 
       <footer className="footer">

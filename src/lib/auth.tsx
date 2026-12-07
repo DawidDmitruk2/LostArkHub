@@ -70,14 +70,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let alive = true;
     (async () => {
       try {
+        // Ask for the session alongside the config instead of after it (one round trip less per page load).
+        // On the sign-in callback it has to wait until the redirect has set the cookie.
+        const onCallback = window.location.pathname === CALLBACK_PATH;
+        const early = onCallback ? null : api<{ user: User | null }>("/api/auth/me");
+        early?.catch(() => {});
         const cfg = await api<{ enabled: boolean; googleClientId: string | null; discord?: boolean }>("/api/auth/config");
         if (!alive) return;
         if (!cfg.enabled || (!cfg.googleClientId && !cfg.discord)) return setStatus("unavailable");
         setClientId(cfg.googleClientId);
         setProviders({ google: !!cfg.googleClientId, discord: !!cfg.discord });
-        if (window.location.pathname === CALLBACK_PATH) await finishRedirect();
+        if (onCallback) await finishRedirect();
         if (!alive) return;
-        const me = await api<{ user: User | null }>("/api/auth/me");
+        const me = await (early ?? api<{ user: User | null }>("/api/auth/me"));
         if (!alive) return;
         setUser(me.user);
         setStatus(me.user ? "signed-in" : "signed-out");

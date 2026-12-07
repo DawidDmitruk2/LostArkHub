@@ -178,22 +178,34 @@ function TodayEvents({ now }: { now: Date }) {
 
 const STATUS_LABEL: Record<RegionStatus, string> = { online: "Online", maintenance: "Maintenance", offline: "Offline" };
 
+const fetchStatus = async (): Promise<ServerStatusPayload> => {
+  const res = await fetch("/api/status");
+  const body = (await res.json()) as ServerStatusPayload | { error: string };
+  if (!res.ok || "error" in body) throw new Error("status unavailable");
+  return body;
+};
+
+// Landing on the home page: ask for the server status as soon as the code loads, not after the first render.
+let earlyStatus: Promise<ServerStatusPayload> | null =
+  typeof window !== "undefined" && window.location.pathname === "/" ? fetchStatus() : null;
+earlyStatus?.catch(() => {});
+
 /** NA / CE server status from the official site, refreshed every minute. */
 function ServerStatus() {
   const [regions, setRegions] = useState<ServerStatusPayload["regions"] | null>(null);
   useEffect(() => {
     let alive = true;
-    const load = async () => {
+    const load = async (first?: Promise<ServerStatusPayload> | null) => {
       try {
-        const res = await fetch("/api/status");
-        const body = (await res.json()) as ServerStatusPayload | { error: string };
-        if (alive && res.ok && !("error" in body)) setRegions(body.regions);
+        const body = await (first ?? fetchStatus());
+        if (alive) setRegions(body.regions);
       } catch {
         /* keep the last known status */
       }
     };
-    void load();
-    const id = setInterval(load, 60_000);
+    void load(earlyStatus);
+    earlyStatus = null;
+    const id = setInterval(() => void load(), 60_000);
     return () => {
       alive = false;
       clearInterval(id);

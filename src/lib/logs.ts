@@ -2,9 +2,9 @@
  * Reads a character's public clear logs from lostark.bible and turns them into planner gate clears.
  * Boss names come from LOA Logs' encounter list (github.com/snoww/loa-logs, src/lib/constants/encounters.ts).
  */
-import { raidById } from "../data/plannerRaids";
+import { raidById } from "../data/plannerRaids.ts";
 import type { PlannerState } from "./planner";
-import { ROSTER_ORIGIN, hydrate, type RosterRegion } from "./roster";
+import { ROSTER_ORIGIN, hydrate, type RosterRegion } from "./roster.ts";
 
 export interface LogEntry {
   /** lostark.bible log id (the log lives at /logs/<id>). */

@@ -3,7 +3,7 @@
  * Looks up a single character on lostark.bible (class, item level, combat power) for the planner's
  * "Add character" form.
  */
-import { fetchCharacter, isRegion } from "../../src/lib/roster";
+import { fetchCharacter, isRegion } from "../../src/lib/roster.ts";
 
 const json = (body: unknown, status = 200, maxAge = 300) =>
   new Response(JSON.stringify(body), {

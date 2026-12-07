@@ -78,7 +78,7 @@ export function classIcon(name: string | undefined): string | null {
   const n = name?.trim();
   if (!n) return null;
   const c = CLASSES.find((x) => x.name.toLowerCase() === n.toLowerCase());
-  if (c) return `/classes/${c.name.toLowerCase().replace(/\s+/g, "-")}.png`;
+  if (c) return `/classes/${c.name.toLowerCase().replace(/\s+/g, "-")}.webp`;
   const generic = ARCHETYPE_ICONS.find(([re]) => re.test(n))?.[1] ?? "warrior";
-  return `/classes/${generic}.png`;
+  return `/classes/${generic}.webp`;
 }

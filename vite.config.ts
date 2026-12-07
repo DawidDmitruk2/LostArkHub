@@ -3,7 +3,7 @@ import { defineConfig, type Connect, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { KV } from "./server/api";
-import worker from "./server/worker";
+import worker from "./server/worker.ts";
 
 /** GOOGLE_CLIENT_ID from the environment, else from wrangler.jsonc "vars". */
 function devClientId(): string | undefined {

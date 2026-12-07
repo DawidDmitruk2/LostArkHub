@@ -44,28 +44,40 @@ export function Starfield() {
       if (reduced) draw(0, 0);
     };
 
+    // Stars are batched into one path per colour and brightness step: ~16 fills a frame instead of one per star.
+    const LEVELS = 8;
+    const COLORS = ["#dbe4ff", "#f3e2b5"];
     const draw = (t: number, dt: number) => {
       ctx.clearRect(0, 0, w, h);
+      const paths = COLORS.map(() => Array.from({ length: LEVELS }, () => new Path2D()));
       for (const s of stars) {
         s.y -= s.speed * dt;
         s.x += s.speed * 0.25 * dt;
         if (s.y < -2) s.y = h + 2;
         if (s.x > w + 2) s.x = -2;
-        const a = reduced ? 0.6 : 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.001 * s.twinkle + s.phase));
-        ctx.globalAlpha = a;
-        ctx.fillStyle = s.r > 1.1 ? "#f3e2b5" : "#dbe4ff";
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        const k = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.001 * s.twinkle + s.phase);
+        const p = paths[s.r > 1.1 ? 1 : 0][Math.min(LEVELS - 1, Math.floor(k * LEVELS))];
+        p.moveTo(s.x + s.r, s.y);
+        p.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       }
+      paths.forEach((byLevel, c) => {
+        ctx.fillStyle = COLORS[c];
+        byLevel.forEach((p, i) => {
+          ctx.globalAlpha = reduced ? 0.6 : 0.35 + 0.45 * ((i + 0.5) / LEVELS);
+          ctx.fill(p);
+        });
+      });
       ctx.globalAlpha = 1;
     };
 
+    // The drift is slow, so 30 fps looks the same as 120/144 and costs a fraction of it.
+    const FRAME_MS = 1000 / 30;
     const loop = (t: number) => {
+      raf = requestAnimationFrame(loop);
+      if (t - last < FRAME_MS - 1) return;
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       draw(t, dt);
-      raf = requestAnimationFrame(loop);
     };
 
     const onVisibility = () => {

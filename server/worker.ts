@@ -2,17 +2,17 @@
  * Cloudflare Workers entry point. Static files in dist/ are served by the ASSETS binding;
  * wrangler.jsonc sends /api/* here first (run_worker_first), everything else goes straight to assets.
  */
-import { balance, liveStreams, streams } from "../functions/api/feeds";
-import { onRequestGet as character } from "../functions/api/character";
-import { onRequestGet as logs } from "../functions/api/logs";
-import { onRequestGet as news } from "../functions/api/news";
-import { onRequestGet as roster } from "../functions/api/roster";
-import { onRequestGet as serverStatus } from "../functions/api/status";
-import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api";
-import { handleDiscordCallback, handleDiscordStart } from "./discord";
-import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
-import { handleShare } from "./share";
-import { handleSharePage } from "./sharePage";
+import { balance, liveStreams, streams } from "../functions/api/feeds.ts";
+import { onRequestGet as character } from "../functions/api/character.ts";
+import { onRequestGet as logs } from "../functions/api/logs.ts";
+import { onRequestGet as news } from "../functions/api/news.ts";
+import { onRequestGet as roster } from "../functions/api/roster.ts";
+import { onRequestGet as serverStatus } from "../functions/api/status.ts";
+import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api.ts";
+import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
+import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social.ts";
+import { handleShare } from "./share.ts";
+import { handleSharePage } from "./sharePage.ts";
 
 interface Fetcher {
   fetch(request: Request): Promise<Response>;

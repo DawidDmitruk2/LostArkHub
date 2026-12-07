@@ -5,9 +5,9 @@
  * so the Worker serves /share/<id> itself: it takes the normal app page and puts the groups' summary into the
  * title, Open Graph and theme-color tags. Browsers then load the app as usual.
  */
-import { raidById } from "../src/data/plannerRaids";
+import { raidById } from "../src/data/plannerRaids.ts";
 import type { Env } from "./api";
-import { SHARE_ID, type SharedGroup, type SharedMember, type SharePayload } from "./share";
+import { SHARE_ID, type SharedGroup, type SharedMember, type SharePayload } from "./share.ts";
 
 interface Fetcher {
   fetch(request: Request): Promise<Response>;

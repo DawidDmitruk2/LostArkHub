@@ -4,7 +4,7 @@
  * GET /api/streams/live  The channel's stream that is on air now and/or the next scheduled one (cached 5 minutes).
  * The feeds are cached at the edge for 30 minutes.
  */
-import maxrollSnapshot from "../../src/data/maxroll-balance-snapshot.json";
+import maxrollSnapshot from "../../src/data/maxroll-balance-snapshot.json" with { type: "json" };
 import {
   MAXROLL_NEWS,
   mergeBalance,
@@ -20,7 +20,7 @@ import {
   type LiveStream,
   parseYouTubeFeed,
   type FeedPayload,
-} from "../../src/lib/feeds";
+} from "../../src/lib/feeds.ts";
 
 const TTL = 1800;
 

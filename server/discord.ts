@@ -9,7 +9,7 @@
  * Discord developer portal must be exactly <site origin>/api/auth/discord/callback.
  * Discord accounts get their own user id (`discord:<id>`), so their data is separate from a Google account's.
  */
-import { CALLBACK_PATH, isSecure, randomId, sessionHeaders, type Env, type KV, type Session } from "./api";
+import { CALLBACK_PATH, isSecure, randomId, sessionHeaders, type Env, type KV, type Session } from "./api.ts";
 import type { GoogleUser } from "./google";
 
 const STATE_COOKIE = "lah_dstate";

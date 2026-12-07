@@ -2,8 +2,8 @@
  * GET /api/logs?region=NA&names=Foo,Bar
  * Proxies characters' recent clear logs from lostark.bible (which sends no CORS headers).
  */
-import { fetchManyLogs, type LogsPayload } from "../../src/lib/logs";
-import { isRegion } from "../../src/lib/roster";
+import { fetchManyLogs, type LogsPayload } from "../../src/lib/logs.ts";
+import { isRegion } from "../../src/lib/roster.ts";
 
 const MAX_NAMES = 40;
 
