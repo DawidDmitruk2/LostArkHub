@@ -259,7 +259,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .todayevents__head { margin: 0; padding: 5px 12px; white-space: nowrap; line-height: 1.5; }
 .todayevents__sizer { visibility: hidden; border: 1px solid transparent; }
 .todayevents__box {
-  position: absolute; top: 0; left: 0; min-width: 100%; border-radius: 15px; outline: none; cursor: default;
+  position: absolute; top: 0; left: 0; width: max-content; min-width: 100%; border-radius: 15px; outline: none; cursor: default;
   border: 1px solid var(--border); background: var(--surface); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
