@@ -264,7 +264,11 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 .todayevents__what { color: var(--gold); }
-.todayevents__more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.25s ease, opacity 0.2s ease; }
+/* Collapsed, the list adds no width (width 0, stretched to the head); it only widens the box once open. */
+.todayevents__more {
+  display: grid; grid-template-rows: 0fr; opacity: 0; width: 0; min-width: 100%; interpolate-size: allow-keywords;
+  transition: grid-template-rows 0.25s ease, opacity 0.2s ease, width 0.25s ease;
+}
 .todayevents__list { min-height: 0; overflow: hidden; list-style: none; margin: 0; padding: 0 12px; }
 .todayevents__list li { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; white-space: nowrap; }
 .todayevents__list li:first-child { border-top: 1px solid var(--border); padding-top: 7px; }
@@ -274,7 +278,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .todayevents__box:hover, .todayevents__box:focus-visible, .todayevents__box:focus {
   border-color: rgb(224 183 90 / 0.35); background: rgb(20 23 33 / 0.96); box-shadow: 0 14px 30px -12px rgb(0 0 0 / 0.7);
 }
-.todayevents__box:hover .todayevents__more, .todayevents__box:focus .todayevents__more { grid-template-rows: 1fr; opacity: 1; }
+.todayevents__box:hover .todayevents__more, .todayevents__box:focus .todayevents__more { grid-template-rows: 1fr; opacity: 1; width: max-content; }
 @media (prefers-reduced-motion: reduce) { .todayevents__more, .todayevents__box { transition: none; } }
 
 /* "Recent clears" hint at the bottom of the first screen. */
