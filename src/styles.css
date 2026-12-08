@@ -1071,7 +1071,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .noticelist__date { width: auto; }
   main { padding-top: 28px; }
   .raidtabs { grid-template-columns: 1fr; }
-  .newscard--featured { grid-template-columns: 1fr; }
+  .newscard--featured { grid-template-columns: 1fr; max-height: none; }
   .newscard--featured .newscard__img { aspect-ratio: 580 / 330; min-height: 0; }
   .newscard--featured .newscard__body { padding: 18px; }
 }
@@ -1188,7 +1188,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .tabmenu__list { left: 0; right: 0; width: auto; transform: translateY(-6px) scaleY(0.92); }
   .tabmenu.is-open .tabmenu__list { transform: translateY(6px) scaleY(1); }
   .tabmenu__list::before { display: none; }
-  .newscard--featured { grid-template-columns: 1fr; }
+  .newscard--featured { grid-template-columns: 1fr; max-height: none; }
   .newscard--featured .newscard__img { min-height: 0; aspect-ratio: 16 / 9; }
   .newscard--featured .newscard__body { padding: 18px; }
 }
