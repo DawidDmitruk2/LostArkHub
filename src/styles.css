@@ -744,7 +744,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   opacity: 0; visibility: hidden;
   transform: translate(-50%, -6px) scaleY(0.92); transform-origin: top center;
   /* Wait a moment before closing, so the pointer can slip off and come back. */
-  transition: opacity 0.16s ease 0.25s, transform 0.18s ease 0.25s, visibility 0s linear 0.43s;
+  transition: opacity 0.16s ease 0.2s, transform 0.18s ease 0.2s, visibility 0s linear 0.38s;
 }
 /* An invisible bridge so the pointer can travel from the tab to the list. */
 .tabmenu__list::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
