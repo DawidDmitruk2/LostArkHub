@@ -741,19 +741,20 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   display: flex; flex-direction: column; gap: 2px;
   background: rgb(20 23 33 / 0.97); border: 1px solid var(--border-strong); border-radius: 14px;
   box-shadow: 0 20px 50px -12px rgb(0 0 0 / 0.7);
-  opacity: 0; visibility: hidden; pointer-events: none;
+  opacity: 0; visibility: hidden;
   transform: translate(-50%, -6px) scaleY(0.92); transform-origin: top center;
-  transition: opacity 0.16s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+  /* Wait a moment before closing, so the pointer can slip off and come back. */
+  transition: opacity 0.16s ease 0.25s, transform 0.18s ease 0.25s, visibility 0s linear 0.43s;
 }
 /* An invisible bridge so the pointer can travel from the tab to the list. */
 .tabmenu__list::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
 .tabmenu.is-open .tabmenu__list {
-  opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 8px) scaleY(1);
+  opacity: 1; visibility: visible; transform: translate(-50%, 8px) scaleY(1);
   transition: opacity 0.16s ease, transform 0.18s ease, visibility 0s;
 }
 @media (hover: hover) {
   .tabmenu:hover .tabmenu__list {
-    opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 8px) scaleY(1);
+    opacity: 1; visibility: visible; transform: translate(-50%, 8px) scaleY(1);
     transition: opacity 0.16s ease, transform 0.18s ease, visibility 0s;
   }
 }
@@ -1186,7 +1187,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   /* The menu drops below the tab rows, centred, so it never runs off the screen. */
   .tabmenu { position: static; }
   .tabmenu__list { width: min(250px, 100%); }
-  .tabmenu__list::before { display: none; }
+  .tabmenu__list::before { top: -16px; height: 16px; }
   .newscard--featured { grid-template-columns: 1fr; max-height: none; }
   .newscard--featured .newscard__img { min-height: 0; aspect-ratio: 16 / 9; }
   .newscard--featured .newscard__body { padding: 18px; }
