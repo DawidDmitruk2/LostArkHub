@@ -1183,17 +1183,13 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .topbar__inner > .tabs { grid-column: 1 / -1; grid-row: 2; }
   .tabs { position: relative; flex-wrap: wrap; justify-content: center; gap: 2px; }
   .tab { padding: 6px 11px; font-size: 0.86rem; }
-  /* The menu drops below the tab rows, full width, so it never runs off the screen. */
+  /* The menu drops below the tab rows, centred, so it never runs off the screen. */
   .tabmenu { position: static; }
-  .tabmenu__list { left: 0; right: 0; width: auto; transform: translateY(-6px) scaleY(0.92); }
-  .tabmenu.is-open .tabmenu__list { transform: translateY(6px) scaleY(1); }
+  .tabmenu__list { width: min(250px, 100%); }
   .tabmenu__list::before { display: none; }
   .newscard--featured { grid-template-columns: 1fr; max-height: none; }
   .newscard--featured .newscard__img { min-height: 0; aspect-ratio: 16 / 9; }
   .newscard--featured .newscard__body { padding: 18px; }
-}
-@media (max-width: 860px) and (hover: hover) {
-  .tabmenu:hover .tabmenu__list { transform: translateY(6px) scaleY(1); }
 }
 
 @media (max-width: 640px) {
