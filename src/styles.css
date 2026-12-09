@@ -236,8 +236,6 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   border: 1px solid var(--border-strong); background: var(--surface); font-size: 0.8rem; color: var(--muted);
 }
 .raidsleft__num { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
-/* Clear counts wait for fresh logs on load (keeps their space so nothing shifts). */
-.raidsleft__num.is-pending, .homeroster__raids.is-pending { visibility: hidden; }
 .raidsleft--done { color: var(--green); border-color: rgb(95 208 138 / 0.35); font-weight: 600; }
 
 /* Server status, top right of the home page. */
