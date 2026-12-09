@@ -51,6 +51,7 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
 
 .starfield { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 50; pointer-events: none; }
 .topbar, main, .footer { position: relative; z-index: 1; }
 
 /* Fills the screen with a gutter that scales with it (12px on phones, 64px on big monitors); capped for ultrawides. */
