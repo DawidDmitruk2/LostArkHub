@@ -12,6 +12,7 @@ import {
   newCharacter,
   pickRaids,
   progressKey,
+  raidCleared,
   removeActivity,
   removeCharacter,
   removeRaid,
@@ -296,5 +297,19 @@ describe("refreshCharacters", () => {
     const s = withChar();
     expect(refreshCharacters(s, [{ name: "Main", className: "Bard", ilvl: 1800 }], "CE")).toBe(s);
     expect(refreshCharacters(s, [{ name: "Main", className: "", ilvl: 1730 }], "NA")).toBe(s);
+  });
+});
+
+describe("raidCleared", () => {
+  it("counts a raid only when every gate is ticked", () => {
+    let s = addCharacter(defaultState({ daily: 1, weekly: 1 }), newCharacter("c1", "Main", { ilvl: 1740 }));
+    s = addRaid(s, "c1", { raidId: "kazeros", mode: 0 });
+    expect(raidCleared(s, "c1", "kazeros")).toBe(false);
+    s = { ...s, done: { [progressKey("c1", "kazeros")]: [1] } };
+    expect(raidCleared(s, "c1", "kazeros")).toBe(false);
+    s = { ...s, done: { [progressKey("c1", "kazeros")]: [1, 1, 5] } };
+    expect(raidCleared(s, "c1", "kazeros")).toBe(false);
+    s = { ...s, done: { [progressKey("c1", "kazeros")]: [0, 1] } };
+    expect(raidCleared(s, "c1", "kazeros")).toBe(true);
   });
 });

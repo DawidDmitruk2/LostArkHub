@@ -3,7 +3,7 @@ import { KR_YOUTUBE_STREAMS, findLoaonVideo, type FeedPayload, type Video } from
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
-import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, progressKey, raidsLeft, regionOf, rollover, rosterGold, type PlannerState } from "../lib/planner";
+import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, raidCleared, raidsLeft, regionOf, rollover, rosterGold, type PlannerState } from "../lib/planner";
 import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration, todaysEvents, nextSpawn, WORLD_EVENTS } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
@@ -626,7 +626,7 @@ function RosterSummary({ state }: { state: PlannerState }) {
       <ul className="homeroster__list">
         {chars.map((c) => {
           const raids = c.raids.filter((r) => raidById(r.raidId));
-          const cleared = raids.filter((r) => (state.done[progressKey(c.id, r.raidId)]?.length ?? 0) >= (raidById(r.raidId)?.gates ?? 1)).length;
+          const cleared = raids.filter((r) => raidCleared(state, c.id, r.raidId)).length;
           const g = characterGold(state, c);
           const done = raids.length > 0 && cleared === raids.length;
           return (

@@ -448,6 +448,14 @@ export function applyClears(
   return { state: { ...state, characters, done }, added, raidsAdded, modesFixed };
 }
 
+/** Whether every gate of a raid is ticked this week (a partly cleared raid doesn't count). */
+export function raidCleared(state: PlannerState, charId: string, raidId: string): boolean {
+  const raid = raidById(raidId);
+  if (!raid) return false;
+  const done = new Set((state.done[progressKey(charId, raidId)] ?? []).filter((g) => g >= 0 && g < raid.gates));
+  return done.size >= raid.gates;
+}
+
 /** Raids on a character's list with gates still to clear this week. */
 export function raidsLeft(state: PlannerState, char: Character): { raidId: string; name: string; mode: string; left: number[] }[] {
   const out: { raidId: string; name: string; mode: string; left: number[] }[] = [];
