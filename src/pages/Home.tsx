@@ -583,19 +583,19 @@ function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRe
 /** Uncleared raids across the roster, taken from the planner (its per-character "raids left"). */
 const rosterRaidsLeft = (state: PlannerState) => state.characters.reduce((n, c) => n + raidsLeft(state, c).length, 0);
 
-function RaidsLeft({ state }: { state: PlannerState }) {
+function RaidsLeft({ state, pending }: { state: PlannerState; pending?: boolean }) {
   const total = state.characters.reduce((n, c) => n + c.raids.filter((r) => raidById(r.raidId)).length, 0);
   if (total === 0) return null;
   const left = rosterRaidsLeft(state);
   return (
-    <p className={`raidsleft${left === 0 ? " raidsleft--done" : ""}`}>
-      Raids left this week: <span className="raidsleft__num">{left}</span>
+    <p className={`raidsleft${left === 0 && !pending ? " raidsleft--done" : ""}`}>
+      Raids left this week: <span className={`raidsleft__num${pending ? " is-pending" : ""}`}>{left}</span>
     </p>
   );
 }
 
 /** A compact view of the planner roster: who's done, combat power and gold this week. */
-function RosterSummary({ state }: { state: PlannerState }) {
+function RosterSummary({ state, pending }: { state: PlannerState; pending?: boolean }) {
   const chars = state.characters;
   if (chars.length === 0) {
     return (
@@ -630,7 +630,7 @@ function RosterSummary({ state }: { state: PlannerState }) {
           const g = characterGold(state, c);
           const done = raids.length > 0 && cleared === raids.length;
           return (
-            <li key={c.id} className={done ? "is-done" : ""}>
+            <li key={c.id} className={done && !pending ? "is-done" : ""}>
               <a
                 className="homeroster__name charname"
                 href={characterPageUrl(regionOf(state, c), c.name)}
@@ -646,7 +646,7 @@ function RosterSummary({ state }: { state: PlannerState }) {
                 const cp = combatPowerFor(c);
                 return cp ? <CombatPowerValue cp={cp} /> : <span />;
               })()}
-              <span className="homeroster__raids small" title="Raids cleared this week">
+              <span className={`homeroster__raids small${pending ? " is-pending" : ""}`} title="Raids cleared this week">
                 {cleared}/{raids.length}
               </span>
               <span className="homeroster__cgold small">
@@ -669,6 +669,15 @@ export function Home() {
   const saved = useSavedLogs();
   const rosterNames = state.characters.map((c) => c.name);
   const showLogs = rosterNames.length > 0 || saved.saved.length > 0;
+  // Keep the clear counts hidden until fresh logs are in and ticked, so they don't jump on refresh (at most 15s).
+  const loadingLogs = recent.logs === null && rosterNames.some(Boolean);
+  const [waitedOut, setWaitedOut] = useState(false);
+  useEffect(() => {
+    if (!loadingLogs) return;
+    const t = setTimeout(() => setWaitedOut(true), 15_000);
+    return () => clearTimeout(t);
+  }, [loadingLogs]);
+  const countsPending = loadingLogs && !waitedOut;
 
   return (
     <section className="page page--home">
@@ -686,8 +695,8 @@ export function Home() {
           <Countdown label="Daily reset" now={now} next={nextDailyReset(now, s)} />
           <Countdown label="Weekly reset" now={now} next={nextWeeklyReset(now, s)} />
         </div>
-        <RosterSummary state={state} />
-        <RaidsLeft state={state} />
+        <RosterSummary state={state} pending={countsPending} />
+        <RaidsLeft state={state} pending={countsPending} />
         {showLogs && (
           <a
             href="#recent-clears"
