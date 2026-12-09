@@ -8,11 +8,60 @@ export const snowActive = (now = Date.now()) => now < SNOW_UNTIL;
 interface Flake {
   x: number;
   y: number;
+  /** Radius in CSS pixels. */
   r: number;
   speed: number;
   sway: number;
   phase: number;
   alpha: number;
+  angle: number;
+  spin: number;
+  sprite: number;
+}
+
+/** Drawn size of each flake sprite (radius, px); flakes are scaled down from it. */
+const SPRITE_R = 32;
+
+/** A six-armed snowflake drawn once on its own canvas; `kind` picks the branch pattern. */
+function makeSprite(kind: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = c.height = SPRITE_R * 2;
+  const g = c.getContext("2d")!;
+  g.translate(SPRITE_R, SPRITE_R);
+  g.strokeStyle = "#ffffff";
+  g.lineCap = "round";
+  g.lineWidth = 3.2;
+  const R = SPRITE_R - 3;
+  // Branches along each arm: [distance along the arm, branch length] as fractions of the arm.
+  const branches = [
+    [[0.45, 0.28], [0.72, 0.2]],
+    [[0.35, 0.22], [0.6, 0.3], [0.82, 0.14]],
+    [[0.55, 0.36]],
+  ][kind % 3];
+  for (let i = 0; i < 6; i++) {
+    g.save();
+    g.rotate((i * Math.PI) / 3);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, -R);
+    for (const [at, len] of branches) {
+      const y = -R * at;
+      const l = R * len;
+      g.moveTo(0, y);
+      g.lineTo(-l * 0.8, y - l * 0.6);
+      g.moveTo(0, y);
+      g.lineTo(l * 0.8, y - l * 0.6);
+    }
+    g.stroke();
+    g.restore();
+  }
+  if (kind % 3 === 2) {
+    g.beginPath();
+    g.arc(0, 0, R * 0.16, 0, Math.PI * 2);
+    g.fillStyle = "#ffffff";
+    g.fill();
+  }
+  return c;
 }
 
 /** Gently falling snow over the page (clicks pass through). Seasonal: gone after SNOW_UNTIL, off with reduced motion. */
@@ -30,44 +79,51 @@ export function Snow() {
     let h = 0;
     let raf = 0;
     let last = performance.now();
+    const sprites = [0, 1, 2].map(makeSprite);
 
     const flake = (y: number): Flake => {
-      const r = Math.random() * 1.8 + 0.7;
+      const r = Math.random() * 6 + 4;
       return {
         x: Math.random() * w,
         y,
         r,
         // Bigger flakes look nearer: they fall faster and are brighter.
-        speed: 18 + r * 16 + Math.random() * 10,
+        speed: 14 + r * 5 + Math.random() * 10,
         sway: Math.random() * 18 + 6,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.35 + (r / 2.5) * 0.45,
+        alpha: 0.4 + ((r - 4) / 6) * 0.45,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 1.2,
+        sprite: Math.floor(Math.random() * sprites.length),
       };
     };
 
+    let dpr = 1;
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(160, Math.round((w * h) / 12000));
+      const count = Math.min(90, Math.round((w * h) / 20000));
       flakes = Array.from({ length: count }, () => flake(Math.random() * h));
     };
 
     const draw = (t: number, dt: number) => {
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#ffffff";
       for (const f of flakes) {
         f.y += f.speed * dt;
+        f.angle += f.spin * dt;
         const x = f.x + Math.sin(t * 0.0006 + f.phase) * f.sway;
-        if (f.y > h + 4) Object.assign(f, flake(-4));
+        if (f.y > h + f.r) Object.assign(f, flake(-f.r));
+        const cos = Math.cos(f.angle) * (f.r / SPRITE_R);
+        const sin = Math.sin(f.angle) * (f.r / SPRITE_R);
+        ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, x * dpr, f.y * dpr);
         ctx.globalAlpha = f.alpha;
-        ctx.beginPath();
-        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(sprites[f.sprite], -SPRITE_R, -SPRITE_R);
       }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.globalAlpha = 1;
     };
 
