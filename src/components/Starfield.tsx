@@ -63,7 +63,7 @@ export function Starfield() {
       paths.forEach((byLevel, c) => {
         ctx.fillStyle = COLORS[c];
         byLevel.forEach((p, i) => {
-          ctx.globalAlpha = reduced ? 0.15 : 0.07 + 0.15 * ((i + 0.5) / LEVELS);
+          ctx.globalAlpha = reduced ? 0.22 : 0.1 + 0.2 * ((i + 0.5) / LEVELS);
           ctx.fill(p);
         });
       });

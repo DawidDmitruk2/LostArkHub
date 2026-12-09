@@ -30,7 +30,7 @@ function makeSprite(kind: number): HTMLCanvasElement {
   g.translate(SPRITE_R, SPRITE_R);
   g.strokeStyle = "#ffffff";
   g.lineCap = "round";
-  g.lineWidth = 3.2;
+  g.lineWidth = 4.5;
   const R = SPRITE_R - 3;
   // Branches along each arm: [distance along the arm, branch length] as fractions of the arm.
   const branches = [
@@ -82,16 +82,16 @@ export function Snow() {
     const sprites = [0, 1, 2].map(makeSprite);
 
     const flake = (y: number): Flake => {
-      const r = Math.random() * 6 + 4;
+      const r = Math.random() * 3.5 + 2.5;
       return {
         x: Math.random() * w,
         y,
         r,
         // Bigger flakes look nearer: they fall faster and are brighter.
-        speed: 14 + r * 5 + Math.random() * 10,
+        speed: 14 + r * 7 + Math.random() * 10,
         sway: Math.random() * 18 + 6,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.4 + ((r - 4) / 6) * 0.45,
+        alpha: 0.45 + ((r - 2.5) / 3.5) * 0.45,
         angle: Math.random() * Math.PI * 2,
         spin: (Math.random() - 0.5) * 1.2,
         sprite: Math.floor(Math.random() * sprites.length),
@@ -106,7 +106,7 @@ export function Snow() {
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(90, Math.round((w * h) / 20000));
+      const count = Math.min(120, Math.round((w * h) / 15000));
       flakes = Array.from({ length: count }, () => flake(Math.random() * h));
     };
 
