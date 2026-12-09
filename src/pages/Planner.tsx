@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type SubmitEvent, type ReactNode } from "react";
-import { useHoldWhile } from "../lib/useHoldWhile";
 import { createPortal } from "react-dom";
 import { CLASSES, classIcon } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
@@ -752,7 +751,7 @@ const LOGS_HELP =
   "Syncing needs public logs: upload clears with LOA Logs, link your roster on lostark.bible and set each character's logs to Public in lostark.bible's log settings.";
 
 /** Reads every character's public lostark.bible logs and ticks off gates cleared since the weekly reset. */
-function LogSync({ state, setState, onLoadSync }: { state: PlannerState; setState: SetState; onLoadSync?: () => void }) {
+function LogSync({ state, setState }: { state: PlannerState; setState: SetState }) {
   const [status, setStatus] = useState<SyncStatus>({});
   const chars = state.characters.map((c) => ({ name: c.name, region: regionOf(state, c) }));
   // Region and name of every character: syncing again when either changes.
@@ -824,7 +823,7 @@ function LogSync({ state, setState, onLoadSync }: { state: PlannerState; setStat
     if (!namesKey) return;
     if (!syncedThisLoad) {
       syncedThisLoad = true;
-      void run(true, true).finally(onLoadSync);
+      void run(true, true);
       return;
     }
     const last = Number(sessionStorage.getItem(AUTO_SYNC_KEY) ?? 0);
@@ -909,9 +908,6 @@ export function Planner() {
     },
   );
   const [panel, setPanel] = useState<"none" | "add" | "import">("none");
-  // On a page load, hold the roster back until the logs are checked and new clears ticked.
-  const [loadSync, setLoadSync] = useState(() => !syncedThisLoad && state.characters.some((c) => c.name));
-  const checking = useHoldWhile(loadSync);
   useRosterRefresh(state, setState);
 
   // Persist the rollover (and any format upgrade) when a reset passes while the page is open.
@@ -937,7 +933,7 @@ export function Planner() {
         <button className="btn btn--ghost" onClick={() => toggle("import")} aria-expanded={panel === "import"}>
           Import roster
         </button>
-        <LogSync state={state} setState={setState} onLoadSync={() => setLoadSync(false)} />
+        <LogSync state={state} setState={setState} />
       </div>
 
       {panel === "add" && (
@@ -962,13 +958,9 @@ export function Planner() {
         />
       )}
 
-      {checking ? (
-        <p className="empty">Checking logs for new clears…</p>
-      ) : (
-        state.characters.length > 0 && <GoldSummary state={state} />
-      )}
+      {state.characters.length > 0 && <GoldSummary state={state} />}
 
-      {checking ? null : state.characters.length === 0 ? (
+      {state.characters.length === 0 ? (
         <div className="card planner__empty">
           <p>No characters yet.</p>
           <p className="muted small">Add a character with its item level, or import your whole roster from lostark.bible.</p>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useHoldWhile } from "../lib/useHoldWhile";
 import { KR_YOUTUBE_STREAMS, findLoaonVideo, type FeedPayload, type Video } from "../lib/feeds";
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
@@ -556,7 +555,7 @@ function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRe
         )}
         <div className="homelogs__main">
           {!shown ? (
-            <p className="empty">Loading clears…</p>
+            <p className="muted small">Loading…</p>
           ) : shown.length > 0 ? (
             <LogTable logs={shown} {...table} />
           ) : props.error ? (
@@ -670,8 +669,6 @@ export function Home() {
   const saved = useSavedLogs();
   const rosterNames = state.characters.map((c) => c.name);
   const showLogs = rosterNames.length > 0 || saved.saved.length > 0;
-  // Hold the roster back until fresh logs are in and their clears ticked, so it doesn't show last state and then jump.
-  const checking = useHoldWhile(recent.logs === null && rosterNames.some(Boolean));
 
   return (
     <section className="page page--home">
@@ -689,14 +686,8 @@ export function Home() {
           <Countdown label="Daily reset" now={now} next={nextDailyReset(now, s)} />
           <Countdown label="Weekly reset" now={now} next={nextWeeklyReset(now, s)} />
         </div>
-        {checking ? (
-          <p className="empty">Checking logs for new clears…</p>
-        ) : (
-          <>
-            <RosterSummary state={state} />
-            <RaidsLeft state={state} />
-          </>
-        )}
+        <RosterSummary state={state} />
+        <RaidsLeft state={state} />
         {showLogs && (
           <a
             href="#recent-clears"
