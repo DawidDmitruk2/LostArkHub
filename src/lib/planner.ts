@@ -387,18 +387,19 @@ export function modeIndex(raidId: string, difficulty: string | undefined): numbe
 /**
  * Mark gates cleared according to logs (`clears`: character id -> raid id -> gate indexes).
  * A cleared raid that isn't on the character's list yet is added (at the difficulty from `modes` when known);
- * it only earns gold if the character has fewer than 3 gold raids. Nothing is ever unticked.
+ * it only earns gold if the character has fewer than 3 gold raids. A listed raid logged at another difficulty is
+ * switched to that difficulty. Nothing is ever unticked.
  * Returns the new state, how many gates were newly marked and how many raids were added.
  */
 export function applyClears(
   state: PlannerState,
   clears: Record<string, Record<string, number[]>>,
   modes: Record<string, Record<string, string>> = {},
-): { state: PlannerState; added: number; raidsAdded: number } {
+): { state: PlannerState; added: number; raidsAdded: number; modesFixed: number } {
   let added = 0;
   let raidsAdded = 0;
   const done = { ...state.done };
-  const characters = state.characters.map((char) => {
+  const withAdded = state.characters.map((char) => {
     const byRaid = clears[char.id];
     if (!byRaid) return char;
     let c = char;
@@ -411,6 +412,22 @@ export function applyClears(
       raidsAdded++;
     }
     return c;
+  });
+  // A raid already on the list but logged at another difficulty switches to the logged one (progress is kept).
+  let modesFixed = 0;
+  const characters = withAdded.map((c) => {
+    const logged = modes[c.id];
+    if (!logged || !clears[c.id]) return c;
+    let changed = false;
+    const raids = c.raids.map((slot) => {
+      if (!clears[c.id][slot.raidId]?.length) return slot;
+      const m = modeIndex(slot.raidId, logged[slot.raidId]);
+      if (m < 0 || m === slot.mode) return slot;
+      changed = true;
+      modesFixed++;
+      return { ...slot, mode: m };
+    });
+    return changed ? { ...c, raids } : c;
   });
   for (const char of characters) {
     const byRaid = clears[char.id];
@@ -427,8 +444,8 @@ export function applyClears(
       done[key] = [...cur, ...fresh].sort((a, b) => a - b);
     }
   }
-  if (!added && !raidsAdded) return { state, added, raidsAdded };
-  return { state: { ...state, characters, done }, added, raidsAdded };
+  if (!added && !raidsAdded && !modesFixed) return { state, added, raidsAdded, modesFixed };
+  return { state: { ...state, characters, done }, added, raidsAdded, modesFixed };
 }
 
 /** Raids on a character's list with gates still to clear this week. */

@@ -773,6 +773,7 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
         let withLogs = 0;
         let added = 0;
         let raidsAdded = 0;
+        let modesFixed = 0;
         setState((s) => {
           const found = rosterClears(s, results, since);
           ({ misses, hidden, withLogs } = found);
@@ -780,14 +781,16 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
           const out = applyClears(s, clears, modes);
           added = out.added;
           raidsAdded = out.raidsAdded;
+          modesFixed = out.modesFixed;
           return out.state;
         });
         setStatus({
           message:
-            added || raidsAdded
+            added || raidsAdded || modesFixed
               ? [
                   added && `Marked ${added} gate${added === 1 ? "" : "s"} done from lostark.bible logs.`,
                   raidsAdded && `Added ${raidsAdded} cleared raid${raidsAdded === 1 ? "" : "s"} that ${raidsAdded === 1 ? "wasn't" : "weren't"} on the list.`,
+                  modesFixed && `Set ${modesFixed} raid${modesFixed === 1 ? "" : "s"} to the difficulty you cleared.`,
                 ]
                   .filter(Boolean)
                   .join(" ")

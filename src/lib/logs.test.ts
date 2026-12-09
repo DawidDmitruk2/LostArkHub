@@ -88,7 +88,20 @@ describe("applyClears", () => {
     const belg = state.characters[0].raids.find((r) => r.raidId === "belgardin");
     expect(belg).toEqual({ raidId: "belgardin", mode: 0, gold: false });
     expect(state.characters[0].raids.map((r) => r.raidId)).toEqual(expect.arrayContaining(before));
-    expect(applyClears(state, { c1: { serca: [0] } })).toEqual({ state, added: 0, raidsAdded: 0 });
+    expect(applyClears(state, { c1: { serca: [0] } })).toEqual({ state, added: 0, raidsAdded: 0, modesFixed: 0 });
+  });
+
+  it("ticks a fresh Extreme Hard clear and switches a listed raid to the logged difficulty", () => {
+    let s = addCharacter(defaultState({ daily: 1, weekly: 1 }), newCharacter("c1", "Lightsóut", { ilvl: 1781 }));
+    s = addRaid(s, "c1", { raidId: "mordum-extreme", mode: 0 });
+    const since = Date.UTC(2026, 11, 9, 10);
+    const results = { "Lightsóut": { logs: [{ boss: "Flash of Punishment", difficulty: "Extreme Hard", timestamp: Date.UTC(2026, 11, 9, 18, 37) }] } };
+    const { clears, modes } = rosterClears(s, results, since);
+    const { state, added, modesFixed } = applyClears(s, clears, modes);
+    expect(added).toBe(1);
+    expect(modesFixed).toBe(1);
+    expect(state.done[progressKey("c1", "mordum-extreme")]).toEqual([0]);
+    expect(state.characters[0].raids.find((r) => r.raidId === "mordum-extreme")?.mode).toBe(1);
   });
 
   it("uses the logged difficulty for added raids", () => {
