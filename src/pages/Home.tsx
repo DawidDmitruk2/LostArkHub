@@ -267,6 +267,8 @@ const LOGS_CACHE_KEY = "lah:homeLogs:v7";
 const RECENT_LOGS = 10;
 const NORMALIZED_KEY = "lah:normalizedParse";
 const LOGS_CACHE_MS = 5 * 60_000;
+/** Whether this page load has fetched the logs yet: a refresh (a new page load) always asks lostark.bible again. */
+let logsFetchedThisLoad = false;
 
 type LogsByName = Record<string, NamedLog[]>;
 
@@ -295,7 +297,7 @@ function useRecentLogs(state: PlannerState, setState: ReturnType<typeof usePlann
     let alive = true;
     try {
       const cached = JSON.parse(sessionStorage.getItem(LOGS_CACHE_KEY) ?? "null") as { key: string; at: number; logs: LogsByName } | null;
-      if (attempt === 0 && cached && cached.key === key && Date.now() - cached.at < LOGS_CACHE_MS) {
+      if (logsFetchedThisLoad && attempt === 0 && cached && cached.key === key && Date.now() - cached.at < LOGS_CACHE_MS) {
         setLogs(cached.logs);
         return;
       }
@@ -303,9 +305,12 @@ function useRecentLogs(state: PlannerState, setState: ReturnType<typeof usePlann
       /* ignore a broken cache */
     }
     setLogs(null);
+    // The first fetch of a page load (or a retry) skips the browser's cached copy too, so a fresh clear shows up on refresh.
+    const fresh = !logsFetchedThisLoad || attempt > 0;
+    logsFetchedThisLoad = true;
     (async () => {
       try {
-        const results = await fetchCharacterLogs(chars);
+        const results = await fetchCharacterLogs(chars, fresh);
         if (!alive) return;
         // Tick off gates cleared since the weekly reset, as the planner's log sync does.
         const since = lastWeeklyReset(new Date(), RESET_SCHEDULE).getTime();
