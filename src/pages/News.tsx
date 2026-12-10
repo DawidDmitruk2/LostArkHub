@@ -9,6 +9,7 @@ import { loadOfficialNews, type NewsDots, type NewsSection } from "../lib/newsAl
 import { Tldr } from "./Tldr";
 import { NEWS_TABS } from "../lib/newsTabs";
 import { NEWS_TLDR, type NewsTldr } from "../data/newsTldr";
+import { GLOBAL_BALANCE } from "../data/globalBalance";
 import { api, useAuth } from "../lib/auth";
 import { textToTldr, tldrToText } from "../lib/newsTldrText";
 
@@ -448,7 +449,8 @@ function BalancePatches() {
         <a href={MAXROLL_NEWS} target="_blank" rel="noopener noreferrer">
           Maxroll
         </a>
-        . Korea gets them first; a new Korean patch that Maxroll hasn't covered yet opens the official notice in Google Translate.
+        . Korea gets them first; a new Korean patch that Maxroll hasn't covered yet opens the official notice in Google Translate. The patch
+        marked <span className="globalbadge globalbadge--inline">✓ Global</span> is the newest one live on NA/EU.
       </p>
       {error && <p className="empty">Couldn't load balance patches right now ({error}).</p>}
       {!items && !error && <p className="empty">Loading balance patches…</p>}
@@ -456,7 +458,7 @@ function BalancePatches() {
       {items && items.length > 0 && (
         <ul className="noticelist">
           {items.map((p) => (
-            <li key={p.url} className={p.source === "korea" ? "is-new" : ""}>
+            <li key={p.url} className={p.source === "korea" ? "is-new" : p.url === GLOBAL_BALANCE.url ? "is-global" : ""}>
               <time className="noticelist__date" dateTime={p.date}>
                 {fmtDateTime(p.date)}
               </time>
@@ -464,6 +466,11 @@ function BalancePatches() {
                 <a href={p.url} target="_blank" rel="noopener noreferrer" className="noticelist__title">
                   {p.title}
                 </a>
+                {p.url === GLOBAL_BALANCE.url && (
+                  <span className="globalbadge" title={`Live on global since ${GLOBAL_BALANCE.since}`}>
+                    ✓ Live on Global · {GLOBAL_BALANCE.since}
+                  </span>
+                )}
                 {p.source === "korea" ? (
                   <span className="muted small">
                     Not on Maxroll yet · Korean notice, opens translated ·{" "}

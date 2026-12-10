@@ -835,6 +835,9 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .noticelist__title { font-weight: 600; color: var(--text); }
 .noticelist__title:hover { color: var(--gold-2); }
 .noticelist__tr { flex: none; font-size: 0.8rem; }
+.noticelist li.is-global { border-color: rgb(94 201 130 / 0.45); background: rgb(94 201 130 / 0.07); }
+.globalbadge { align-self: flex-start; margin: 3px 0 2px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; color: #6fd394; background: rgb(94 201 130 / 0.14); border: 1px solid rgb(94 201 130 / 0.35); }
+.globalbadge--inline { margin: 0; white-space: nowrap; }
 
 /* ---------- Raid groups ---------- */
 .groups__start { display: grid; place-items: center; padding: 40px 0; }
