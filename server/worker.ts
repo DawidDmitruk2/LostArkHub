@@ -8,6 +8,7 @@ import { onRequestGet as logs } from "../functions/api/logs.ts";
 import { onRequestGet as news } from "../functions/api/news.ts";
 import { onRequestGet as roster } from "../functions/api/roster.ts";
 import { onRequestGet as serverStatus } from "../functions/api/status.ts";
+import { updateAutoTldrs, type Ai } from "./autoTldr.ts";
 import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api.ts";
 import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
 import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social.ts";
@@ -29,6 +30,8 @@ export interface RateLimiter {
 
 export interface WorkerEnv extends Env {
   ASSETS: Fetcher;
+  /** Workers AI, used to write TL;DRs of new official posts. */
+  AI?: Ai;
   /** Saves and edits (any non-GET /api request): 30 per minute per signed-in user, or per IP when signed out. */
   WRITE_LIMITER?: RateLimiter;
   /** Lookups that call other sites (lostark.bible, sign-in redirects): 20 per minute per IP. */
@@ -111,5 +114,11 @@ export default {
     // Shared raid group pages get link-preview tags (Discord etc.) filled in from the saved groups.
     if (pathname.startsWith("/share/") && (request.method === "GET" || request.method === "HEAD")) return handleSharePage(request, env);
     return env.ASSETS.fetch(request);
+  },
+
+  /** Cron trigger (wrangler.jsonc): writes the TL;DR of a new official post. */
+  async scheduled(_event: unknown, env: WorkerEnv): Promise<void> {
+    const url = await updateAutoTldrs(env);
+    if (url) console.log(`Processed TL;DR for ${url}`);
   },
 };

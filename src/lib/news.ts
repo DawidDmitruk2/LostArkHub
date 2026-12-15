@@ -33,6 +33,24 @@ function decode(s: string): string {
 
 const text = (s: string | undefined) => decode((s ?? "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 
+/** Readable text of a page fragment, keeping headings, list items and line breaks. */
+export function htmlToText(html: string): string {
+  return decode(
+    html
+      .replace(/<(script|style|svg|noscript)\b[\s\S]*?<\/\1>/gi, " ")
+      .replace(/\s+/g, " ")
+      .replace(/<h[1-6]\b[^>]*>/gi, "\n\n## ")
+      .replace(/<li\b[^>]*>/gi, "\n- ")
+      .replace(/<(?:p|div|tr|br)\b[^>]*>|<\/h[1-6]>/gi, "\n")
+      .replace(/<[^>]*>/g, " "),
+  )
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n- ?\n+/g, "\n- ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function grab(chunk: string, re: RegExp): string | undefined {
   return re.exec(chunk)?.[1];
 }

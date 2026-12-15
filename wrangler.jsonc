@@ -21,6 +21,10 @@
     { "name": "LOOKUP_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
   ],
 
+  // Every 30 minutes, write a TL;DR for a new official news post (server/autoTldr.ts).
+  "triggers": { "crons": ["*/30 * * * *"] },
+  "ai": { "binding": "AI" },
+
   // Sessions and synced user data. With no "id", Wrangler creates the namespace on the first
   // deploy and links it to this binding. To use an existing namespace, add its "id" here.
   "kv_namespaces": [{ "binding": "LAH_KV" }],

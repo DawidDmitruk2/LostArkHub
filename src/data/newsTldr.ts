@@ -1,5 +1,6 @@
 /**
  * Hand-written TL;DRs for official news posts, keyed by article URL.
+ * New posts get one automatically (server/autoTldr.ts); an entry here replaces it.
  * Every news card with a TL;DR here (or one saved by the site owner via /api/newstldr) gets a TL;DR button.
  * Release-notes posts are short stubs that link to the full notes page; their TL;DRs summarise that full page,
  * and `source` adds a link to it under the summary.

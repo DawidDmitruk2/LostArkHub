@@ -40,21 +40,23 @@ function NewsCard({ item, featured }: { item: NewsItem; featured?: boolean }) {
 
 interface NewsTldrEdits {
   tldrs: Record<string, NewsTldr>;
+  /** Written automatically for new posts (server/autoTldr.ts). */
+  auto: Record<string, NewsTldr>;
   canEdit: boolean;
 }
 
 /** Edited TL;DRs saved by the site owner (/api/newstldr); reloads once sign-in settles to learn whether you may edit. */
 function useNewsTldrEdits() {
   const { status } = useAuth();
-  const [edits, setEdits] = useState<NewsTldrEdits>({ tldrs: {}, canEdit: false });
+  const [edits, setEdits] = useState<NewsTldrEdits>({ tldrs: {}, auto: {}, canEdit: false });
   useEffect(() => {
     api<NewsTldrEdits>("/api/newstldr")
-      .then((d) => setEdits({ tldrs: d.tldrs ?? {}, canEdit: !!d.canEdit }))
+      .then((d) => setEdits({ tldrs: d.tldrs ?? {}, auto: d.auto ?? {}, canEdit: !!d.canEdit }))
       .catch(() => undefined); // Fall back to the built-in TL;DRs if the API isn't reachable.
   }, [status]);
   const save = async (url: string, tldr: NewsTldr | null) => {
     const d = await api<NewsTldrEdits>("/api/newstldr", { method: "PUT", body: JSON.stringify({ url, tldr }) });
-    setEdits({ tldrs: d.tldrs ?? {}, canEdit: !!d.canEdit });
+    setEdits((e) => ({ ...e, tldrs: d.tldrs ?? {}, canEdit: !!d.canEdit }));
   };
   return { ...edits, save };
 }
@@ -145,6 +147,7 @@ function CardWithTldr({
   featured,
   tldr,
   source,
+  auto,
   edited,
   canEdit,
   onSave,
@@ -158,6 +161,8 @@ function CardWithTldr({
   featured?: boolean;
   tldr: NewsTldr | undefined;
   source?: NewsTldr["source"];
+  /** Written by AI and not edited since. */
+  auto: boolean;
   edited: boolean;
   canEdit: boolean;
   onSave: (t: NewsTldr | null) => Promise<void>;
@@ -222,6 +227,7 @@ function CardWithTldr({
                       <a href={source?.url ?? item.url} target="_blank" rel="noopener noreferrer" className="pill-link">
                         {source?.label ?? "Read the full post"} ↗
                       </a>
+                      {auto && <span className="muted small"> Summarised by AI; check the full post for details.</span>}
                     </p>
                   </>
                 )
@@ -279,7 +285,7 @@ function OfficialNews() {
     } else setOpenUrl(url);
   };
   const card = (item: NewsItem, featured?: boolean) => {
-    const tldr = edits.tldrs[item.url] ?? NEWS_TLDR[item.url];
+    const tldr = edits.tldrs[item.url] ?? NEWS_TLDR[item.url] ?? edits.auto[item.url];
     if (!tldr && !edits.canEdit) return <NewsCard key={item.url} item={item} featured={featured} />;
     return (
       <CardWithTldr
@@ -287,7 +293,8 @@ function OfficialNews() {
         item={item}
         featured={featured}
         tldr={tldr}
-        source={NEWS_TLDR[item.url]?.source}
+        source={(NEWS_TLDR[item.url] ?? edits.auto[item.url])?.source}
+        auto={!!tldr && tldr === edits.auto[item.url]}
         edited={!!edits.tldrs[item.url]}
         canEdit={edits.canEdit}
         onSave={(t) => edits.save(item.url, t)}

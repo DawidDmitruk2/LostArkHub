@@ -10,8 +10,10 @@
  *   guides         { sections, updatedAt }   the Guides page links, editable by ADMIN_EMAILS only
  *   raidguides     { guides, updatedAt }     edited raid guide text by raid slug, editable by ADMIN_EMAILS only
  *   newstldr       { tldrs, updatedAt }      edited TL;DRs of official news posts by article URL, editable by ADMIN_EMAILS only
+ *   autotldr       TL;DRs written automatically for new posts, see autoTldr.ts
  */
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
+import { readAutoTldrs } from "./autoTldr.ts";
 import type { GoogleUser } from "./google";
 
 export const MAX_FRIENDS = 50;
@@ -489,8 +491,8 @@ export async function handleNewsTldr(req: Request, env: Env, deps: { now?: () =>
   const read = async () => (configured(env) ? await readJson<{ tldrs?: Record<string, NewsTldrText>; updatedAt?: string }>(env, "newstldr") : null);
 
   if (req.method === "GET") {
-    const stored = await read();
-    return json({ tldrs: stored?.tldrs ?? {}, updatedAt: stored?.updatedAt ?? null, canEdit });
+    const [stored, auto] = await Promise.all([read(), env.LAH_KV ? readAutoTldrs(env.LAH_KV) : null]);
+    return json({ tldrs: stored?.tldrs ?? {}, auto: auto?.tldrs ?? {}, updatedAt: stored?.updatedAt ?? null, canEdit });
   }
 
   if (req.method === "PUT") {
