@@ -11,6 +11,58 @@ export interface NewsTldr {
 }
 
 export const NEWS_TLDR: Record<string, NewsTldr> = {
+  "https://www.playlostark.com/en-us/news/articles/crit-the-halls-release-notes": {
+    source: { url: "https://www.playlostark.com/en-us/game/releases/crit-the-halls", label: "Full Crit the Halls release notes" },
+    sections: [
+      {
+        heading: "The big picture",
+        points: [
+          "December 16 update (from 08:00 UTC, about 6 h downtime): Kazeros Denouement Extreme, the new Stacked Crit Hit system with class changes to match, and the Winter Festival.",
+        ],
+      },
+      {
+        heading: "Kazeros Raid: Denouement Extreme",
+        points: [
+          "Harder, time-limited version of Denouement Gate 2: Dec 16 → Jan 13, 2027.",
+          "Normal 1730 / Hard 1770, 8 players, 1 entry per roster per week (shared between difficulties), unlimited resurrections.",
+          "Rewards: Normal 20,000 gold + 150 Light and Darkness Coins, Hard 50,000 gold + 200 coins. Full gold even on non-gold-earners.",
+          "First clear (once per roster, any difficulty): Leap Legendary Card Selection Pack III, Epic Astrogem chest, Astrogem reset ticket, 100 Light and Darkness Coins and a Chaos Coin.",
+          "Spend coins at Nunet on cores, Relic engraving pouches, Astrogems and honing mats. Lightning, Light and Darkness and Chaos Coins all stop working Jan 13.",
+          "The Ancient Core Selection Chest needs both Act 3 and Denouement Extreme cleared.",
+        ],
+      },
+      {
+        heading: "Stacked Crit Hit",
+        points: [
+          "Crit Rate above 100% is no longer wasted: the excess is your chance to add the crit bonus damage again (and again past 200% and 300%).",
+          "Example: 120% Crit Rate with 250% Crit Damage always crits for 250%, with a 20% chance to hit for 400%.",
+          "On-crit effects still trigger only once. It doesn't work in Paradise or with Blunt Thorn.",
+          "Blunt Thorn: Evolution-Type Damage up to 19% (was 15%) and no cap on converted Crit Rate, but the conversion drops to 120/140% (was 125/150%).",
+          "The Character Info window now shows Crit Rate above 100%, and the Combat Analyzer tracks Stacked Crit Hits.",
+        ],
+      },
+      {
+        heading: "Class changes",
+        points: [
+          "Many skills with +100% Crit Rate now give +80%, with several Ark Passives buffed (Scrapper, Deadeye, Artillerist, Sharpshooter, Gunslinger, Deathblade and more).",
+          "Glaivier: many Crit Rate bonuses become guaranteed crits that gain +0.6% damage per 1% Crit Rate.",
+          "Arcanist: Cull now gives +20% Crit Rate instead of +100%; Empress Ruin Skill damage goes up to 25% (was 20%).",
+          "Supports (Bard, Paladin, Valkyrie, Artist): the +10% party damage brands last longer on most skills.",
+          "Paladin and Valkyrie: Heavenly Blessings and Seraphic Leap cooldown 36 s → 30 s, Wrath of God and Seraphic Oath 27 s → 30 s.",
+          "Dimensionalist is nerfed: Minute Hand Skills and Rift Cutter -5% damage, and a weaker Twisted Timeline (17P) core.",
+        ],
+      },
+      {
+        heading: "Events and shop",
+        points: [
+          "Winter Festival (Dec 16 → Jan 20): 10 Shining Snowflake Coins each from a daily Chaos Dungeon and Guardian Raid, up to 140 a week. Trade for a Relic engraving pouch (1720+), Astrogems, card packs and mats; coins expire when it ends.",
+          "Illios Island New Year event (Dec 31, 11:30 PM → Jan 13): two quests for a Legendary card pack, an Ancient Astrogem chest, Menelik's Tomes and the 2027 emoticon pack.",
+          "New Memories of Winter collection, plus returning Winter Night, Monarch and Squad skins for every class (Dec 16 → Jan 13). General Moko pet: Dec 23 → Jan 6.",
+        ],
+      },
+    ],
+  },
+
   "https://www.playlostark.com/en-us/news/articles/part-2-changes-gear-growth-systems": {
     sections: [
       {
