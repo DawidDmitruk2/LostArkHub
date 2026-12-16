@@ -5,5 +5,8 @@
 export const GLOBAL_BALANCE = {
   url: "https://maxroll.gg/lost-ark/news/kr-balance-patch-october-2026",
   /** The global update that brought it over. */
-  since: "Echoes of Thunder, Nov 18 2026",
+  update: "Echoes of Thunder",
+  date: "Nov 18 2026",
+  /** That update's official release notes. */
+  link: "https://www.playlostark.com/en-us/game/releases/echoes-of-thunder",
 };

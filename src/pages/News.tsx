@@ -483,8 +483,12 @@ function BalancePatches() {
                   {p.title}
                 </a>
                 {p.url === live?.url && (
-                  <span className="globalbadge" title={`Live on global since ${live.since}`}>
-                    ✓ Live on Global · {live.since}
+                  <span className="globalbadge" title={`Live on global since ${live.update}, ${live.date}`}>
+                    ✓ Live on Global ·{" "}
+                    <a href={live.link} target="_blank" rel="noopener noreferrer">
+                      {live.update}
+                    </a>
+                    , {live.date}
                   </span>
                 )}
                 {p.source === "korea" ? (

@@ -46,7 +46,7 @@ describe("balance patch live on global", () => {
     const { go, live } = setup();
     expect(await go()).toBe(POST);
     expect(await live(RESET - 1)).toEqual(GLOBAL_BALANCE);
-    expect(await live(RESET)).toEqual({ url: KR, since: "Crit the Halls, Dec 16 2026" });
+    expect(await live(RESET)).toEqual({ url: KR, update: "Crit the Halls", date: "Dec 16 2026", link: NOTES });
     expect(await go()).toBeNull();
   });
 

@@ -24,6 +24,8 @@ interface Match {
   url: string;
   /** Name of the global update that brings it over. */
   update: string;
+  /** The update's full release notes, or the news post when it doesn't link to any. */
+  link: string;
   /** ISO time of the weekly reset it goes live with. */
   liveAt: string;
 }
@@ -82,11 +84,11 @@ export async function updateGlobalBalance(
   const candidates = patches.filter((p) => p.date > since && p.date.slice(0, 10) <= item.date);
 
   if (candidates.length) {
-    const { text } = await readPost(item.url, getPage);
+    const { text, source } = await readPost(item.url, getPage);
     const match = await findPatch(candidates, text, getPage);
     if (match) {
       const update = item.title.replace(/\s*release notes\s*$/i, "");
-      state.matches = [...state.matches, { url: match.url, update, liveAt: updateReset(item.date, text).toISOString() }].slice(-MAX_MATCHES);
+      state.matches = [...state.matches, { url: match.url, update, link: source?.url ?? item.url, liveAt: updateReset(item.date, text).toISOString() }].slice(-MAX_MATCHES);
     }
   }
   state.checked = [...state.checked, item.url].slice(-MAX_CHECKED);
@@ -100,11 +102,11 @@ async function findPatch(patches: BalancePatch[], notes: string, getPage: (url: 
   return null;
 }
 
-const sinceFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-/** GET /api/balance/global  The Korean patch that is live on global now: { url, since }. */
+/** GET /api/balance/global  The Korean patch that is live on global now, in the shape of GLOBAL_BALANCE. */
 export async function handleGlobalBalance(env: { LAH_KV?: KV }, now = Date.now()): Promise<Response> {
   const state = env.LAH_KV ? await readState(env.LAH_KV) : null;
   const live = state?.matches.filter((m) => Date.parse(m.liveAt) <= now).at(-1);
-  return json(live ? { url: live.url, since: `${live.update}, ${sinceFmt.format(new Date(live.liveAt)).replace(",", "")}` } : GLOBAL_BALANCE);
+  return json(live ? { url: live.url, update: live.update, date: dateFmt.format(new Date(live.liveAt)).replace(",", ""), link: live.link } : GLOBAL_BALANCE);
 }
