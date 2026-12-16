@@ -21,7 +21,8 @@
     { "name": "LOOKUP_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
   ],
 
-  // Every 30 minutes, write a TL;DR for a new official news post (server/autoTldr.ts).
+  // Every 30 minutes, check new official news posts: is a Korean balance patch in it (server/globalBalance.ts), and write
+  // its TL;DR (server/autoTldr.ts).
   "triggers": { "crons": ["*/30 * * * *"] },
   "ai": { "binding": "AI" },
 

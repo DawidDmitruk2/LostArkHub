@@ -449,6 +449,15 @@ function KoreaLive() {
 
 function BalancePatches() {
   const { items, error } = useFeed<BalancePatch>("/api/balance");
+  const [live, setLive] = useState<typeof GLOBAL_BALANCE | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/balance/global", { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(setLive)
+      .catch(() => !ctrl.signal.aborted && setLive(GLOBAL_BALANCE));
+    return () => ctrl.abort();
+  }, []);
   return (
     <>
       <p className="muted news__lead">
@@ -465,7 +474,7 @@ function BalancePatches() {
       {items && items.length > 0 && (
         <ul className="noticelist">
           {items.map((p) => (
-            <li key={p.url} className={p.source === "korea" ? "is-new" : p.url === GLOBAL_BALANCE.url ? "is-global" : ""}>
+            <li key={p.url} className={p.source === "korea" ? "is-new" : p.url === live?.url ? "is-global" : ""}>
               <time className="noticelist__date" dateTime={p.date}>
                 {fmtDateTime(p.date)}
               </time>
@@ -473,9 +482,9 @@ function BalancePatches() {
                 <a href={p.url} target="_blank" rel="noopener noreferrer" className="noticelist__title">
                   {p.title}
                 </a>
-                {p.url === GLOBAL_BALANCE.url && (
-                  <span className="globalbadge" title={`Live on global since ${GLOBAL_BALANCE.since}`}>
-                    ✓ Live on Global · {GLOBAL_BALANCE.since}
+                {p.url === live?.url && (
+                  <span className="globalbadge" title={`Live on global since ${live.since}`}>
+                    ✓ Live on Global · {live.since}
                   </span>
                 )}
                 {p.source === "korea" ? (

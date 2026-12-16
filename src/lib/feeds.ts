@@ -28,7 +28,6 @@ export interface Notice {
 }
 
 export const MAXROLL_NEWS = "https://maxroll.gg/lost-ark/news";
-const MAXROLL_ORIGIN = "https://maxroll.gg";
 
 /** A balance patch: Maxroll's English write-up, or the Korean notice (read through Google Translate) when Maxroll hasn't covered it yet. */
 export interface BalancePatch {
@@ -131,26 +130,21 @@ export const translateUrl = (url: string) => `https://translate.google.com/trans
 
 const isBalanceArticle = (title: string, href: string) => /balance/i.test(title) || /balance/i.test(href);
 
-/** Balance-patch articles from Maxroll's Lost Ark news list, newest first. */
+/**
+ * Balance-patch articles from Maxroll's Lost Ark news page, newest first. Reads the article data embedded in the page,
+ * which has the real publish dates (the visible cards only show when an article was last updated).
+ */
 export function parseMaxrollBalance(html: string): BalancePatch[] {
-  const out: BalancePatch[] = [];
-  const seen = new Set<string>();
-  for (const m of html.matchAll(/<a href="(\/lost-ark\/news\/[^"#?]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
-    const [, href, body] = m;
-    const title = text(/__title[^"]*">([\s\S]*?)<\/h3>/.exec(body)?.[1]);
-    if (!title || seen.has(href) || !isBalanceArticle(title, href)) continue;
-    const raw = text(/__date[^"]*">([\s\S]*?)<\/span>/.exec(body)?.[1]);
-    const d = new Date(`${raw} 12:00:00 UTC`);
-    seen.add(href);
-    out.push({
-      title,
-      date: Number.isNaN(d.getTime()) ? "" : d.toISOString(),
-      url: MAXROLL_ORIGIN + href,
-      source: "maxroll",
-      ...(/url\(([^)]+)\)/.exec(body)?.[1] ? { image: /url\(([^)]+)\)/.exec(body)![1] } : {}),
-    });
+  const out = new Map<string, BalancePatch>();
+  for (const post of html.split('"post_title":"').slice(1)) {
+    const title = text(/^((?:[^"\\]|\\.)*)"/.exec(post)?.[1].replace(/\\(.)/g, "$1"));
+    const url = /"permalink":"(https:\/\/maxroll\.gg\/lost-ark\/news\/[^"#?]+)"/.exec(post)?.[1];
+    const published = Number(/"post_date_unix":(\d+)/.exec(post)?.[1]);
+    if (!title || !url || !published || out.has(url) || !isBalanceArticle(title, url)) continue;
+    const image = /"source_url":"(https:[^"]+)"/.exec(post)?.[1];
+    out.set(url, { title, date: new Date(published * 1000).toISOString(), url, source: "maxroll", ...(image ? { image } : {}) });
   }
-  return out.sort((a, b) => b.date.localeCompare(a.date));
+  return [...out.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** How far after a Korean notice Maxroll's write-up may be dated and still count as covering it (and how far before). */

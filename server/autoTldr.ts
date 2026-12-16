@@ -6,7 +6,7 @@
  * `newstldr`) TL;DRs always win over these.
  */
 import { NEWS_TLDR, type NewsTldr } from "../src/data/newsTldr.ts";
-import { htmlToText, NEWS_SOURCE, parseNews } from "../src/lib/news.ts";
+import { htmlToText, NEWS_SOURCE, parseNews, type NewsItem } from "../src/lib/news.ts";
 import { textToTldr } from "../src/lib/newsTldrText.ts";
 import type { KV } from "./api.ts";
 import { cleanNewsTldr } from "./social.ts";
@@ -148,7 +148,7 @@ export async function summarise(ai: Ai, title: string, fullText: string): Promis
   return tldr;
 }
 
-async function fetchPage(url: string): Promise<string> {
+export async function fetchPage(url: string): Promise<string> {
   const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; LostArkHub/1.0)", accept: "text/html" } });
   if (!res.ok) throw new Error(`${url} responded ${res.status}`);
   return res.text();
@@ -157,12 +157,12 @@ async function fetchPage(url: string): Promise<string> {
 /** Writes the TL;DR of the newest post that needs one. Returns that post's URL, or null when there is nothing to do. */
 export async function updateAutoTldrs(
   env: { LAH_KV?: KV; AI?: Ai },
-  deps: { getPage?: (url: string) => Promise<string>; now?: () => number } = {},
+  deps: { getPage?: (url: string) => Promise<string>; now?: () => number; items?: NewsItem[] } = {},
 ): Promise<string | null> {
   if (!env.LAH_KV || !env.AI) return null;
   const getPage = deps.getPage ?? fetchPage;
   const now = deps.now?.() ?? Date.now();
-  const items = parseNews(await getPage(NEWS_SOURCE));
+  const items = deps.items ?? parseNews(await getPage(NEWS_SOURCE));
   const state = await readAutoTldrs(env.LAH_KV);
   const item = items.find(
     ({ url, date }) =>

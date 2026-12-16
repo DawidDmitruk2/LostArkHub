@@ -8,7 +8,9 @@ import { onRequestGet as logs } from "../functions/api/logs.ts";
 import { onRequestGet as news } from "../functions/api/news.ts";
 import { onRequestGet as roster } from "../functions/api/roster.ts";
 import { onRequestGet as serverStatus } from "../functions/api/status.ts";
-import { updateAutoTldrs, type Ai } from "./autoTldr.ts";
+import { NEWS_SOURCE, parseNews } from "../src/lib/news.ts";
+import { fetchPage, updateAutoTldrs, type Ai } from "./autoTldr.ts";
+import { handleGlobalBalance, updateGlobalBalance } from "./globalBalance.ts";
 import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api.ts";
 import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
 import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social.ts";
@@ -69,6 +71,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/streams": { GET: (request, _env, ctx) => streams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/streams/live": { GET: (request, _env, ctx) => liveStreams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/balance": { GET: (request, _env, ctx) => balance({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
+  "/api/balance/global": { GET: (_req, env) => handleGlobalBalance(env) },
   "/api/status": { GET: (request, _env, ctx) => serverStatus({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/roster": { GET: (request) => roster({ request }) },
   "/api/logs": { GET: (request) => logs({ request }) },
@@ -116,9 +119,19 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  /** Cron trigger (wrangler.jsonc): writes the TL;DR of a new official post. */
+  /** Cron trigger (wrangler.jsonc): checks a new official post for a Korean balance patch, then writes its TL;DR. */
   async scheduled(_event: unknown, env: WorkerEnv): Promise<void> {
-    const url = await updateAutoTldrs(env);
+    const items = parseNews(await fetchPage(NEWS_SOURCE));
+    try {
+      const checked = await updateGlobalBalance(env, items);
+      if (checked) {
+        console.log(`Checked ${checked} for a balance patch`);
+        return; // One job per run keeps CPU time low; the TL;DR follows next run.
+      }
+    } catch (err) {
+      console.error("Balance patch check failed:", err instanceof Error ? err.message : err);
+    }
+    const url = await updateAutoTldrs(env, { items });
     if (url) console.log(`Processed TL;DR for ${url}`);
   },
 };

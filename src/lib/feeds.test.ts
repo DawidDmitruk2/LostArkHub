@@ -49,13 +49,13 @@ describe("Korean feeds", () => {
   });
 });
 
-const MAXROLL = `
-<article><a href="/lost-ark/news/kr-state-of-the-game" class="c"><div style="background-image:url(https://x/sotg.webp)"></div>
-<h3 class="_ItemCard__title_o2msc_1">KR State of the Game 2026 Stream Summary</h3><span class="_ItemCard__date_o2msc_1">November 20, 2026</span></a></article>
-<article><a href="/lost-ark/news/kr-balance-patch-october-2026" class="c"><div style="background-image:url(https://x/oct.webp)"></div>
-<h3 class="_ItemCard__title_o2msc_1">KR Balance Patch - October 2026</h3><span class="_ItemCard__date_o2msc_1">October 14, 2026</span></a></article>
-<article><a href="/lost-ark/news/kr-balance-patch-november-2026" class="c"><div style="background-image:url(https://x/nov.webp)"></div>
-<h3 class="_ItemCard__title_o2msc_1">KR Balance Patch - November 2026</h3><span class="_ItemCard__date_o2msc_1">November 18, 2026</span></a></article>`;
+const post = (title: string, slug: string, date: string, image: string) =>
+  `{"id":"1","post_title":"${title}","excerpt":"x","post_date_unix":${Date.parse(date) / 1000},"post_modified_unix":1999999999,"images":{"full":{"source_url":"${image}"}},"permalink":"https://maxroll.gg/lost-ark/news/${slug}"}`;
+const MAXROLL = `<script>'{"posts":[${[
+  post("KR State of the Game 2026 Stream Summary", "kr-state-of-the-game", "2026-11-20T12:00:00Z", "https://x/sotg.webp"),
+  post("KR Balance Patch - October 2026", "kr-balance-patch-october-2026", "2026-10-14T12:00:00Z", "https://x/oct.webp"),
+  post("KR Balance Patch - November 2026", "kr-balance-patch-november-2026", "2026-11-18T12:00:00Z", "https://x/nov.webp"),
+].join(",")}]}'</script>`;
 
 describe("balance patches", () => {
   const mx = parseMaxrollBalance(MAXROLL);
