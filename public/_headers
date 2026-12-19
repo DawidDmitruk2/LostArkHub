@@ -4,6 +4,9 @@
 /classes/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
+/items/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
 /logo*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 

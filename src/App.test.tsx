@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // renderToString can't wait for lazy pages, so the tests render the real pages directly.
 vi.mock("./pages/lazy", async () => {
-  const [b, f, g, gu, l, n, no, p, r, s] = await Promise.all([
+  const [b, f, g, gu, l, n, no, p, r, s, t] = await Promise.all([
     import("./pages/Builds"),
     import("./pages/Friends"),
     import("./pages/Groups"),
@@ -14,10 +14,11 @@ vi.mock("./pages/lazy", async () => {
     import("./pages/Planner"),
     import("./pages/Raids"),
     import("./pages/Shared"),
+    import("./pages/Transfer"),
   ]);
   return {
     Builds: b.Builds, Friends: f.Friends, Groups: g.Groups, Guides: gu.Guides, Privacy: l.Privacy, Terms: l.Terms,
-    News: n.News, Notepad: no.Notepad, Planner: p.Planner, Raids: r.Raids, Shared: s.Shared, preloadPages: () => {},
+    News: n.News, Notepad: no.Notepad, Planner: p.Planner, Raids: r.Raids, Shared: s.Shared, Transfer: t.Transfer, preloadPages: () => {},
   };
 });
 import App from "./App";
@@ -50,10 +51,17 @@ describe("routing", () => {
   it("has an Extras menu with the group planner and notepad", () => {
     const html = render("/extras/notepad");
     expect(html).toMatch(/aria-current="page"[^>]*>Extras/);
-    for (const path of ["/extras/groups", "/extras/notepad"]) expect(html).toContain(`href="${path}"`);
+    for (const path of ["/extras/groups", "/extras/notepad", "/extras/transfer"]) expect(html).toContain(`href="${path}"`);
     expect(html).not.toContain('href="/extras/tldr"');
     expect(html).toContain('aria-label="Notepad"');
     expect(render("/extras/groups")).toContain("New raid group");
+  });
+
+  it("transfer checklist starts with nothing ticked", () => {
+    const html = render("/extras/transfer");
+    expect(html).toContain("Transfer checklist</h1>");
+    expect(html).toContain('src="/items/sand-of-trial.webp"');
+    expect(html).not.toContain('checked=""');
   });
 
   it("guides link to Lost Ark Nexus", () => {

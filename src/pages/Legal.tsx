@@ -39,7 +39,7 @@ export function Privacy() {
       <p>
         We never see your Google or Discord password, and we don't ask for access to anything else in those accounts. While
         you're signed in we also store, so it syncs between your devices: your planner (characters, item levels, raid
-        progress), builds, raid groups, notepad, friends and the names you gave them, and saved raid logs.
+        progress), builds, raid groups, notepad, friends and the names you gave them, saved raid logs, and transfer checklist.
       </p>
       <p>
         This data can include other players' in-game character names, classes and item levels, for example in your raid

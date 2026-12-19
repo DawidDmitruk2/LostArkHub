@@ -7,7 +7,7 @@ import { useNewsDots, type NewsDots } from "./lib/newsAlerts";
 import { linkHandler, usePath } from "./lib/router";
 import { NEWS_PATHS } from "./lib/newsTabs";
 import { Home } from "./pages/Home";
-import { Builds, Friends, Groups, Guides, News, Notepad, Planner, Privacy, Raids, Shared, Terms, preloadPages } from "./pages/lazy";
+import { Builds, Friends, Groups, Guides, News, Notepad, Planner, Privacy, Raids, Shared, Terms, Transfer, preloadPages } from "./pages/lazy";
 
 const TABS = [
   { path: "/", label: "Home" },
@@ -21,6 +21,7 @@ const TABS = [
 const EXTRAS = [
   { path: "/extras/groups", label: "Raid group planner", hint: "Build 4- or 8-player groups" },
   { path: "/extras/notepad", label: "Notepad", hint: "Your own notes and links" },
+  { path: "/extras/transfer", label: "Transfer checklist", hint: "Get ready for Part 2 and Smilegate" },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -44,6 +45,7 @@ function Page({ path, dots }: { path: string; dots: NewsDots }) {
   if (path.startsWith("/share/")) return <Shared id={path.slice("/share/".length)} />;
   if (path === "/extras" || path === "/extras/groups") return <Groups />;
   if (path === "/extras/notepad") return <Notepad />;
+  if (path === "/extras/transfer") return <Transfer />;
   if (path === "/privacy") return <Privacy />;
   if (path === "/terms") return <Terms />;
   if (path === "/auth/callback")

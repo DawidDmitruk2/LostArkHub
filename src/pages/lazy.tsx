@@ -32,6 +32,7 @@ const loaders = {
   Planner: () => import("./Planner"),
   Raids: () => import("./Raids"),
   Shared: () => import("./Shared"),
+  Transfer: () => import("./Transfer"),
 };
 
 export const Builds = lazy(() => retry(loaders.Builds()).then((m) => ({ default: m.Builds })));
@@ -45,6 +46,7 @@ export const Notepad = lazy(() => retry(loaders.Notepad()).then((m) => ({ defaul
 export const Planner = lazy(() => retry(loaders.Planner()).then((m) => ({ default: m.Planner })));
 export const Raids = lazy(() => retry(loaders.Raids()).then((m) => ({ default: m.Raids })));
 export const Shared = lazy(() => retry(loaders.Shared()).then((m) => ({ default: m.Shared })));
+export const Transfer = lazy(() => retry(loaders.Transfer()).then((m) => ({ default: m.Transfer })));
 
 /** Fetch the other pages in the background once the current one is up, so tab switches stay instant. */
 export function preloadPages() {
