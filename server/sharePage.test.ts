@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KV } from "./api";
-import { handleSharePage, shareSummary, withPreview } from "./sharePage";
+import { handleNotePage, handleSharePage, plainNote, shareSummary, withPreview } from "./sharePage";
 
 const INDEX = `<!doctype html><html><head>
     <meta name="theme-color" content="#0b0d12" />
@@ -64,5 +64,26 @@ describe("preview with a picture", () => {
     expect(html).toContain('<meta property="og:image" content="https://hub.example/api/share/0123456789ab/image.png" />');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(html).toContain('<meta property="og:description" content="⚔ Belgardin Hard (1770) · 🗓 Wed 20:00 · 👥 2/8" />');
+  });
+});
+
+describe("TL;DR note previews", () => {
+  it("strips the note formatting", () => {
+    expect(plainNote("# Big\n\n- **bold** and ++big++\n  - *nested* [map](img:abc)\n-# small [site](https://x.y)")).toBe("Big\n• bold and big\n  • nested map\nsmall site");
+  });
+
+  it("previews the linked note, and serves the plain page otherwise", async () => {
+    const kv: KV = {
+      get: async (k) => (k === "tldr" ? JSON.stringify({ notes: [{ id: "n1", title: "Patch <1>", body: "## Hi\n- there", updatedAt: "" }] }) : null),
+      put: async () => undefined,
+      delete: async () => undefined,
+    };
+    const env = { LAH_KV: kv, ASSETS: { fetch: async () => new Response(INDEX, { headers: { "content-type": "text/html" } }) } };
+    const get = async (q: string) => (await handleNotePage(new Request(`https://x/news/tldr${q}`), env)).text();
+    const hit = await get("?note=n1");
+    expect(hit).toContain('<meta property="og:title" content="Patch &lt;1&gt;" />');
+    expect(hit).toContain('<meta property="og:description" content="Hi&#10;• there" />');
+    expect(await get("?note=gone")).toBe(INDEX);
+    expect(await get("")).toBe(INDEX);
   });
 });

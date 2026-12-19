@@ -15,7 +15,7 @@ import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, han
 import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
 import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social.ts";
 import { handleShare } from "./share.ts";
-import { handleSharePage } from "./sharePage.ts";
+import { handleNotePage, handleSharePage } from "./sharePage.ts";
 
 interface Fetcher {
   fetch(request: Request): Promise<Response>;
@@ -116,6 +116,7 @@ export default {
     if (pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     // Shared raid group pages get link-preview tags (Discord etc.) filled in from the saved groups.
     if (pathname.startsWith("/share/") && (request.method === "GET" || request.method === "HEAD")) return handleSharePage(request, env);
+    if (pathname === "/news/tldr" && (request.method === "GET" || request.method === "HEAD")) return handleNotePage(request, env);
     return env.ASSETS.fetch(request);
   },
 

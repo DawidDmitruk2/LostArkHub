@@ -928,6 +928,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .tldr { display: flex; flex-direction: column; gap: 12px; }
 .tldr__note { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .tldr__note--edit { gap: 12px; }
+.tldr__note { scroll-margin-top: 96px; }
+.tldr__note.is-linked { animation: note-linked 2.5s ease-out; }
+@keyframes note-linked { from { box-shadow: 0 0 0 3px rgb(224 183 90 / 0.6); } to { box-shadow: 0 0 0 3px transparent; } }
 .tldr__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .tldr__headtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tldr__head h2 { font-size: 1.1rem; }

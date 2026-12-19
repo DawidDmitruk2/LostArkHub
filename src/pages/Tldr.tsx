@@ -109,6 +109,14 @@ const Icon = {
       <path d="M4 6h12M8 6V4h4v2M6 6l.8 10h6.4L14 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),
+  share: (
+    <svg viewBox="0 0 20 20" width="15" height="15">
+      <path d="M7 9l6-3.5M7 11l6 3.5" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="5" cy="10" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="15" cy="4.5" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="15" cy="15.5" r="2.3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  ),
   link: (
     <svg viewBox="0 0 20 20" width="13" height="13">
       <path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -451,9 +459,36 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
 
 /* ---------- Note ---------- */
 
+/** Copies a link that opens the TL;DR page at this note. */
+function ShareButton({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const share = async () => {
+    const url = `${window.location.origin}/news/tldr?note=${encodeURIComponent(id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      window.prompt("Copy this link:", url); // Clipboard blocked: show the link instead.
+    }
+  };
+  return (
+    <button className="notetool notetool--label" onClick={() => void share()} title="Copy a link to this note">
+      {Icon.share}
+      <span aria-live="polite">{copied ? "Copied ✓" : "Share"}</span>
+    </button>
+  );
+}
+
 function NoteCard(props: {
   note: Note;
   canEdit: boolean;
+  /** Opened from a share link to this note: scroll to it and highlight it. */
+  linked: boolean;
   first: boolean;
   last: boolean;
   saving: boolean;
@@ -471,6 +506,11 @@ function NoteCard(props: {
     if (i >= 0) setViewing(i);
   };
 
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (props.linked) card.current?.scrollIntoView({ block: "start" });
+  }, [props.linked]);
+
   // The delete button asks once inline; the question goes away after a few seconds.
   useEffect(() => {
     if (!confirm) return;
@@ -479,7 +519,7 @@ function NoteCard(props: {
   }, [confirm]);
 
   return (
-    <article className="card tldr__note">
+    <article ref={card} className={`card tldr__note ${props.linked ? "is-linked" : ""}`}>
       <header className="tldr__head">
         <div className="tldr__headtext">
           {n.title && <h2 className="tldr__title">{n.title}</h2>}
@@ -487,30 +527,33 @@ function NoteCard(props: {
             {n.updatedAt ? dateFmt.format(new Date(n.updatedAt)) : ""}
           </time>
         </div>
-        {props.canEdit && (
-          <div className="notetools" role="group" aria-label="Note actions">
-            <button className="notetool notetool--label" onClick={props.onEdit} title="Edit note">
-              {Icon.edit}
-              Edit
-            </button>
-            <button className="notetool" onClick={() => props.onMove(-1)} disabled={props.first || props.saving} title="Move up" aria-label="Move up">
-              {Icon.up}
-            </button>
-            <button className="notetool" onClick={() => props.onMove(1)} disabled={props.last || props.saving} title="Move down" aria-label="Move down">
-              {Icon.down}
-            </button>
-            <button
-              className={`notetool notetool--danger ${confirm ? "is-confirm" : ""}`}
-              onClick={() => (confirm ? props.onDelete() : setConfirm(true))}
-              disabled={props.saving}
-              title={confirm ? "Click again to delete" : "Delete note"}
-              aria-label={confirm ? "Confirm delete" : "Delete note"}
-            >
-              {Icon.trash}
-              {confirm && "Delete?"}
-            </button>
-          </div>
-        )}
+        <div className="notetools" role="group" aria-label="Note actions">
+          <ShareButton id={n.id} />
+          {props.canEdit && (
+            <>
+              <button className="notetool notetool--label" onClick={props.onEdit} title="Edit note">
+                {Icon.edit}
+                Edit
+              </button>
+              <button className="notetool" onClick={() => props.onMove(-1)} disabled={props.first || props.saving} title="Move up" aria-label="Move up">
+                {Icon.up}
+              </button>
+              <button className="notetool" onClick={() => props.onMove(1)} disabled={props.last || props.saving} title="Move down" aria-label="Move down">
+                {Icon.down}
+              </button>
+              <button
+                className={`notetool notetool--danger ${confirm ? "is-confirm" : ""}`}
+                onClick={() => (confirm ? props.onDelete() : setConfirm(true))}
+                disabled={props.saving}
+                title={confirm ? "Click again to delete" : "Delete note"}
+                aria-label={confirm ? "Confirm delete" : "Delete note"}
+              >
+                {Icon.trash}
+                {confirm && "Delete?"}
+              </button>
+            </>
+          )}
+        </div>
       </header>
       {n.body && <div className="tldr__body">{renderMarkdown(n.body, { onImage: openLinked })}</div>}
       {images.length > 0 && <Thumbs images={images} onOpen={setViewing} />}
@@ -527,6 +570,7 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Note | null>(null);
   const [saving, setSaving] = useState(false);
+  const [linkedId] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("note")));
 
   // Reload when sign-in settles so the owner gets edit controls.
   useEffect(() => {
@@ -591,6 +635,7 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
               key={n.id}
               note={n}
               canEdit={canEdit}
+              linked={n.id === linkedId}
               first={i === 0}
               last={i === notes.length - 1}
               saving={saving}
