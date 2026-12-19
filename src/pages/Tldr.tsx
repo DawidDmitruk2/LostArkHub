@@ -414,21 +414,22 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
             }}
           />
         </div>
-        {preview ? (
+        {preview && (
           <div className="tldr__body tldr__preview">{body.trim() ? renderMarkdown(body, { onImage: openLinked }) : <p className="muted">Nothing to preview.</p>}</div>
-        ) : (
-          <textarea
-            ref={area}
-            className="notepad notepad--editor"
-            value={body}
-            maxLength={10_000}
-            placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above\n\n# Big heading\n-# small subtext\n--- horizontal line (alone on its line)"}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={onKey}
-            onPaste={onPaste}
-            aria-label="Note"
-          />
         )}
+        {/* Only hidden in the preview, so it keeps the size it was dragged to. */}
+        <textarea
+          ref={area}
+          hidden={preview}
+          className="notepad notepad--editor"
+          value={body}
+          maxLength={10_000}
+          placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above\n\n# Big heading\n-# small subtext\n--- horizontal line (alone on its line)"}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={onKey}
+          onPaste={onPaste}
+          aria-label="Note"
+        />
       </div>
 
       {(images.length > 0 || uploading > 0) && (
