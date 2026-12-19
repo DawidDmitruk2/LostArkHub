@@ -567,6 +567,7 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .addform__row .field { flex: 1 !important; }
 .addform__hint { flex-basis: 100%; }
 .addform__buttons { display: flex; gap: 6px; }
+.tldr__saved { align-self: center; margin-left: 6px; }
 
 .roster { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .roster__error { color: var(--red); font-size: 0.9rem; }

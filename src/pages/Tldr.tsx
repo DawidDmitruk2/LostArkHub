@@ -13,6 +13,7 @@ import {
   wrapSelection,
   type Edit,
 } from "../lib/markdown";
+import { clearDraft, draftsToOpen, loadDrafts, saveDraft } from "../lib/noteDrafts";
 
 interface NoteImage {
   id: string;
@@ -201,12 +202,29 @@ const FORMATS: { id: FormatId; label: string; title: string; icon: ReactNode }[]
 ];
 
 function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: () => void; saving: boolean }) {
-  const [title, setTitle] = useState(props.note.title);
-  const [body, setBody] = useState(props.note.body);
-  const [images, setImages] = useState<NoteImage[]>(props.note.images ?? []);
+  const { note } = props;
+  // Carry on from the unpublished draft if there is one.
+  const [start] = useState(() => loadDrafts()[note.id] ?? { title: note.title, body: note.body, images: note.images ?? [], preview: false });
+  const [title, setTitle] = useState(start.title);
+  const [body, setBody] = useState(start.body);
+  const [images, setImages] = useState<NoteImage[]>(start.images);
   const [uploading, setUploading] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(start.preview);
+  const changed = title !== note.title || body !== note.body || images.map((i) => i.id).join() !== (note.images ?? []).map((i) => i.id).join();
+
+  // Save the draft on every change, so leaving the page or closing the tab never loses it.
+  useEffect(() => {
+    if (changed) saveDraft(note.id, { title, body, images, preview });
+    else clearDraft(note.id);
+  }, [note.id, changed, title, body, images, preview]);
+
+  const cancel = () => {
+    if (preview) return setPreview(false);
+    if (changed && !window.confirm("Discard your unpublished changes?")) return;
+    clearDraft(note.id);
+    props.onCancel();
+  };
   const [viewing, setViewing] = useState<number | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -453,9 +471,10 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
         >
           {props.saving ? "Publishing…" : preview ? "Publish" : "Preview"}
         </button>
-        <button className="btn btn--ghost" type="button" onClick={props.onCancel}>
-          Cancel
+        <button className="btn btn--ghost" type="button" onClick={cancel} disabled={props.saving}>
+          {preview ? "Back to writing" : "Cancel"}
         </button>
+        {changed && <span className="small muted tldr__saved">Draft saved on this device</span>}
       </div>
       {viewing !== null && images[viewing] && <Lightbox images={images} index={viewing} onIndex={setViewing} onClose={closeViewer} />}
     </form>
@@ -578,6 +597,8 @@ function NoteCard(props: {
   );
 }
 
+const newNote = (id: string): Note => ({ id, title: "", body: "", updatedAt: "" });
+
 /** TL;DR notes. Shown as a tab on the News page (`embedded`), so it has no page heading of its own there. */
 export function Tldr({ embedded = false }: { embedded?: boolean }) {
   const { status } = useAuth();
@@ -592,16 +613,27 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => {
     if (status === "loading") return;
     api<TldrResponse>("/api/tldr")
-      .then(setData)
+      .then((d) => {
+        setData(d);
+        if (!d.canEdit) return;
+        // Reopen what was being written when the page was left.
+        const open = draftsToOpen(loadDrafts(), d.notes.map((n) => n.id));
+        if (open.unpublished) setDraft((cur) => cur ?? newNote(open.unpublished!));
+        if (open.editing) setEditing((cur) => cur ?? open.editing!);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load notes"));
   }, [status]);
 
-  const save = async (notes: Note[]) => {
+  /** `finished` is the note being published or deleted: its draft is dropped and its editor closed. Other open editors stay. */
+  const save = async (notes: Note[], finished?: string) => {
     setSaving(true);
     try {
       setData(await api<TldrResponse>("/api/tldr", { method: "PUT", body: JSON.stringify({ notes }) }));
-      setEditing(null);
-      setDraft(null);
+      if (finished) {
+        clearDraft(finished);
+        setEditing((cur) => (cur === finished ? null : cur));
+        setDraft((cur) => (cur?.id === finished ? null : cur));
+      }
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save");
@@ -636,16 +668,16 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
       {data && notes.length === 0 && !draft && <p className="empty">Nothing here yet.</p>}
 
       {canEdit && !draft && (
-        <button className="addbtn" onClick={() => setDraft({ id: uid(), title: "", body: "", updatedAt: "" })}>
+        <button className="addbtn" onClick={() => setDraft(newNote(uid()))}>
           + Add note
         </button>
       )}
-      {draft && <NoteEditor note={draft} saving={saving} onCancel={() => setDraft(null)} onSave={(n) => void save([n, ...notes])} />}
+      {draft && <NoteEditor note={draft} saving={saving} onCancel={() => setDraft(null)} onSave={(n) => void save([n, ...notes], n.id)} />}
 
       <div className="tldr">
         {notes.map((n, i) =>
           editing === n.id ? (
-            <NoteEditor key={n.id} note={n} saving={saving} onCancel={() => setEditing(null)} onSave={(next) => void save(notes.map((x) => (x.id === n.id ? next : x)))} />
+            <NoteEditor key={n.id} note={n} saving={saving} onCancel={() => setEditing(null)} onSave={(next) => void save(notes.map((x) => (x.id === n.id ? next : x)), n.id)} />
           ) : (
             <NoteCard
               key={n.id}
@@ -657,7 +689,7 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
               saving={saving}
               onEdit={() => setEditing(n.id)}
               onMove={(d) => move(i, d)}
-              onDelete={() => void save(notes.filter((x) => x.id !== n.id))}
+              onDelete={() => void save(notes.filter((x) => x.id !== n.id), n.id)}
             />
           ),
         )}
