@@ -9,7 +9,7 @@ import { linkify } from "./linkify";
  *   - item / • item          dot list; indent by 2 spaces (or a tab) to nest, like Discord
  *   **bold**  *italic*  ++bigger text++
  *   [text](https://…)        link       [text](img:<id>)   opens one of the note's images
- * Blank lines separate paragraphs; single newlines stay as line breaks.
+ * Line breaks, blank lines and repeated spaces all show as typed (spaces through CSS); blank lines at the very start and end are dropped.
  */
 
 export interface RenderOptions {
@@ -109,7 +109,8 @@ function renderList(items: ListItem[], key: string, opts: RenderOptions, depth =
 }
 
 export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode[] {
-  const lines = src.replace(/\r\n?/g, "\n").split("\n");
+  const lines = src.replace(/\r\n?/g, "\n").trimEnd().replace(/^(?:[ \t]*\n)+/, "").split("\n");
+  if (!src.trim()) return [];
   const blocks: ReactNode[] = [];
   let para: string[] = [];
   let list: string[] = [];
@@ -165,6 +166,7 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
     } else if (!line.trim()) {
       flushPara();
       flushList();
+      blocks.push(<div key={`gap${blocks.length}`} className="md-gap" aria-hidden="true" />);
     } else {
       flushList();
       para.push(line);

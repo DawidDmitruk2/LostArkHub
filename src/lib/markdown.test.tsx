@@ -4,12 +4,14 @@ import { BULLET_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, ren
 
 const html = (s: string, onImage?: (id: string) => void) => renderToStaticMarkup(<>{renderMarkdown(s, { onImage })}</>);
 
+const GAP = '<div class="md-gap" aria-hidden="true"></div>';
+
 describe("note formatting", () => {
   it("renders headings, dot lists, bold, italic and links", () => {
     expect(html("## Gold\n- **Serca** first\n• *then* https://maxroll.gg/x\n\nDone.\nBye")).toBe(
       '<h3 class="md-h2">Gold</h3><ul class="bullets"><li><strong>Serca</strong> first</li><li><em>then</em> ' +
         '<a href="https://maxroll.gg/x" target="_blank" rel="noopener noreferrer nofollow">https://maxroll.gg/x</a></li></ul>' +
-        "<p>Done.<br/>Bye</p>",
+        `${GAP}<p>Done.<br/>Bye</p>`,
     );
   });
 
@@ -37,6 +39,13 @@ describe("note formatting", () => {
     );
     expect(html("--")).toBe("<p>--</p>");
     expect(html("--- a")).toBe("<p>--- a</p>");
+  });
+
+  it("keeps blank lines and spaces as typed", () => {
+    expect(html("a\n\n\nb   c")).toBe(`<p>a</p>${GAP}${GAP}<p>b   c</p>`);
+    expect(html("- a\n\n# B")).toBe(`<ul class="bullets"><li>a</li></ul>${GAP}<h3 class="md-h1">B</h3>`);
+    expect(html("\n \n  a\n\n")).toBe("<p>  a</p>");
+    expect(html(" \n")).toBe("");
   });
 
   it("puts horizontal lines around the selected lines and removes them again", () => {
