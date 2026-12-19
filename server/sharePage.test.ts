@@ -69,7 +69,7 @@ describe("preview with a picture", () => {
 
 describe("TL;DR note previews", () => {
   it("strips the note formatting", () => {
-    expect(plainNote("# Big\n\n- **bold** and ++big++\n  - *nested* [map](img:abc)\n-# small [site](https://x.y)")).toBe("Big\n• bold and big\n  • nested map\nsmall site");
+    expect(plainNote(":: # Big\n---\n\n- **bold** and ++big++\n  - *nested* [map](img:abc)\n-# small [site](https://x.y)")).toBe("Big\n• bold and big\n  • nested map\nsmall site");
   });
 
   it("previews the linked note, and serves the plain page otherwise", async () => {

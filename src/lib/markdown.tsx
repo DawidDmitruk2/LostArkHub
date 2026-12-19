@@ -5,6 +5,7 @@ import { linkify } from "./linkify";
  * A tiny, safe subset of Markdown for notes, rendered straight to React elements (no HTML strings):
  *   # Heading  ## Smaller  ### Smallest
  *   -# subtext               small muted line, like Discord
+ *   :: text                  centered line; goes before the other marks (":: ## Heading", ":: - item")
  *   ---                      horizontal line (three or more dashes alone on a line)
  *   - item / • item          dot list; indent by 2 spaces (or a tab) to nest, like Discord
  *   **bold**  *italic*  ++bigger text++
@@ -69,6 +70,8 @@ function inline(text: string, key: string, opts: RenderOptions): ReactNode[] {
 const BULLET_RE = /^\s*[-*•]\s+/;
 const HEADING_RE = /^(#{1,3})\s+/;
 const SUBTEXT_RE = /^\s*-#\s+/;
+/** The centering mark, after any indentation. */
+const CENTER_RE = /^([ \t]*)::(?:[ \t]+|$)/;
 const RULE_RE = /^\s*-{3,}\s*$/;
 
 /** Indent level of a dot line: every 2 spaces (or a tab) is one level. */
@@ -95,9 +98,9 @@ function listTree(lines: string[]): ListItem[] {
   return root;
 }
 
-function renderList(items: ListItem[], key: string, opts: RenderOptions, depth = 0): ReactNode {
+function renderList(items: ListItem[], key: string, opts: RenderOptions, depth = 0, centered = false): ReactNode {
   return (
-    <ul key={key} className={depth ? "bullets bullets--nested" : "bullets"}>
+    <ul key={key} className={`bullets${depth ? " bullets--nested" : ""}${centered ? " md-center" : ""}`}>
       {items.map((it, i) => (
         <li key={i}>
           {inline(it.text, `${key}-${i}`, opts)}
@@ -115,11 +118,14 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
   let para: string[] = [];
   let list: string[] = [];
   let sub: string[] = [];
+  /** Whether the lines being collected are centered. */
+  let centered = false;
+  const cls = (name?: string) => [name, centered && "md-center"].filter(Boolean).join(" ") || undefined;
 
   const pushLines = (ls: string[], className?: string) => {
     const k = `p${blocks.length}`;
     blocks.push(
-      <p key={k} className={className}>
+      <p key={k} className={cls(className)}>
         {ls.flatMap((l, i) => (i ? [<br key={`${k}-br${i}`} />, ...inline(l, `${k}-${i}`, opts)] : inline(l, `${k}-${i}`, opts)))}
       </p>,
     );
@@ -134,11 +140,18 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
   };
   const flushList = () => {
     if (!list.length) return;
-    blocks.push(renderList(listTree(list), `ul${blocks.length}`, opts));
+    blocks.push(renderList(listTree(list), `ul${blocks.length}`, opts, 0, centered));
     list = [];
   };
 
-  for (const line of lines) {
+  for (const raw of lines) {
+    const line = raw.replace(CENTER_RE, "$1");
+    if (CENTER_RE.test(raw) !== centered) {
+      flushPara();
+      flushList();
+      flushSub();
+      centered = !centered;
+    }
     const heading = HEADING_RE.exec(line);
     if (SUBTEXT_RE.test(line)) {
       flushPara();
@@ -159,7 +172,7 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
       flushList();
       const k = `h${blocks.length}`;
       blocks.push(
-        <h3 key={k} className={`md-h${heading[1].length}`}>
+        <h3 key={k} className={cls(`md-h${heading[1].length}`)}>
           {inline(line.slice(heading[0].length), k, opts)}
         </h3>,
       );
@@ -211,20 +224,35 @@ function lineSpan(text: string, start: number, end: number) {
   return { lineStart, lineEnd: nl < 0 ? text.length : nl };
 }
 
-/** Add a line prefix (e.g. "- " for a dot list) to every selected line, or remove it if all of them already have it. Indentation is kept. */
+/** Add a line prefix (e.g. "- " for a dot list) to every selected line, or remove it if all of them already have it. Indentation and centering are kept. */
 export function prefixLines(text: string, start: number, end: number, prefix: string, test: RegExp): Edit {
   const { lineStart, lineEnd } = lineSpan(text, start, end);
   const lines = text.slice(lineStart, lineEnd).split("\n");
-  const allHave = lines.every((l) => test.test(l));
-  const next = lines
-    .map((l) => {
-      const indent = /^[ \t]*/.exec(l)?.[0] ?? "";
-      const rest = l.replace(test, "").replace(/^[ \t]*/, "");
-      return allHave ? indent + rest : indent + prefix + rest;
+  const parts = lines.map((l) => {
+    const head = (CENTER_RE.exec(l) ?? /^[ \t]*/.exec(l))![0];
+    return { head, rest: l.slice(head.length) };
+  });
+  const allHave = parts.every((p) => test.test(p.rest));
+  const next = parts
+    .map(({ head, rest }) => {
+      const bare = rest.replace(test, "").replace(/^[ \t]*/, "");
+      return allHave ? head + bare : head + prefix + bare;
     })
     .join("\n");
   const out = text.slice(0, lineStart) + next + text.slice(lineEnd);
   return { text: out, start: lineStart, end: lineStart + next.length };
+}
+
+/** Center every selected line, or undo it if all of them already are. Blank and horizontal lines in between are left alone. */
+export function centerLines(text: string, start: number, end: number): Edit {
+  const { lineStart, lineEnd } = lineSpan(text, start, end);
+  const lines = text.slice(lineStart, lineEnd).split("\n");
+  const skip = (l: string) => lines.length > 1 && (!l.trim() || RULE_RE.test(l));
+  const undo = lines.every((l) => skip(l) || CENTER_RE.test(l));
+  const next = lines.map((l) => (skip(l) || (!undo && CENTER_RE.test(l)) ? l : undo ? l.replace(CENTER_RE, "$1") : l.replace(/^[ \t]*/, "$&:: "))).join("\n");
+  const stop = lineStart + next.length;
+  // Without a selection the cursor goes to the end of the line, ready to type.
+  return { text: text.slice(0, lineStart) + next + text.slice(lineEnd), start: start === end ? stop : lineStart, end: stop };
 }
 
 /**
@@ -280,6 +308,9 @@ export function indentLines(text: string, start: number, end: number, outdent = 
 
 /** Image ids referenced by [text](img:<id>) links. */
 export const imageLinks = (text: string) => [...text.matchAll(/\]\(img:([\w-]+)\)/g)].map((m) => m[1]);
+
+/** A line without its centering mark. */
+export const uncentered = (line: string) => line.replace(CENTER_RE, "$1");
 
 export const BULLET_PREFIX = BULLET_RE;
 export const HEADING_PREFIX = HEADING_RE;

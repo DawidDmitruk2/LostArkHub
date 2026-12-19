@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BULLET_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, renderMarkdown, SUBTEXT_PREFIX, surroundLines, wrapSelection } from "./markdown";
+import { BULLET_PREFIX, centerLines, HEADING_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, renderMarkdown, SUBTEXT_PREFIX, surroundLines, wrapSelection } from "./markdown";
 
 const html = (s: string, onImage?: (id: string) => void) => renderToStaticMarkup(<>{renderMarkdown(s, { onImage })}</>);
 
@@ -46,6 +46,24 @@ describe("note formatting", () => {
     expect(html("- a\n\n# B")).toBe(`<ul class="bullets"><li>a</li></ul>${GAP}<h3 class="md-h1">B</h3>`);
     expect(html("\n \n  a\n\n")).toBe("<p>  a</p>");
     expect(html(" \n")).toBe("");
+  });
+
+  it("centers lines that start with ::", () => {
+    expect(html(":: ## QnA\n:: a\n:: b\nc\n:: -# s\n:: - x\n  :: - y")).toBe(
+      '<h3 class="md-h2 md-center">QnA</h3><p class="md-center">a<br/>b</p><p>c</p><p class="md-sub md-center">s</p>' +
+        '<ul class="bullets md-center"><li>x<ul class="bullets bullets--nested"><li>y</li></ul></li></ul>',
+    );
+    expect(html("a :: b\n::c")).toBe("<p>a :: b<br/>::c</p>");
+  });
+
+  it("toggles centering and keeps it when other formats are toggled", () => {
+    const on = centerLines("## A\n\n---\n  - b", 0, 16);
+    expect(on.text).toBe(":: ## A\n\n---\n  :: - b");
+    expect(centerLines(on.text, on.start, on.end).text).toBe("## A\n\n---\n  - b");
+    expect(centerLines(":: a\nb", 0, 6).text).toBe(":: a\n:: b");
+    expect(centerLines("", 0, 0)).toEqual({ text: ":: ", start: 3, end: 3 });
+    expect(prefixLines(":: A", 0, 4, "## ", HEADING_PREFIX).text).toBe(":: ## A");
+    expect(prefixLines(":: ## A", 0, 7, "## ", HEADING_PREFIX).text).toBe(":: A");
   });
 
   it("puts horizontal lines around the selected lines and removes them again", () => {

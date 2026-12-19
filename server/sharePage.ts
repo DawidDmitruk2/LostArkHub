@@ -131,6 +131,7 @@ export function plainNote(body: string): string {
   return body
     .replace(/\r\n?/g, "\n")
     .replace(/\[([^\]\n]+)\]\((?:https?:\/\/[^\s)]+|img:[\w-]+)\)/g, "$1")
+    .replace(/^([ \t]*)::(?:[ \t]+|$)/gm, "$1")
     .replace(/^[ \t]*-{3,}[ \t]*$/gm, "")
     .replace(/^\s*(?:#{1,3}|-#)\s+/gm, "")
     .replace(/^(\s*)[-*•]\s+/gm, "$1• ")

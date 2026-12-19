@@ -944,6 +944,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* Spaces and blank lines show as typed. A blank line is this plus the 10px flex gap: about one line of text. */
 .tldr__body :is(p, h3, li) { white-space: pre-wrap; }
 .tldr__body .md-gap { height: 16px; }
+.tldr__body .md-center { text-align: center; }
+/* A centered list moves to the middle as a whole, so its dots stay lined up. */
+.tldr__body ul.md-center { width: fit-content; max-width: 100%; margin-inline: auto; text-align: left; }
 .tldr__body .md-rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid var(--border-strong); }
 .tldr__body strong { color: var(--text); }
 .tldr__body .bullets li { color: #c9cede; }
