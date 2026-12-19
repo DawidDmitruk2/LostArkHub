@@ -5,6 +5,7 @@ import { linkify } from "./linkify";
  * A tiny, safe subset of Markdown for notes, rendered straight to React elements (no HTML strings):
  *   # Heading  ## Smaller  ### Smallest
  *   -# subtext               small muted line, like Discord
+ *   ---                      horizontal line (three or more dashes alone on a line)
  *   - item / • item          dot list; indent by 2 spaces (or a tab) to nest, like Discord
  *   **bold**  *italic*  ++bigger text++
  *   [text](https://…)        link       [text](img:<id>)   opens one of the note's images
@@ -68,6 +69,7 @@ function inline(text: string, key: string, opts: RenderOptions): ReactNode[] {
 const BULLET_RE = /^\s*[-*•]\s+/;
 const HEADING_RE = /^(#{1,3})\s+/;
 const SUBTEXT_RE = /^\s*-#\s+/;
+const RULE_RE = /^\s*-{3,}\s*$/;
 
 /** Indent level of a dot line: every 2 spaces (or a tab) is one level. */
 const levelOf = (line: string) => Math.floor((/^[ \t]*/.exec(line)?.[0] ?? "").replace(/\t/g, "  ").length / 2);
@@ -144,7 +146,11 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
       continue;
     }
     flushSub();
-    if (BULLET_RE.test(line)) {
+    if (RULE_RE.test(line)) {
+      flushPara();
+      flushList();
+      blocks.push(<hr key={`hr${blocks.length}`} className="md-rule" />);
+    } else if (BULLET_RE.test(line)) {
       flushPara();
       list.push(line);
     } else if (heading) {
@@ -217,6 +223,42 @@ export function prefixLines(text: string, start: number, end: number, prefix: st
     .join("\n");
   const out = text.slice(0, lineStart) + next + text.slice(lineEnd);
   return { text: out, start: lineStart, end: lineStart + next.length };
+}
+
+/**
+ * Put a horizontal line above and below the selected lines, or remove both if they are already there.
+ * A line that is already on one side is reused. On an empty line it inserts a single horizontal line.
+ */
+export function surroundLines(text: string, start: number, end: number): Edit {
+  const { lineStart, lineEnd } = lineSpan(text, start, end);
+  const before = lineStart ? text.slice(0, lineStart - 1).split("\n") : [];
+  const after = lineEnd < text.length ? text.slice(lineEnd + 1).split("\n") : [];
+  let picked = text.slice(lineStart, lineEnd).split("\n");
+  const build = (selected: string[]): Edit => {
+    const at = before.reduce((n, l) => n + l.length + 1, 0);
+    return { text: [...before, ...selected, ...after].join("\n"), start: at, end: at + selected.join("\n").length };
+  };
+
+  if (picked.every((l) => !l.trim())) {
+    before.push("---");
+    return build([""]);
+  }
+  // The lines themselves may be part of the selection: treat them as the ones around it.
+  if (picked.length > 2 && RULE_RE.test(picked[0]) && RULE_RE.test(picked[picked.length - 1])) {
+    before.push(picked[0]);
+    after.unshift(picked[picked.length - 1]);
+    picked = picked.slice(1, -1);
+  }
+  const above = before.length > 0 && RULE_RE.test(before[before.length - 1]);
+  const below = after.length > 0 && RULE_RE.test(after[0]);
+  if (above && below) {
+    before.pop();
+    after.shift();
+  } else {
+    if (!above) before.push("---");
+    if (!below) after.unshift("---");
+  }
+  return build(picked);
 }
 
 /** Indent (or outdent) every selected line by two spaces, to nest dot lists. */

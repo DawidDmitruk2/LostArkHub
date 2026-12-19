@@ -10,6 +10,7 @@ import {
   prefixLines,
   renderMarkdown,
   SUBTEXT_PREFIX,
+  surroundLines,
   wrapSelection,
   type Edit,
 } from "../lib/markdown";
@@ -72,6 +73,12 @@ async function uploadImage(file: File): Promise<NoteImage> {
 /* ---------- Icons ---------- */
 
 const Icon = {
+  lines: (
+    <svg viewBox="0 0 20 20" width="16" height="16">
+      <path d="M2 4h16M2 16h16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M6 10h8" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  ),
   dots: (
     <svg viewBox="0 0 20 20" width="16" height="16">
       <circle cx="4" cy="5" r="1.6" fill="currentColor" />
@@ -189,7 +196,7 @@ function Thumbs(props: { images: NoteImage[]; onOpen: (i: number) => void; tools
 
 /* ---------- Editor ---------- */
 
-type FormatId = "bold" | "italic" | "bigger" | "heading" | "subtext" | "dots" | "indent";
+type FormatId = "bold" | "italic" | "bigger" | "heading" | "subtext" | "lines" | "dots" | "indent";
 
 const FORMATS: { id: FormatId; label: string; title: string; icon: ReactNode }[] = [
   { id: "bold", label: "Bold", title: "Make the selected text bold (Ctrl+B)", icon: <strong>B</strong> },
@@ -197,6 +204,7 @@ const FORMATS: { id: FormatId; label: string; title: string; icon: ReactNode }[]
   { id: "bigger", label: "Bigger", title: "Make the selected text bigger", icon: <span className="fmtbtn__big">A</span> },
   { id: "heading", label: "Heading", title: "Turn the selected lines into a heading", icon: "H" },
   { id: "subtext", label: "Subtext", title: "Turn the selected lines into small, muted text (-# at the start of a line)", icon: <small>a</small> },
+  { id: "lines", label: "Lines", title: "Put a horizontal line above and below the selected lines (--- on its own line)", icon: Icon.lines },
   { id: "dots", label: "Dots", title: "Turn the selected lines into a dot list", icon: Icon.dots },
   { id: "indent", label: "Indent", title: "Nest the selected dots one level deeper (Tab; Shift+Tab to undo)", icon: Icon.indent },
 ];
@@ -249,6 +257,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
     bigger: () => apply((t, a, b) => wrapSelection(t, a, b, "++", "bigger text")),
     heading: () => apply((t, a, b) => prefixLines(t, a, b, "## ", HEADING_PREFIX)),
     subtext: () => apply((t, a, b) => prefixLines(t, a, b, "-# ", SUBTEXT_PREFIX)),
+    lines: () => apply(surroundLines),
     dots: () => apply((t, a, b) => prefixLines(t, a, b, "- ", BULLET_PREFIX)),
     indent: () => apply((t, a, b) => indentLines(t, a, b)),
   };
@@ -413,7 +422,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
             className="notepad notepad--editor"
             value={body}
             maxLength={10_000}
-            placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above\n\n# Big heading\n-# small subtext"}
+            placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above\n\n# Big heading\n-# small subtext\n--- horizontal line (alone on its line)"}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={onKey}
             onPaste={onPaste}

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BULLET_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, renderMarkdown, SUBTEXT_PREFIX, wrapSelection } from "./markdown";
+import { BULLET_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, renderMarkdown, SUBTEXT_PREFIX, surroundLines, wrapSelection } from "./markdown";
 
 const html = (s: string, onImage?: (id: string) => void) => renderToStaticMarkup(<>{renderMarkdown(s, { onImage })}</>);
 
@@ -29,6 +29,28 @@ describe("note formatting", () => {
     expect(html("-#tag")).toBe("<p>-#tag</p>");
     expect(prefixLines("one", 0, 3, "-# ", SUBTEXT_PREFIX).text).toBe("-# one");
     expect(prefixLines("-# one", 0, 6, "-# ", SUBTEXT_PREFIX).text).toBe("one");
+  });
+
+  it("renders a line of dashes as a horizontal line", () => {
+    expect(html("- a\n---\n## QnA\n------------\ntext")).toBe(
+      '<ul class="bullets"><li>a</li></ul><hr class="md-rule"/><h3 class="md-h2">QnA</h3><hr class="md-rule"/><p>text</p>',
+    );
+    expect(html("--")).toBe("<p>--</p>");
+    expect(html("--- a")).toBe("<p>--- a</p>");
+  });
+
+  it("puts horizontal lines around the selected lines and removes them again", () => {
+    const on = surroundLines("a\n## QnA\nb", 4, 6);
+    expect(on).toEqual({ text: "a\n---\n## QnA\n---\nb", start: 6, end: 12 });
+    expect(surroundLines(on.text, on.start, on.end)).toEqual({ text: "a\n## QnA\nb", start: 2, end: 8 });
+    // Also with the lines themselves selected.
+    expect(surroundLines(on.text, 2, 16).text).toBe("a\n## QnA\nb");
+    // Works on the first and last line, and reuses a line that is already there.
+    expect(surroundLines("x", 0, 1).text).toBe("---\nx\n---");
+    expect(surroundLines("---\nx", 4, 5).text).toBe("---\nx\n---");
+    // An empty line gets a single one, with the cursor below it.
+    expect(surroundLines("a\n", 2, 2)).toEqual({ text: "a\n---\n", start: 6, end: 6 });
+    expect(surroundLines("", 0, 0)).toEqual({ text: "---\n", start: 4, end: 4 });
   });
 
   it("never renders raw HTML", () => {

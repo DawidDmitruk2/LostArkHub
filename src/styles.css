@@ -941,6 +941,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .tldr__body .md-h2 { font-size: 1.25rem; }
 .tldr__body .md-h3 { font-size: 1.1rem; }
 .tldr__body .md-sub { font-size: 0.8rem; line-height: 1.45; color: var(--muted); }
+.tldr__body .md-rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid var(--border-strong); }
 .tldr__body strong { color: var(--text); }
 .tldr__body .bullets li { color: #c9cede; }
 .tldr__preview { min-height: 420px; padding: 18px 20px; border-radius: var(--radius); border: 1px dashed var(--border-strong); }
