@@ -9,6 +9,7 @@ import {
   linkSelection,
   prefixLines,
   renderMarkdown,
+  SUBTEXT_PREFIX,
   wrapSelection,
   type Edit,
 } from "../lib/markdown";
@@ -177,13 +178,14 @@ function Thumbs(props: { images: NoteImage[]; onOpen: (i: number) => void; tools
 
 /* ---------- Editor ---------- */
 
-type FormatId = "bold" | "italic" | "bigger" | "heading" | "dots" | "indent";
+type FormatId = "bold" | "italic" | "bigger" | "heading" | "subtext" | "dots" | "indent";
 
 const FORMATS: { id: FormatId; label: string; title: string; icon: ReactNode }[] = [
   { id: "bold", label: "Bold", title: "Make the selected text bold (Ctrl+B)", icon: <strong>B</strong> },
   { id: "italic", label: "Italic", title: "Make the selected text italic (Ctrl+I)", icon: <em>I</em> },
   { id: "bigger", label: "Bigger", title: "Make the selected text bigger", icon: <span className="fmtbtn__big">A</span> },
   { id: "heading", label: "Heading", title: "Turn the selected lines into a heading", icon: "H" },
+  { id: "subtext", label: "Subtext", title: "Turn the selected lines into small, muted text (-# at the start of a line)", icon: <small>a</small> },
   { id: "dots", label: "Dots", title: "Turn the selected lines into a dot list", icon: Icon.dots },
   { id: "indent", label: "Indent", title: "Nest the selected dots one level deeper (Tab; Shift+Tab to undo)", icon: Icon.indent },
 ];
@@ -218,6 +220,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
     italic,
     bigger: () => apply((t, a, b) => wrapSelection(t, a, b, "++", "bigger text")),
     heading: () => apply((t, a, b) => prefixLines(t, a, b, "## ", HEADING_PREFIX)),
+    subtext: () => apply((t, a, b) => prefixLines(t, a, b, "-# ", SUBTEXT_PREFIX)),
     dots: () => apply((t, a, b) => prefixLines(t, a, b, "- ", BULLET_PREFIX)),
     indent: () => apply((t, a, b) => indentLines(t, a, b)),
   };
@@ -304,10 +307,22 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
       onDrop={onDrop}
       onSubmit={(e) => {
         e.preventDefault();
+        // First press shows the preview, the second one publishes.
+        if (!preview) return setPreview(true);
         props.onSave({ ...props.note, title: title.trim(), body, updatedAt: new Date().toISOString(), images: images.length ? images : undefined });
       }}
     >
-      <input className="tldr__titleinput" autoFocus value={title} maxLength={120} placeholder="Title" onChange={(e) => setTitle(e.target.value)} aria-label="Title" />
+      <input
+        className="tldr__titleinput"
+        autoFocus
+        value={title}
+        maxLength={120}
+        placeholder="Title"
+        onChange={(e) => setTitle(e.target.value)}
+        // Enter in the title must never publish by accident.
+        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+        aria-label="Title"
+      />
       <div className="minitabs fmtbar__mode" role="tablist">
         <button type="button" role="tab" aria-selected={!preview} onClick={() => setPreview(false)}>
           Write
@@ -367,7 +382,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
             className="notepad notepad--editor"
             value={body}
             maxLength={10_000}
-            placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above"}
+            placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above\n\n# Big heading\n-# small subtext"}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={onKey}
             onPaste={onPaste}
@@ -416,8 +431,14 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
       {uploadError && <p className="roster__error small">{uploadError}</p>}
 
       <div className="addform__buttons">
-        <button className="btn" type="submit" disabled={props.saving || uploading > 0 || (!title.trim() && !body.trim() && !images.length)}>
-          {props.saving ? "Saving…" : "Save"}
+        <button
+          className="btn"
+          type="submit"
+          // A double click on Preview must not go straight through to Publish.
+          onClick={(e) => e.detail > 1 && e.preventDefault()}
+          disabled={props.saving || uploading > 0 || (!title.trim() && !body.trim() && !images.length)}
+        >
+          {props.saving ? "Publishing…" : preview ? "Publish" : "Preview"}
         </button>
         <button className="btn btn--ghost" type="button" onClick={props.onCancel}>
           Cancel

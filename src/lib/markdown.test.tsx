@@ -1,13 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BULLET_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, renderMarkdown, wrapSelection } from "./markdown";
+import { BULLET_PREFIX, imageLinks, indentLines, linkSelection, prefixLines, renderMarkdown, SUBTEXT_PREFIX, wrapSelection } from "./markdown";
 
 const html = (s: string, onImage?: (id: string) => void) => renderToStaticMarkup(<>{renderMarkdown(s, { onImage })}</>);
 
 describe("note formatting", () => {
   it("renders headings, dot lists, bold, italic and links", () => {
     expect(html("## Gold\n- **Serca** first\n• *then* https://maxroll.gg/x\n\nDone.\nBye")).toBe(
-      '<h3>Gold</h3><ul class="bullets"><li><strong>Serca</strong> first</li><li><em>then</em> ' +
+      '<h3 class="md-h2">Gold</h3><ul class="bullets"><li><strong>Serca</strong> first</li><li><em>then</em> ' +
         '<a href="https://maxroll.gg/x" target="_blank" rel="noopener noreferrer nofollow">https://maxroll.gg/x</a></li></ul>' +
         "<p>Done.<br/>Bye</p>",
     );
@@ -16,6 +16,19 @@ describe("note formatting", () => {
   it("renders bigger text", () => {
     expect(html("a ++big **bold**++ b")).toBe('<p>a <span class="md-big">big <strong>bold</strong></span> b</p>');
     expect(wrapSelection("make big", 5, 8, "++", "x").text).toBe("make ++big++");
+  });
+
+  it("sizes headings by the number of #", () => {
+    expect(html("# A\n## B\n### C")).toBe('<h3 class="md-h1">A</h3><h3 class="md-h2">B</h3><h3 class="md-h3">C</h3>');
+  });
+
+  it("renders -# lines as subtext, like Discord", () => {
+    expect(html("Text\n-# small **one**\n-# two\n- dot")).toBe(
+      '<p>Text</p><p class="md-sub">small <strong>one</strong><br/>two</p><ul class="bullets"><li>dot</li></ul>',
+    );
+    expect(html("-#tag")).toBe("<p>-#tag</p>");
+    expect(prefixLines("one", 0, 3, "-# ", SUBTEXT_PREFIX).text).toBe("-# one");
+    expect(prefixLines("-# one", 0, 6, "-# ", SUBTEXT_PREFIX).text).toBe("one");
   });
 
   it("never renders raw HTML", () => {

@@ -3,7 +3,8 @@ import { linkify } from "./linkify";
 
 /**
  * A tiny, safe subset of Markdown for notes, rendered straight to React elements (no HTML strings):
- *   ## Heading
+ *   # Heading  ## Smaller  ### Smallest
+ *   -# subtext               small muted line, like Discord
  *   - item / • item          dot list; indent by 2 spaces (or a tab) to nest, like Discord
  *   **bold**  *italic*  ++bigger text++
  *   [text](https://…)        link       [text](img:<id>)   opens one of the note's images
@@ -65,7 +66,8 @@ function inline(text: string, key: string, opts: RenderOptions): ReactNode[] {
 }
 
 const BULLET_RE = /^\s*[-*•]\s+/;
-const HEADING_RE = /^#{1,3}\s+/;
+const HEADING_RE = /^(#{1,3})\s+/;
+const SUBTEXT_RE = /^\s*-#\s+/;
 
 /** Indent level of a dot line: every 2 spaces (or a tab) is one level. */
 const levelOf = (line: string) => Math.floor((/^[ \t]*/.exec(line)?.[0] ?? "").replace(/\t/g, "  ").length / 2);
@@ -109,16 +111,23 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
   const blocks: ReactNode[] = [];
   let para: string[] = [];
   let list: string[] = [];
+  let sub: string[] = [];
 
-  const flushPara = () => {
-    if (!para.length) return;
+  const pushLines = (ls: string[], className?: string) => {
     const k = `p${blocks.length}`;
     blocks.push(
-      <p key={k}>
-        {para.flatMap((l, i) => (i ? [<br key={`${k}-br${i}`} />, ...inline(l, `${k}-${i}`, opts)] : inline(l, `${k}-${i}`, opts)))}
+      <p key={k} className={className}>
+        {ls.flatMap((l, i) => (i ? [<br key={`${k}-br${i}`} />, ...inline(l, `${k}-${i}`, opts)] : inline(l, `${k}-${i}`, opts)))}
       </p>,
     );
+  };
+  const flushPara = () => {
+    if (para.length) pushLines(para);
     para = [];
+  };
+  const flushSub = () => {
+    if (sub.length) pushLines(sub, "md-sub");
+    sub = [];
   };
   const flushList = () => {
     if (!list.length) return;
@@ -127,14 +136,26 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
   };
 
   for (const line of lines) {
+    const heading = HEADING_RE.exec(line);
+    if (SUBTEXT_RE.test(line)) {
+      flushPara();
+      flushList();
+      sub.push(line.replace(SUBTEXT_RE, ""));
+      continue;
+    }
+    flushSub();
     if (BULLET_RE.test(line)) {
       flushPara();
       list.push(line);
-    } else if (HEADING_RE.test(line)) {
+    } else if (heading) {
       flushPara();
       flushList();
       const k = `h${blocks.length}`;
-      blocks.push(<h3 key={k}>{inline(line.replace(HEADING_RE, ""), k, opts)}</h3>);
+      blocks.push(
+        <h3 key={k} className={`md-h${heading[1].length}`}>
+          {inline(line.slice(heading[0].length), k, opts)}
+        </h3>,
+      );
     } else if (!line.trim()) {
       flushPara();
       flushList();
@@ -145,6 +166,7 @@ export function renderMarkdown(src: string, opts: RenderOptions = {}): ReactNode
   }
   flushPara();
   flushList();
+  flushSub();
   return blocks;
 }
 
@@ -217,3 +239,4 @@ export const imageLinks = (text: string) => [...text.matchAll(/\]\(img:([\w-]+)\
 
 export const BULLET_PREFIX = BULLET_RE;
 export const HEADING_PREFIX = HEADING_RE;
+export const SUBTEXT_PREFIX = SUBTEXT_RE;
