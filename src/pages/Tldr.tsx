@@ -22,6 +22,8 @@ interface Note {
   id: string;
   title: string;
   body: string;
+  /** Missing on notes last saved before publish dates were kept. */
+  publishedAt?: string;
   updatedAt: string;
   images?: NoteImage[];
 }
@@ -317,7 +319,10 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
         e.preventDefault();
         // First press shows the preview, the second one publishes.
         if (!preview) return setPreview(true);
-        props.onSave({ ...props.note, title: title.trim(), body, updatedAt: new Date().toISOString(), images: images.length ? images : undefined });
+        const now = new Date().toISOString();
+        // A new note has no dates yet. An older note without a publish date keeps its last known date as one.
+        const publishedAt = props.note.publishedAt ?? (props.note.updatedAt || now);
+        props.onSave({ ...props.note, title: title.trim(), body, publishedAt, updatedAt: now, images: images.length ? images : undefined });
       }}
     >
       <input
@@ -484,6 +489,19 @@ function ShareButton({ id }: { id: string }) {
   );
 }
 
+/** "Published Dec 4, 2026 · Edited Dec 19, 2026"; the second part only once the note has been edited. */
+export function NoteDates({ note }: { note: Pick<Note, "publishedAt" | "updatedAt"> }) {
+  const published = note.publishedAt ?? note.updatedAt;
+  if (!published) return null;
+  const date = (iso: string) => <time dateTime={iso}>{dateFmt.format(new Date(iso))}</time>;
+  return (
+    <p className="muted small">
+      Published {date(published)}
+      {note.updatedAt && note.updatedAt !== published && <> · Edited {date(note.updatedAt)}</>}
+    </p>
+  );
+}
+
 function NoteCard(props: {
   note: Note;
   canEdit: boolean;
@@ -523,9 +541,7 @@ function NoteCard(props: {
       <header className="tldr__head">
         <div className="tldr__headtext">
           {n.title && <h2 className="tldr__title">{n.title}</h2>}
-          <time className="muted small" dateTime={n.updatedAt}>
-            {n.updatedAt ? dateFmt.format(new Date(n.updatedAt)) : ""}
-          </time>
+          <NoteDates note={n} />
         </div>
         <div className="notetools" role="group" aria-label="Note actions">
           <ShareButton id={n.id} />

@@ -102,7 +102,7 @@ describe("TL;DR API", () => {
   const owner = user("o1", { email: "Owner@Example.com" });
   const other = user("x9");
   const unverified = user("u5", { email: "owner@example.com", emailVerified: false });
-  const notes = [{ id: "n1", title: "Gold", body: "Run Serca https://example.com", updatedAt: "" }];
+  const notes = [{ id: "n1", title: "Gold", body: "Run Serca https://example.com", publishedAt: "2026-12-04T12:00:00.000Z", updatedAt: "" }];
 
   it("anyone can read; only verified ADMIN_EMAILS can write", async () => {
     const { env } = await setup([owner, other, unverified], { ADMIN_EMAILS: "owner@example.com, someone@else.com" });

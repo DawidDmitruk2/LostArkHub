@@ -41,6 +41,9 @@ export interface TldrNote {
   id: string;
   title: string;
   body: string;
+  /** Missing on notes last saved before publish dates were kept. */
+  publishedAt?: string;
+  /** Last edit; the same as publishedAt until the note is edited. */
   updatedAt: string;
   images?: TldrImage[];
 }
@@ -159,7 +162,7 @@ function cleanNotes(input: unknown, now: string): TldrNote[] | null {
   const out: TldrNote[] = [];
   for (const n of input) {
     if (!n || typeof n !== "object") return null;
-    const { id, title, body, updatedAt, images } = n as Record<string, unknown>;
+    const { id, title, body, publishedAt, updatedAt, images } = n as Record<string, unknown>;
     if (typeof id !== "string" || !id || id.length > 64) return null;
     if (typeof title !== "string" || title.length > 120) return null;
     if (typeof body !== "string" || body.length > 10_000) return null;
@@ -170,6 +173,7 @@ function cleanNotes(input: unknown, now: string): TldrNote[] | null {
       id,
       title: title.trim(),
       body,
+      ...(typeof publishedAt === "string" && !Number.isNaN(Date.parse(publishedAt)) ? { publishedAt } : {}),
       updatedAt: typeof updatedAt === "string" && updatedAt ? updatedAt : now,
       ...(imgs.length ? { images: imgs.map((i) => ({ id: i })) } : {}),
     });
