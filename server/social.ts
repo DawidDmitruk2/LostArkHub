@@ -151,7 +151,7 @@ export async function handleFriends(req: Request, env: Env, deps: { newId?: () =
 }
 
 const MAX_NOTES = 100;
-export const MAX_IMAGES_PER_NOTE = 30;
+export const MAX_IMAGES_PER_NOTE = 50;
 export const MAX_IMAGE_BYTES = 1_500_000;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 const IMAGE_ID = /^[0-9a-f]{32}$/;
@@ -165,7 +165,7 @@ function cleanNotes(input: unknown, now: string): TldrNote[] | null {
     const { id, title, body, publishedAt, updatedAt, images } = n as Record<string, unknown>;
     if (typeof id !== "string" || !id || id.length > 64) return null;
     if (typeof title !== "string" || title.length > 120) return null;
-    if (typeof body !== "string" || body.length > 10_000) return null;
+    if (typeof body !== "string" || body.length > 20_000) return null;
     if (images !== undefined && (!Array.isArray(images) || images.length > MAX_IMAGES_PER_NOTE)) return null;
     const imgs = ((images as unknown[] | undefined) ?? []).map((i) => (i as { id?: unknown })?.id);
     if (!imgs.every((i): i is string => typeof i === "string" && IMAGE_ID.test(i))) return null;

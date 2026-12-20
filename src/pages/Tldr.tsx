@@ -38,7 +38,7 @@ interface TldrResponse {
   canEdit: boolean;
 }
 
-const MAX_IMAGES = 30;
+const MAX_IMAGES = 50;
 const MAX_UPLOAD_BYTES = 1_500_000;
 const imageUrl = (id: string) => `/api/tldr/images/${id}`;
 
@@ -432,7 +432,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
           hidden={preview}
           className="notepad notepad--editor"
           value={body}
-          maxLength={10_000}
+          maxLength={20_000}
           placeholder={"Write your notes, select text, then use the buttons on the side to format it.\n\n- Dots make a list\n  - two spaces (or Tab) nest a dot under the one above\n\n# Big heading\n-# small subtext\n:: centered text\n--- horizontal line (alone on its line)"}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={onKey}

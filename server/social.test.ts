@@ -123,6 +123,16 @@ describe("TL;DR API", () => {
     expect((await (await handleMe(req("/api/auth/me", other), env)).json()).user.admin).toBe(false);
   });
 
+  it("allows notes up to 20,000 characters and 50 images", async () => {
+    const { env } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
+    const images = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i.toString(16).padStart(32, "0") }));
+    const put = (note: object) =>
+      handleTldr(req("/api/tldr", owner, { method: "PUT", body: JSON.stringify({ notes: [{ id: "n1", title: "Long", ...note }] }) }), env);
+    expect((await put({ body: "a".repeat(20_000), images: images(50) })).status).toBe(200);
+    expect((await put({ body: "a".repeat(20_001) })).status).toBe(400);
+    expect((await put({ body: "", images: images(51) })).status).toBe(400);
+  });
+
   it("validates the notes", async () => {
     const { env } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
     const put = (body: unknown) => handleTldr(req("/api/tldr", owner, { method: "PUT", body: JSON.stringify(body) }), env);
