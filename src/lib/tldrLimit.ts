@@ -9,7 +9,7 @@ export const TLDR_WARN_AT = 0.85;
 export const tldrBytes = (notes: unknown[]): number => new TextEncoder().encode(JSON.stringify({ notes })).length;
 
 /** Images are stored one by one, outside the notes. GIFs can't be shrunk before upload (that would stop the animation), so they get more room. */
-export const MAX_IMAGE_BYTES = 1_500_000;
+export const MAX_IMAGE_BYTES = 5_000_000;
 export const MAX_GIF_BYTES = 8_000_000;
 export const maxImageBytes = (type: string) => (type === "image/gif" ? MAX_GIF_BYTES : MAX_IMAGE_BYTES);
 export const imageLimitText = (type: string) => `max ${maxImageBytes(type) / 1_000_000} MB${type === "image/gif" ? " for a GIF" : ""}`;
