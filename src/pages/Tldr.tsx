@@ -47,8 +47,40 @@ const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numer
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
 
 /** Shrink big photos/screenshots before upload (max 1920px, WebP). GIFs are sent as they are to keep animation. */
+/**
+ * Whether drawing on a canvas gives back the real pixels. Anti-fingerprinting protection (Brave's "Block fingerprinting",
+ * Firefox's resistFingerprinting, canvas-blocker extensions) can swap them for noise, and a shrunk image then comes out
+ * as coloured stripes. Checked once with a few known colours; small changes (Brave's default "farbling") are fine.
+ */
+let canvasOk: boolean | undefined;
+function canvasReadsBack(): boolean {
+  if (canvasOk !== undefined) return canvasOk;
+  try {
+    const c = document.createElement("canvas");
+    c.width = c.height = 4;
+    const ctx = c.getContext("2d")!;
+    const colors = [[200, 40, 90], [20, 180, 60], [60, 90, 230], [250, 250, 250]];
+    colors.forEach(([r, g, b], i) => {
+      ctx.fillStyle = `rgb(${r} ${g} ${b})`;
+      ctx.fillRect(i, 0, 1, 4);
+    });
+    const px = ctx.getImageData(0, 0, 4, 4).data;
+    canvasOk = colors.every(([r, g, b], i) =>
+      [0, 1, 2, 3].every((y) => {
+        const o = (y * 4 + i) * 4;
+        return Math.abs(px[o] - r) <= 3 && Math.abs(px[o + 1] - g) <= 3 && Math.abs(px[o + 2] - b) <= 3 && px[o + 3] >= 252;
+      }),
+    );
+  } catch {
+    canvasOk = false;
+  }
+  return canvasOk;
+}
+
 async function prepareImage(file: File): Promise<Blob> {
   if (file.type === "image/gif" || typeof createImageBitmap === "undefined") return file;
+  // Can't shrink it here without getting noise: send it as it is (uploadImage stops it if it's too big).
+  if (!canvasReadsBack()) return file;
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
   if (scale === 1 && file.size <= 600_000) return file;
@@ -58,7 +90,8 @@ async function prepareImage(file: File): Promise<Blob> {
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   for (const q of [0.88, 0.75, 0.6]) {
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", q));
-    if (blob && blob.size <= MAX_UPLOAD_BYTES) return blob;
+    // Screenshots with flat colours can come out bigger as WebP: then keep the original if it fits.
+    if (blob && blob.size <= MAX_UPLOAD_BYTES) return blob.size > file.size && file.size <= MAX_UPLOAD_BYTES ? file : blob;
   }
   return file;
 }
@@ -66,7 +99,12 @@ async function prepareImage(file: File): Promise<Blob> {
 /** Upload one image. */
 async function uploadImage(file: File): Promise<NoteImage> {
   const blob = await prepareImage(file);
-  if (blob.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is too large (max 1.5 MB)`);
+  if (blob.size > MAX_UPLOAD_BYTES)
+    throw new Error(
+      canvasReadsBack()
+        ? `${file.name} is too large (max 1.5 MB)`
+        : `${file.name} is too large (max 1.5 MB). Your browser's fingerprinting protection stops the site from shrinking it: allow it for this site, or shrink the image first.`,
+    );
   const res = await fetch("/api/tldr/images", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type || file.type }, body: blob });
   const out = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
   if (!res.ok || !out?.id) throw new Error(out?.error ?? `Upload failed (${res.status})`);
