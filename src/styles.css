@@ -573,6 +573,11 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 
 .roster { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .roster__error { color: var(--red); font-size: 0.9rem; }
+/* TL;DR notes close to their size limit (owner only). */
+.tldr__space { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; font-size: 0.88rem; border: 1px solid; }
+.tldr__space--warn { color: #f0b46a; border-color: rgb(217 115 13 / 0.45); background: rgb(217 115 13 / 0.1); }
+.tldr__space--full { color: var(--red); border-color: rgb(255 112 112 / 0.45); background: rgb(255 112 112 / 0.08); }
+.tldr__note--edit .tldr__space { margin: 0; }
 /* One character per row; columns line up: checkbox, name, class, item level, combat power, status. */
 .roster__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 420px; overflow-y: auto; }
 .roster__list label {

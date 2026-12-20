@@ -17,6 +17,7 @@ import {
   type Edit,
 } from "../lib/markdown";
 import { clearDraft, draftsToOpen, loadDrafts, saveDraft } from "../lib/noteDrafts";
+import { tldrBytes, tldrSpaceWarning } from "../lib/tldrLimit";
 
 interface NoteImage {
   id: string;
@@ -217,7 +218,16 @@ const FORMATS: { id: FormatId; label: string; title: string; icon: ReactNode }[]
   { id: "indent", label: "Indent", title: "Nest the selected dots one level deeper (Tab; Shift+Tab to undo)", icon: Icon.indent },
 ];
 
-function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: () => void; saving: boolean }) {
+/** Shown to the owner when the notes are close to (or over) the room they have, see lib/tldrLimit.ts. */
+function SpaceWarning({ level, text }: { level: "warn" | "full"; text: string }) {
+  return (
+    <p className={`tldr__space tldr__space--${level}`} role={level === "full" ? "alert" : "status"}>
+      {text}
+    </p>
+  );
+}
+
+function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: () => void; saving: boolean; sizeWith: (n: Note) => number }) {
   const { note } = props;
   // Carry on from the unpublished draft if there is one.
   const [start] = useState(() => loadDrafts()[note.id] ?? { title: note.title, body: note.body, images: note.images ?? [], preview: false });
@@ -341,6 +351,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
   };
 
   const linked = new Set(imageLinks(body));
+  const space = tldrSpaceWarning(props.sizeWith({ ...note, title: title.trim(), body, images: images.length ? images : undefined }));
   const openLinked = (id: string) => {
     const i = images.findIndex((x) => x.id === id);
     if (i >= 0) setViewing(i);
@@ -479,6 +490,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
         </div>
       )}
       {uploadError && <p className="roster__error small">{uploadError}</p>}
+      {space && <SpaceWarning {...space} />}
 
       <div className="addform__buttons">
         <button
@@ -486,7 +498,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
           type="submit"
           // A double click on Preview must not go straight through to Publish.
           onClick={(e) => e.detail > 1 && e.preventDefault()}
-          disabled={props.saving || uploading > 0 || (!title.trim() && !body.trim() && !images.length)}
+          disabled={props.saving || uploading > 0 || (!title.trim() && !body.trim() && !images.length) || (preview && space?.level === "full")}
         >
           {props.saving ? "Publishing…" : preview ? "Publish" : "Preview"}
         </button>
@@ -663,6 +675,9 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
 
   const notes = data?.notes ?? [];
   const canEdit = !!data?.canEdit;
+  // Size of the save if this note were published now (new notes go first, edited ones keep their place).
+  const sizeWith = (n: Note) => tldrBytes(notes.some((x) => x.id === n.id) ? notes.map((x) => (x.id === n.id ? n : x)) : [n, ...notes]);
+  const space = canEdit && !draft && !editing ? tldrSpaceWarning(tldrBytes(notes)) : null;
   const move = (i: number, d: number) => {
     const next = [...notes];
     const [n] = next.splice(i, 1);
@@ -686,17 +701,18 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
       {!data && !error && <p className="empty">Loading…</p>}
       {data && notes.length === 0 && !draft && <p className="empty">Nothing here yet.</p>}
 
+      {space && <SpaceWarning {...space} />}
       {canEdit && !draft && (
         <button className="addbtn" onClick={() => setDraft(newNote(uid()))}>
           + Add note
         </button>
       )}
-      {draft && <NoteEditor note={draft} saving={saving} onCancel={() => setDraft(null)} onSave={(n) => void save([n, ...notes], n.id)} />}
+      {draft && <NoteEditor note={draft} saving={saving} sizeWith={sizeWith} onCancel={() => setDraft(null)} onSave={(n) => void save([n, ...notes], n.id)} />}
 
       <div className="tldr">
         {notes.map((n, i) =>
           editing === n.id ? (
-            <NoteEditor key={n.id} note={n} saving={saving} onCancel={() => setEditing(null)} onSave={(next) => void save(notes.map((x) => (x.id === n.id ? next : x)), n.id)} />
+            <NoteEditor key={n.id} note={n} saving={saving} sizeWith={sizeWith} onCancel={() => setEditing(null)} onSave={(next) => void save(notes.map((x) => (x.id === n.id ? next : x)), n.id)} />
           ) : (
             <NoteCard
               key={n.id}

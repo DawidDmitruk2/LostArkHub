@@ -15,6 +15,7 @@
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
 import { readAutoTldrs } from "./autoTldr.ts";
 import type { GoogleUser } from "./google";
+import { MAX_TLDR_BYTES } from "../src/lib/tldrLimit.ts";
 
 export const MAX_FRIENDS = 50;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -155,7 +156,6 @@ export const MAX_IMAGES_PER_NOTE = 50;
 export const MAX_IMAGE_BYTES = 1_500_000;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 const IMAGE_ID = /^[0-9a-f]{32}$/;
-const MAX_TLDR_BYTES = 128 * 1024;
 
 function cleanNotes(input: unknown, now: string): TldrNote[] | null {
   if (!Array.isArray(input) || input.length > MAX_NOTES) return null;
