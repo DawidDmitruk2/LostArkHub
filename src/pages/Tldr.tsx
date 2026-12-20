@@ -632,6 +632,9 @@ const newNote = (id: string): Note => ({ id, title: "", body: "", updatedAt: "" 
 
 const noteName = (n: Note) => n.title.trim() || "Untitled note";
 
+/** Which way the notes move on a switch: to an older note ("prev") they come in from the left, to a newer one from the right. */
+type Slide = "prev" | "next" | null;
+
 /** Which note is shown, and its neighbours. Notes are newest first, so "previous" is the older one (next in the list). */
 export function noteSlots<T extends { id: string }>(notes: T[], currentId: string | null) {
   const found = notes.findIndex((n) => n.id === currentId);
@@ -640,14 +643,17 @@ export function noteSlots<T extends { id: string }>(notes: T[], currentId: strin
 }
 
 /** ← [previous] [current] [next] →: switches between notes, one note shown at a time. */
-function NoteSwitcher({ prev, current, next, onPick }: { prev?: Note; current: Note; next?: Note; onPick: (id: string) => void }) {
+function NoteSwitcher(props: { prev?: Note; current: Note; next?: Note; onPick: (id: string) => void; slide: Slide }) {
+  const { prev, current, next, onPick } = props;
+  // Keyed by the note shown, so the pills slide in again (from the side they come from) on every switch.
+  const anim = props.slide ? `is-slide-${props.slide}` : "";
   const pill = (n: Note | undefined, label: string) =>
     n ? (
-      <button type="button" className="noteswitch__pill" onClick={() => onPick(n.id)} title={`${label}: ${noteName(n)}`}>
+      <button key={`${label}:${current.id}`} type="button" className={`noteswitch__pill ${anim}`} onClick={() => onPick(n.id)} title={`${label}: ${noteName(n)}`}>
         {noteName(n)}
       </button>
     ) : (
-      <span className="noteswitch__pill noteswitch__pill--empty" aria-hidden="true" />
+      <span key={`${label}:${current.id}`} className={`noteswitch__pill noteswitch__pill--empty ${anim}`} aria-hidden="true" />
     );
   return (
     <nav className="noteswitch" aria-label="Switch notes">
@@ -664,7 +670,7 @@ function NoteSwitcher({ prev, current, next, onPick }: { prev?: Note; current: N
         </svg>
       </button>
       {pill(prev, "Previous note")}
-      <span className="noteswitch__pill noteswitch__pill--current" aria-current="true" title={noteName(current)}>
+      <span key={`current:${current.id}`} className={`noteswitch__pill noteswitch__pill--current ${anim}`} aria-current="true" title={noteName(current)}>
         {noteName(current)}
       </span>
       {pill(next, "Next note")}
@@ -687,6 +693,7 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [linkedId] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("note")));
   const [currentId, setCurrentId] = useState<string | null>(linkedId);
+  const [slide, setSlide] = useState<Slide>(null);
   /** Show another note; the address follows, so a reload or a copied link opens the same note. */
   const pick = (id: string) => {
     setCurrentId(id);
@@ -736,6 +743,12 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
   // An editor reopened from a draft brings its note into view.
   const slots = noteSlots(notes, editing ?? currentId);
   const { current: n, index: i } = slots; // the note shown and its place in the list
+  /** Switch with the slide animation; older notes sit further down the list. */
+  const go = (id: string) => {
+    const to = notes.findIndex((x) => x.id === id);
+    setSlide(to > i ? "prev" : to < i ? "next" : null);
+    pick(id);
+  };
   const move = (i: number, d: number) => {
     const next = [...notes];
     const [n] = next.splice(i, 1);
@@ -778,9 +791,10 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
         />
       )}
 
-      {n && notes.length > 1 && <NoteSwitcher prev={slots.prev} current={n} next={slots.next} onPick={pick} />}
+      {n && notes.length > 1 && <NoteSwitcher prev={slots.prev} current={n} next={slots.next} onPick={go} slide={slide} />}
 
-      <div className="tldr">
+      {/* Keyed by the note, so each switch plays the slide-in again. */}
+      <div className={`tldr ${slide ? `is-slide-${slide}` : ""}`} key={n?.id}>
         {n &&
           (editing === n.id ? (
             <NoteEditor key={n.id} note={n} saving={saving} sizeWith={sizeWith} onCancel={() => setEditing(null)} onSave={(next) => void save(notes.map((x) => (x.id === n.id ? next : x)), n.id)} />
@@ -789,7 +803,8 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
               key={n.id}
               note={n}
               canEdit={canEdit}
-              linked={n.id === linkedId}
+              // Only on arrival from a shared link, not when switching back to that note later.
+              linked={n.id === linkedId && !slide}
               first={i === 0}
               last={i === notes.length - 1}
               saving={saving}

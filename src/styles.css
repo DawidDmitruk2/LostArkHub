@@ -950,6 +950,16 @@ button.noteswitch__pill { cursor: pointer; }
   color: var(--gold-2); border-color: var(--gold); background: var(--gold-soft);
   box-shadow: 0 0 0 1px rgb(224 183 90 / 0.35), 0 0 14px rgb(224 183 90 / 0.45);
 }
+/* Switching notes: the note and the pills slide in from the side they come from (older from the left, newer from the right). */
+.tldr.is-slide-prev, .noteswitch__pill.is-slide-prev { animation: note-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.tldr.is-slide-next, .noteswitch__pill.is-slide-next { animation: note-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.noteswitch__pill.is-slide-prev, .noteswitch__pill.is-slide-next { animation-duration: 0.26s; }
+@keyframes note-in-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes note-in-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .tldr.is-slide-prev, .tldr.is-slide-next, .noteswitch__pill.is-slide-prev, .noteswitch__pill.is-slide-next { animation: note-fade 0.2s ease-out both; }
+}
+@keyframes note-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 560px) {
   .noteswitch { grid-template-columns: auto minmax(0, 1fr) auto; }
   .noteswitch__pill:not(.noteswitch__pill--current) { display: none; }
