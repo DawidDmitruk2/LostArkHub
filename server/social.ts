@@ -15,7 +15,7 @@
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
 import { readAutoTldrs } from "./autoTldr.ts";
 import type { GoogleUser } from "./google";
-import { MAX_TLDR_BYTES } from "../src/lib/tldrLimit.ts";
+import { imageLimitText, MAX_TLDR_BYTES, maxImageBytes } from "../src/lib/tldrLimit.ts";
 
 export const MAX_FRIENDS = 50;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -153,7 +153,6 @@ export async function handleFriends(req: Request, env: Env, deps: { newId?: () =
 
 const MAX_NOTES = 100;
 export const MAX_IMAGES_PER_NOTE = 50;
-export const MAX_IMAGE_BYTES = 1_500_000;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 const IMAGE_ID = /^[0-9a-f]{32}$/;
 
@@ -261,7 +260,9 @@ export async function handleTldrImage(req: Request, env: Env, deps: { newId?: ()
     if (!IMAGE_TYPES.has(type)) return json({ error: "Use a PNG, JPEG, WebP or GIF image" }, 415);
     const bytes = new Uint8Array(await req.arrayBuffer());
     if (bytes.length === 0) return json({ error: "Empty image" }, 400);
-    if (bytes.length > MAX_IMAGE_BYTES) return json({ error: "Image is too large (max 1.5 MB)" }, 413);
+    if (bytes.length > maxImageBytes(type)) return json({ error: `Image is too large (${imageLimitText(type)})` }, 413);
+    // The bigger GIF allowance is only for real GIFs.
+    if (type === "image/gif" && String.fromCharCode(...bytes.subarray(0, 4)) !== "GIF8") return json({ error: "That file isn't a GIF" }, 415);
     const newId = (deps.newId ?? randomId)().slice(0, 32);
     await env.LAH_KV.put(`tldrimg:${newId}`, JSON.stringify({ type, data: toBase64(bytes) }));
     return json({ id: newId, url: `/api/tldr/images/${newId}` }, 201);

@@ -17,7 +17,7 @@ import {
   type Edit,
 } from "../lib/markdown";
 import { clearDraft, draftsToOpen, loadDrafts, saveDraft } from "../lib/noteDrafts";
-import { tldrBytes, tldrSpaceWarning } from "../lib/tldrLimit";
+import { imageLimitText, MAX_IMAGE_BYTES, maxImageBytes, tldrBytes, tldrSpaceWarning } from "../lib/tldrLimit";
 
 interface NoteImage {
   id: string;
@@ -40,7 +40,6 @@ interface TldrResponse {
 }
 
 const MAX_IMAGES = 50;
-const MAX_UPLOAD_BYTES = 1_500_000;
 const imageUrl = (id: string) => `/api/tldr/images/${id}`;
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -91,7 +90,7 @@ async function prepareImage(file: File): Promise<Blob> {
   for (const q of [0.88, 0.75, 0.6]) {
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", q));
     // Screenshots with flat colours can come out bigger as WebP: then keep the original if it fits.
-    if (blob && blob.size <= MAX_UPLOAD_BYTES) return blob.size > file.size && file.size <= MAX_UPLOAD_BYTES ? file : blob;
+    if (blob && blob.size <= MAX_IMAGE_BYTES) return blob.size > file.size && file.size <= MAX_IMAGE_BYTES ? file : blob;
   }
   return file;
 }
@@ -99,11 +98,12 @@ async function prepareImage(file: File): Promise<Blob> {
 /** Upload one image. */
 async function uploadImage(file: File): Promise<NoteImage> {
   const blob = await prepareImage(file);
-  if (blob.size > MAX_UPLOAD_BYTES)
+  const type = blob.type || file.type;
+  if (blob.size > maxImageBytes(type))
     throw new Error(
-      canvasReadsBack()
-        ? `${file.name} is too large (max 1.5 MB)`
-        : `${file.name} is too large (max 1.5 MB). Your browser's fingerprinting protection stops the site from shrinking it: allow it for this site, or shrink the image first.`,
+      type === "image/gif" || canvasReadsBack()
+        ? `${file.name} is too large (${imageLimitText(type)})`
+        : `${file.name} is too large (${imageLimitText(type)}). Your browser's fingerprinting protection stops the site from shrinking it: allow it for this site, or shrink the image first.`,
     );
   const res = await fetch("/api/tldr/images", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type || file.type }, body: blob });
   const out = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;

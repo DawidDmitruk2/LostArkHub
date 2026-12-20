@@ -170,6 +170,16 @@ describe("TL;DR images", () => {
     expect((await handleTldrImage(req("/api/tldr/images/../tldr", null), env)).status).toBe(404);
   });
 
+  it("takes GIFs up to 8 MB and other images up to 1.5 MB", async () => {
+    const { env } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
+    const gif = (size: number) => Object.assign(new Uint8Array(size), { 0: 71, 1: 73, 2: 70, 3: 56 }); // "GIF8"
+    expect((await upload(owner, env, "image/gif", gif(8_000_000))).status).toBe(201);
+    expect((await upload(owner, env, "image/gif", gif(8_000_001))).status).toBe(413);
+    // The GIF allowance needs a real GIF, and other types keep 1.5 MB.
+    expect((await upload(owner, env, "image/gif", new Uint8Array(2_000_000))).status).toBe(415);
+    expect((await upload(owner, env, "image/png", Object.assign(new Uint8Array(1_500_001), png))).status).toBe(413);
+  });
+
   it("rejects images over the size limit", async () => {
     const { env } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
     expect((await upload(owner, env, "image/png", new Uint8Array(1_500_001))).status).toBe(413);
