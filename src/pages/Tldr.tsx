@@ -96,8 +96,9 @@ async function prepareImage(file: File): Promise<Blob> {
 }
 
 /** Upload one image. */
-async function uploadImage(file: File): Promise<NoteImage> {
+async function uploadImage(file: File, signal?: AbortSignal): Promise<NoteImage> {
   const blob = await prepareImage(file);
+  signal?.throwIfAborted();
   const type = blob.type || file.type;
   if (blob.size > maxImageBytes(type))
     throw new Error(
@@ -105,7 +106,7 @@ async function uploadImage(file: File): Promise<NoteImage> {
         ? `${file.name} is too large (${imageLimitText(type)})`
         : `${file.name} is too large (${imageLimitText(type)}). Your browser's fingerprinting protection stops the site from shrinking it: allow it for this site, or shrink the image first.`,
     );
-  const res = await fetch("/api/tldr/images", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type || file.type }, body: blob });
+  const res = await fetch("/api/tldr/images", { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type || file.type }, body: blob, signal });
   const out = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
   if (!res.ok || !out?.id) throw new Error(out?.error ?? `Upload failed (${res.status})`);
   return { id: out.id };
@@ -273,6 +274,15 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
   const [body, setBody] = useState(start.body);
   const [images, setImages] = useState<NoteImage[]>(start.images);
   const [uploading, setUploading] = useState(0);
+  /** Stops the uploads in progress and the ones still waiting; a new one is made for the next batch. */
+  const uploadStop = useRef<AbortController | null>(null);
+  // Leaving the editor stops what's still uploading.
+  useEffect(() => () => uploadStop.current?.abort(), []);
+  const stopUploads = () => {
+    uploadStop.current?.abort();
+    uploadStop.current = null;
+    setUploadError("Upload stopped.");
+  };
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [preview, setPreview] = useState(start.preview);
   const changed = title !== note.title || body !== note.body || images.map((i) => i.id).join() !== (note.images ?? []).map((i) => i.id).join();
@@ -326,13 +336,18 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
     const room = MAX_IMAGES - images.length;
     if (room <= 0) return setUploadError(`A note can have up to ${MAX_IMAGES} images.`);
     setUploadError(pics.length > room ? `Only the first ${room} image${room === 1 ? "" : "s"} were added (max ${MAX_IMAGES}).` : null);
-    setUploading((n) => n + Math.min(room, pics.length));
-    for (const f of pics.slice(0, room)) {
+    const batch = pics.slice(0, room);
+    setUploading((n) => n + batch.length);
+    // Batches added while others upload share one stop button.
+    if (!uploadStop.current) uploadStop.current = new AbortController();
+    const { signal } = uploadStop.current;
+    for (const f of batch) {
       try {
-        const img = await uploadImage(f);
-        setImages((cur) => [...cur, img]);
+        if (signal.aborted) continue; // stopped: skip what's left of this batch
+        const img = await uploadImage(f, signal);
+        if (!signal.aborted) setImages((cur) => [...cur, img]);
       } catch (e) {
-        setUploadError(e instanceof Error ? e.message : "Upload failed");
+        if (!signal.aborted) setUploadError(e instanceof Error ? e.message : "Upload failed");
       } finally {
         setUploading((n) => n - 1);
       }
@@ -521,8 +536,11 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
             )}
           />
           {uploading > 0 && (
-            <p className="small muted">
+            <p className="small muted tldr__uploading">
               Uploading {uploading} image{uploading === 1 ? "" : "s"}…
+              <button type="button" className="btn btn--ghost tldr__stop" onClick={stopUploads}>
+                Stop
+              </button>
             </p>
           )}
         </div>

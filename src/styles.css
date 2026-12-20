@@ -1096,6 +1096,8 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .thumb__tool--danger { flex: none; width: 24px; font-size: 0.95rem; }
 .thumb__tool--danger:hover { color: var(--red) !important; border-color: rgb(255 112 112 / 0.45) !important; }
 .tldr__images { display: flex; flex-direction: column; gap: 8px; }
+.tldr__uploading { display: flex; align-items: center; gap: 10px; }
+.tldr__stop { padding: 2px 12px; font-size: 0.82rem; }
 .fmtbar__sep { height: 1px; background: var(--border); margin: 4px 2px; }
 
 /* Full-size image viewer */
