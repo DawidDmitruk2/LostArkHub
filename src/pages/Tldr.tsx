@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, useAuth } from "../lib/auth";
 import {
@@ -642,43 +642,54 @@ export function noteSlots<T extends { id: string }>(notes: T[], currentId: strin
   return { current: notes[i] as T | undefined, prev: notes[i + 1] as T | undefined, next: notes[i - 1] as T | undefined, index: i };
 }
 
-/** ← [previous] [current] [next] →: switches between notes, one note shown at a time. */
-function NoteSwitcher(props: { prev?: Note; current: Note; next?: Note; onPick: (id: string) => void; slide: Slide }) {
-  const { prev, current, next, onPick } = props;
-  // Keyed by the note shown, so the pills slide in again (from the side they come from) on every switch.
-  const anim = props.slide ? `is-slide-${props.slide}` : "";
-  const pill = (n: Note | undefined, label: string) =>
-    n ? (
-      <button key={`${label}:${current.id}`} type="button" className={`noteswitch__pill ${anim}`} onClick={() => onPick(n.id)} title={`${label}: ${noteName(n)}`}>
-        {noteName(n)}
-      </button>
-    ) : (
-      <span key={`${label}:${current.id}`} className={`noteswitch__pill noteswitch__pill--empty ${anim}`} aria-hidden="true" />
-    );
+/**
+ * ← [previous] [current] [next] →: switches between notes, one note shown at a time.
+ * All pills sit on one strip (oldest on the left) and the strip slides, so on a switch the pills glide over one place
+ * and the new current one takes the middle and the glow. Only three pills fit in the window (one on phones).
+ */
+function NoteSwitcher({ notes, index, onPick }: { notes: Note[]; index: number; onPick: (id: string) => void }) {
+  const prev = notes[index + 1];
+  const next = notes[index - 1];
+  const strip = [...notes].reverse();
+  const at = notes.length - 1 - index; // the current note's place on the strip
+  const arrow = (to: Note | undefined, label: string, d: string) => (
+    <button type="button" className="noteswitch__arrow" onClick={() => to && onPick(to.id)} disabled={!to} aria-label={label} title={label}>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+        <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+  const empty = <span className="noteswitch__pill noteswitch__pill--empty" aria-hidden="true" />;
   return (
     <nav className="noteswitch" aria-label="Switch notes">
-      <button
-        type="button"
-        className="noteswitch__arrow"
-        onClick={() => prev && onPick(prev.id)}
-        disabled={!prev}
-        aria-label="Previous note"
-        title="Previous note"
-      >
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-          <path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      {pill(prev, "Previous note")}
-      <span key={`current:${current.id}`} className={`noteswitch__pill noteswitch__pill--current ${anim}`} aria-current="true" title={noteName(current)}>
-        {noteName(current)}
-      </span>
-      {pill(next, "Next note")}
-      <button type="button" className="noteswitch__arrow" onClick={() => next && onPick(next.id)} disabled={!next} aria-label="Next note" title="Next note">
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-          <path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+      {arrow(prev, "Previous note", "M12.5 4.5 7 10l5.5 5.5")}
+      <div className="noteswitch__view">
+        <div className="noteswitch__track" style={{ "--at": at } as CSSProperties}>
+          {empty}
+          {strip.map((x, k) => {
+            const off = k - at;
+            const current = off === 0;
+            const shown = Math.abs(off) <= 1;
+            return (
+              <button
+                key={x.id}
+                type="button"
+                className={`noteswitch__pill ${current ? "noteswitch__pill--current" : ""}`}
+                aria-current={current || undefined}
+                // Pills slid out of the window can't be reached by keyboard or screen readers.
+                aria-hidden={shown ? undefined : true}
+                tabIndex={shown && !current ? undefined : -1}
+                onClick={() => !current && onPick(x.id)}
+                title={current ? noteName(x) : `${off < 0 ? "Previous" : "Next"} note: ${noteName(x)}`}
+              >
+                {noteName(x)}
+              </button>
+            );
+          })}
+          {empty}
+        </div>
+      </div>
+      {arrow(next, "Next note", "M7.5 4.5 13 10l-5.5 5.5")}
     </nav>
   );
 }
@@ -791,7 +802,7 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
         />
       )}
 
-      {n && notes.length > 1 && <NoteSwitcher prev={slots.prev} current={n} next={slots.next} onPick={go} slide={slide} />}
+      {n && notes.length > 1 && <NoteSwitcher notes={notes} index={i} onPick={go} />}
 
       {/* Keyed by the note, so each switch plays the slide-in again. */}
       <div className={`tldr ${slide ? `is-slide-${slide}` : ""}`} key={n?.id}>

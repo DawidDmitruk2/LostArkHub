@@ -934,36 +934,42 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .notelink { color: var(--gold-2); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgb(224 183 90 / 0.35); cursor: pointer; }
 .notelink:hover { color: var(--gold); border-bottom-color: var(--gold); }
 .tldr { display: flex; flex-direction: column; gap: 12px; }
-/* ← [previous] [current] [next] → above the shown TL;DR note. */
-.noteswitch { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0 0 14px; }
+/* ← [previous] [current] [next] → above the shown TL;DR note. The pills sit on a strip that slides (see NoteSwitcher). */
+.noteswitch { --gap: 8px; --slots: 3; --mid: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--gap); margin: 0 0 14px; }
+/* Clips the strip to three pills; the padding leaves room for the current pill's glow. */
+.noteswitch__view { container-type: inline-size; overflow: hidden; padding: 14px 0; margin: -14px 0; }
+.noteswitch__track {
+  --slot: calc((100cqw - (var(--slots) - 1) * var(--gap)) / var(--slots));
+  display: flex; gap: var(--gap);
+  transform: translateX(calc((var(--at) + 1 - var(--mid)) * -1 * (var(--slot) + var(--gap))));
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.noteswitch__track > .noteswitch__pill { flex: 0 0 var(--slot); }
 .noteswitch__arrow, .noteswitch__pill {
   height: 38px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted);
-  font: inherit; font-size: 0.86rem; font-weight: 600; transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
+  font: inherit; font-size: 0.86rem; font-weight: 600; transition: border-color 0.3s, color 0.3s, background 0.3s, box-shadow 0.3s;
 }
 .noteswitch__arrow { width: 38px; display: grid; place-items: center; cursor: pointer; }
 .noteswitch__pill { min-width: 0; padding: 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 36px; }
-button.noteswitch__pill { cursor: pointer; }
-.noteswitch__arrow:hover:not(:disabled), button.noteswitch__pill:hover { border-color: rgb(224 183 90 / 0.55); color: var(--gold-2); background: var(--gold-soft); }
+button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
+.noteswitch__arrow:hover:not(:disabled), button.noteswitch__pill:not(.noteswitch__pill--current):hover { border-color: rgb(224 183 90 / 0.55); color: var(--gold-2); background: var(--gold-soft); }
 .noteswitch__arrow:disabled { opacity: 0.35; cursor: default; }
 .noteswitch__pill--empty { border-style: dashed; background: transparent; opacity: 0.4; }
 .noteswitch__pill--current {
-  color: var(--gold-2); border-color: var(--gold); background: var(--gold-soft);
+  cursor: default; color: var(--gold-2); border-color: var(--gold); background: var(--gold-soft);
   box-shadow: 0 0 0 1px rgb(224 183 90 / 0.35), 0 0 14px rgb(224 183 90 / 0.45);
 }
-/* Switching notes: the note and the pills slide in from the side they come from (older from the left, newer from the right). */
-.tldr.is-slide-prev, .noteswitch__pill.is-slide-prev { animation: note-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.tldr.is-slide-next, .noteswitch__pill.is-slide-next { animation: note-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.noteswitch__pill.is-slide-prev, .noteswitch__pill.is-slide-next { animation-duration: 0.26s; }
+@media (max-width: 560px) { .noteswitch { --slots: 1; --mid: 0; } }
+/* Switching notes: the note slides in from the side it comes from (older from the left, newer from the right). */
+.tldr.is-slide-prev { animation: note-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.tldr.is-slide-next { animation: note-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes note-in-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes note-in-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .tldr.is-slide-prev, .tldr.is-slide-next, .noteswitch__pill.is-slide-prev, .noteswitch__pill.is-slide-next { animation: note-fade 0.2s ease-out both; }
+  .tldr.is-slide-prev, .tldr.is-slide-next { animation: note-fade 0.2s ease-out both; }
+  .noteswitch__track, .noteswitch__pill { transition: none; }
 }
 @keyframes note-fade { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 560px) {
-  .noteswitch { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .noteswitch__pill:not(.noteswitch__pill--current) { display: none; }
-}
 .tldr__note { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .tldr__note--edit { gap: 12px; }
 .tldr__note { scroll-margin-top: 96px; }
