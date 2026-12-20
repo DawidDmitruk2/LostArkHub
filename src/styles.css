@@ -934,6 +934,26 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .notelink { color: var(--gold-2); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgb(224 183 90 / 0.35); cursor: pointer; }
 .notelink:hover { color: var(--gold); border-bottom-color: var(--gold); }
 .tldr { display: flex; flex-direction: column; gap: 12px; }
+/* ← [previous] [current] [next] → above the shown TL;DR note. */
+.noteswitch { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0 0 14px; }
+.noteswitch__arrow, .noteswitch__pill {
+  height: 38px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted);
+  font: inherit; font-size: 0.86rem; font-weight: 600; transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.noteswitch__arrow { width: 38px; display: grid; place-items: center; cursor: pointer; }
+.noteswitch__pill { min-width: 0; padding: 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 36px; }
+button.noteswitch__pill { cursor: pointer; }
+.noteswitch__arrow:hover:not(:disabled), button.noteswitch__pill:hover { border-color: rgb(224 183 90 / 0.55); color: var(--gold-2); background: var(--gold-soft); }
+.noteswitch__arrow:disabled { opacity: 0.35; cursor: default; }
+.noteswitch__pill--empty { border-style: dashed; background: transparent; opacity: 0.4; }
+.noteswitch__pill--current {
+  color: var(--gold-2); border-color: var(--gold); background: var(--gold-soft);
+  box-shadow: 0 0 0 1px rgb(224 183 90 / 0.35), 0 0 14px rgb(224 183 90 / 0.45);
+}
+@media (max-width: 560px) {
+  .noteswitch { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .noteswitch__pill:not(.noteswitch__pill--current) { display: none; }
+}
 .tldr__note { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .tldr__note--edit { gap: 12px; }
 .tldr__note { scroll-margin-top: 96px; }

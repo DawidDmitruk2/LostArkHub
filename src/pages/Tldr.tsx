@@ -630,6 +630,53 @@ function NoteCard(props: {
 
 const newNote = (id: string): Note => ({ id, title: "", body: "", updatedAt: "" });
 
+const noteName = (n: Note) => n.title.trim() || "Untitled note";
+
+/** Which note is shown, and its neighbours. Notes are newest first, so "previous" is the older one (next in the list). */
+export function noteSlots<T extends { id: string }>(notes: T[], currentId: string | null) {
+  const found = notes.findIndex((n) => n.id === currentId);
+  const i = found < 0 ? 0 : found;
+  return { current: notes[i] as T | undefined, prev: notes[i + 1] as T | undefined, next: notes[i - 1] as T | undefined, index: i };
+}
+
+/** ← [previous] [current] [next] →: switches between notes, one note shown at a time. */
+function NoteSwitcher({ prev, current, next, onPick }: { prev?: Note; current: Note; next?: Note; onPick: (id: string) => void }) {
+  const pill = (n: Note | undefined, label: string) =>
+    n ? (
+      <button type="button" className="noteswitch__pill" onClick={() => onPick(n.id)} title={`${label}: ${noteName(n)}`}>
+        {noteName(n)}
+      </button>
+    ) : (
+      <span className="noteswitch__pill noteswitch__pill--empty" aria-hidden="true" />
+    );
+  return (
+    <nav className="noteswitch" aria-label="Switch notes">
+      <button
+        type="button"
+        className="noteswitch__arrow"
+        onClick={() => prev && onPick(prev.id)}
+        disabled={!prev}
+        aria-label="Previous note"
+        title="Previous note"
+      >
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {pill(prev, "Previous note")}
+      <span className="noteswitch__pill noteswitch__pill--current" aria-current="true" title={noteName(current)}>
+        {noteName(current)}
+      </span>
+      {pill(next, "Next note")}
+      <button type="button" className="noteswitch__arrow" onClick={() => next && onPick(next.id)} disabled={!next} aria-label="Next note" title="Next note">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+    </nav>
+  );
+}
+
 /** TL;DR notes. Shown as a tab on the News page (`embedded`), so it has no page heading of its own there. */
 export function Tldr({ embedded = false }: { embedded?: boolean }) {
   const { status } = useAuth();
@@ -639,6 +686,14 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
   const [draft, setDraft] = useState<Note | null>(null);
   const [saving, setSaving] = useState(false);
   const [linkedId] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("note")));
+  const [currentId, setCurrentId] = useState<string | null>(linkedId);
+  /** Show another note; the address follows, so a reload or a copied link opens the same note. */
+  const pick = (id: string) => {
+    setCurrentId(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("note", id);
+    window.history.replaceState(window.history.state, "", url);
+  };
 
   // Reload when sign-in settles so the owner gets edit controls.
   useEffect(() => {
@@ -678,6 +733,9 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
   // Size of the save if this note were published now (new notes go first, edited ones keep their place).
   const sizeWith = (n: Note) => tldrBytes(notes.some((x) => x.id === n.id) ? notes.map((x) => (x.id === n.id ? n : x)) : [n, ...notes]);
   const space = canEdit && !draft && !editing ? tldrSpaceWarning(tldrBytes(notes)) : null;
+  // An editor reopened from a draft brings its note into view.
+  const slots = noteSlots(notes, editing ?? currentId);
+  const { current: n, index: i } = slots; // the note shown and its place in the list
   const move = (i: number, d: number) => {
     const next = [...notes];
     const [n] = next.splice(i, 1);
@@ -707,11 +765,24 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
           + Add note
         </button>
       )}
-      {draft && <NoteEditor note={draft} saving={saving} sizeWith={sizeWith} onCancel={() => setDraft(null)} onSave={(n) => void save([n, ...notes], n.id)} />}
+      {draft && (
+        <NoteEditor
+          note={draft}
+          saving={saving}
+          sizeWith={sizeWith}
+          onCancel={() => setDraft(null)}
+          onSave={(n) => {
+            pick(n.id);
+            void save([n, ...notes], n.id);
+          }}
+        />
+      )}
+
+      {n && notes.length > 1 && <NoteSwitcher prev={slots.prev} current={n} next={slots.next} onPick={pick} />}
 
       <div className="tldr">
-        {notes.map((n, i) =>
-          editing === n.id ? (
+        {n &&
+          (editing === n.id ? (
             <NoteEditor key={n.id} note={n} saving={saving} sizeWith={sizeWith} onCancel={() => setEditing(null)} onSave={(next) => void save(notes.map((x) => (x.id === n.id ? next : x)), n.id)} />
           ) : (
             <NoteCard
@@ -724,10 +795,14 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
               saving={saving}
               onEdit={() => setEditing(n.id)}
               onMove={(d) => move(i, d)}
-              onDelete={() => void save(notes.filter((x) => x.id !== n.id), n.id)}
+              onDelete={() => {
+                // Carry on with the older note, or the newer one if this was the oldest.
+                const after = slots.prev ?? slots.next;
+                if (after) pick(after.id);
+                void save(notes.filter((x) => x.id !== n.id), n.id);
+              }}
             />
-          ),
-        )}
+          ))}
       </div>
     </Wrap>
   );
