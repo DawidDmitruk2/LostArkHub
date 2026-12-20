@@ -41,8 +41,10 @@ function Countdown(props: { label: string; next: Date; now: Date }) {
   );
 }
 
-/** LOA ON Winter 2026: KINTEX, Korea, and livestreamed; the show starts at 16:00 KST. */
-const LOAON = { name: "LOA ON Winter 2026", start: Date.parse("2026-12-19T16:00:00+09:00"), liveFor: 6 * 3_600_000, vodFor: 30 * 86_400_000 };
+/** LOA ON Winter 2026: KINTEX, Korea, and livestreamed; the show starts at 16:00 KST. The timer goes away on 2 January, visitor's local time. */
+const LOAON = { name: "LOA ON Winter 2026", start: Date.parse("2026-12-19T16:00:00+09:00"), liveFor: 6 * 3_600_000, hideAt: Date.parse("2027-01-02T00:00:00") };
+/** The "WINTER SHOWCASE 2026" note on the TL;DR page. */
+const LOAON_TLDR = "/news/tldr?note=d8b01574-91ea-4d86-8859-8e0d7a8d5787";
 
 /** The LOA ON broadcast on the official channel, once the show is over; falls back to the channel's livestreams page. */
 function useLoaonVod(over: boolean): string | null {
@@ -68,23 +70,28 @@ function useLoaonVod(over: boolean): string | null {
   return url;
 }
 
-/** A small countdown pill to the next LOA ON; says it's live during the show, then links the VOD for a month. */
+/** A small countdown pill to the next LOA ON; says it's live during the show, then links the VOD and TL;DR until hideAt. */
 function EventCountdown({ now }: { now: Date }) {
   const left = LOAON.start - now.getTime();
   const over = left < -LOAON.liveFor;
   const vod = useLoaonVod(over);
-  if (left < -LOAON.vodFor) return null;
+  if (now.getTime() >= LOAON.hideAt) return null;
   if (over) {
     return (
       <p className="eventtimer">
         <span className="eventtimer__name">{LOAON.name}</span>
-        {vod ? (
-          <a className="eventtimer__vod" href={vod} target="_blank" rel="noopener noreferrer">
-            Watch VOD
+        <span className="eventtimer__links">
+          {vod ? (
+            <a className="eventtimer__vod" href={vod} target="_blank" rel="noopener noreferrer">
+              Watch VOD
+            </a>
+          ) : (
+            <span className="eventtimer__time muted">…</span>
+          )}
+          <a className="eventtimer__tldr" href={LOAON_TLDR} onClick={linkHandler(LOAON_TLDR)}>
+            Read TL;DR
           </a>
-        ) : (
-          <span className="eventtimer__time muted">…</span>
-        )}
+        </span>
       </p>
     );
   }
