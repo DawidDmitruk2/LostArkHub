@@ -1,5 +1,18 @@
 import type { ReactNode } from "react";
-import { CONVERSIONS, MAXROLL_PART2, PART2_POST, REMOVED, TASK_GROUPS, TRANSFER_POST, type Glyph, type Task } from "../data/transferChecklist";
+import { useEffect, useState } from "react";
+import {
+  CONVERSIONS,
+  daysUntil,
+  KEY_DATES_POST,
+  MAXROLL_PART2,
+  PART2_POST,
+  REMOVED,
+  TASK_GROUPS,
+  TRANSFER_POST,
+  TRANSITION_MAINTENANCE,
+  type Glyph,
+  type Task,
+} from "../data/transferChecklist";
 import { itemSegments } from "../lib/itemText";
 import { useStored } from "../lib/store";
 
@@ -15,7 +28,40 @@ const GLYPHS: Record<Glyph, ReactNode> = {
   calendar: <path d="M4 6h16v14H4zM4 10h16M8 4v4M16 4v4M9.5 13.5l5 4M14.5 13.5l-5 4" />,
   link: <path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3" />,
   check: <path d="M6 4h12v16H6zM9 12.5l2 2 4-4.5" />,
+  cart: <path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H6.6M9.5 19.5h.01M17 19.5h.01" />,
 };
+
+/** Days left until the transition maintenance; rechecked hourly so an open tab rolls over at midnight. */
+function MaintenanceCountdown() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 3_600_000);
+    return () => clearInterval(t);
+  }, []);
+  const days = daysUntil(TRANSITION_MAINTENANCE, now);
+  return (
+    <div className="card xfer__countdown">
+      <span className="xfer__days">
+        {days > 0 ? (
+          <>
+            <strong>{days}</strong> {days === 1 ? "day" : "days"}
+          </>
+        ) : (
+          <strong>Now</strong>
+        )}
+      </span>
+      <span className="xfer__countdowntext">
+        <span>{days > 0 ? "until the transfer maintenance" : "The transfer maintenance has started"}</span>
+        <span className="small muted">
+          Sunday, January 17 PT (Monday, January 18 UTC). Exact time not announced yet.{" "}
+          <a href={KEY_DATES_POST} target="_blank" rel="noopener noreferrer">
+            Official post ↗
+          </a>
+        </span>
+      </span>
+    </div>
+  );
+}
 
 const itemIcon = (name: string) => `/items/${name}.webp`;
 
@@ -70,6 +116,8 @@ export function Transfer() {
         <p className="muted">What to do before Lost Ark Part 2 and the move from Amazon to Smilegate. Your ticks are saved on this device, and to your account when you're signed in.</p>
       </header>
 
+      <MaintenanceCountdown />
+
       <div className="card xfer__progress">
         <div className="xfer__progresshead">
           <strong>
@@ -82,13 +130,7 @@ export function Transfer() {
           )}
         </div>
         <progress className="xfer__bar" value={done.length} max={ALL_IDS.length} aria-label="Checklist progress" />
-        <p className="small muted">
-          Part 2 and the transfer are two separate events, and neither has an exact date yet.{" "}
-          <a href={MAXROLL_PART2} target="_blank" rel="noopener noreferrer">
-            Maxroll
-          </a>{" "}
-          estimates January 20 for Part 2, so do that part first.
-        </p>
+        <p className="small muted">Part 2 is applied in the same maintenance as the transfer, so everything above the "After the transfer" list has the same deadline.</p>
       </div>
 
       {TASK_GROUPS.map((g) => (
@@ -160,6 +202,7 @@ export function Transfer() {
         <div className="chips">
           {[
             ["Part 2 changes (official)", PART2_POST],
+            ["Transition key dates (official)", KEY_DATES_POST],
             ["Smilegate transfer (official)", TRANSFER_POST],
             ["Part 2 overhauls on Maxroll", MAXROLL_PART2],
           ].map(([label, url]) => (

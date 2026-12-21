@@ -1,16 +1,28 @@
 /**
  * What to do before Lost Ark Part 2 and before Smilegate takes over from Amazon.
- * Facts come from the two official posts below. Items marked `tip` are our own advice based on them, not an official recommendation.
+ * Facts come from the official posts below. Items marked `tip` are our own advice based on them, not an official recommendation.
  *
  * In texts, {icon|label} shows an item icon (public/items/<icon>.webp) in front of the label.
  */
 export const PART2_POST = "https://www.playlostark.com/en-us/news/articles/part-2-changes-gear-growth-systems";
 export const TRANSFER_POST = "https://www.playlostark.com/en-us/news/articles/lost-ark-in-the-west";
+export const KEY_DATES_POST = "https://www.playlostark.com/en-us/news/articles/transition-key-dates";
+
+/**
+ * Start of the transition maintenance, which also brings Part 2: "Sunday, January 17 PT (Monday, January 18 KST and UTC)"
+ * per the Dec 21, 2026 key dates post. The exact time isn't announced yet, so this is the start of Jan 18 UTC.
+ */
+export const TRANSITION_MAINTENANCE = Date.UTC(2027, 0, 18);
+
+/** Whole days left until the maintenance (counting today's part as a day); 0 once it has begun. */
+export function daysUntil(target: number, now: number): number {
+  return Math.max(0, Math.ceil((target - now) / 86_400_000));
+}
 export const OPT_OUT_PAGE = "https://help.playlostark.com/hc/articles/53804334641307";
 export const MAXROLL_PART2 = "https://maxroll.gg/lost-ark/news/list-of-major-overhauls-for-lost-ark-part-2-update";
 
 /** Drawn icons for things that aren't items (see src/pages/Transfer.tsx). */
-export type Glyph = "trophy" | "ticket" | "gear" | "tag" | "mail" | "note" | "chat" | "shield" | "calendar" | "link" | "check";
+export type Glyph = "trophy" | "ticket" | "gear" | "tag" | "mail" | "note" | "chat" | "shield" | "calendar" | "link" | "check" | "cart";
 
 export interface Task {
   /** Saved in the player's progress: never change or reuse one. */
@@ -35,7 +47,7 @@ export const TASK_GROUPS: TaskGroup[] = [
   {
     id: "part2",
     title: "Before Part 2",
-    when: "Do these before the Part 2 maintenance. No official date yet.",
+    when: "Part 2 arrives with the transition maintenance, starting Sunday, January 17 PT (Monday, January 18 UTC).",
     tasks: [
       {
         id: "t3-mats",
@@ -111,12 +123,12 @@ export const TASK_GROUPS: TaskGroup[] = [
   {
     id: "transfer",
     title: "Before the Smilegate transfer",
-    when: "Planned for early 2027. No exact date yet.",
+    when: "Maintenance starts Sunday, January 17 PT (Monday, January 18 UTC). The game should reopen Wednesday, January 20.",
     tasks: [
       {
         id: "mail",
-        title: "Claim everything in your in-game mail",
-        text: "Mail does not transfer. Check it on every character and take out any items and {gold|Gold} you want to keep.",
+        title: "Claim your mail and Product Inventory gifts",
+        text: "Unclaimed in-game mail and free gifts in the Product Inventory (compensation, monthly and support gifts, login rewards) don't carry over. Claim them on every character before maintenance starts January 17 PT.",
         glyph: "mail",
       },
       {
@@ -134,14 +146,20 @@ export const TASK_GROUPS: TaskGroup[] = [
       {
         id: "opt-out",
         title: "Don't opt out if you want to keep your account",
-        text: "The transfer is automatic. If you opted out, your characters, progress and items will not move to Smilegate and you would start from zero.",
+        text: "The transfer is automatic. If you opted out, your characters, progress and items will not move to Smilegate. To undo an opt-out, send a reversal ticket to support by 11:59 pm PT on January 11, 2027.",
         glyph: "shield",
         link: { label: "Official opt-out page", url: OPT_OUT_PAGE },
       },
       {
+        id: "store",
+        title: "Do any shopping before the store closes on January 13",
+        text: "Royal Crystals can't be bought after the December 30 maintenance, and the in-game store closes with the maintenance on January 13 at 12:00 am PT. Unspent Royal Crystals still transfer, so this is only if there's something you want.",
+        glyph: "cart",
+      },
+      {
         id: "subscriptions",
         title: "Don't buy long subscriptions",
-        text: "Active subscriptions such as Crystalline Aura are cancelled before the transfer. What happens to leftover paid time is still being decided.",
+        text: "Steam subscriptions are no longer offered. Crystalline Aura and Azena's Blessing stay in the shop until January 13, and what happens to leftover time gets its own official post.",
         glyph: "calendar",
       },
     ],
@@ -153,14 +171,14 @@ export const TASK_GROUPS: TaskGroup[] = [
     tasks: [
       {
         id: "link-steam",
-        title: "Link your Steam account to Smilegate",
-        text: "The first login walks you through it. You keep playing on Steam and don't need to reinstall or buy anything again.",
+        title: "Launch the game from Steam as usual",
+        text: "There's no separate sign-up and nothing to reinstall or buy again. Steam may download a client update first, and moving your data can take a few seconds to a few minutes on first login.",
         glyph: "link",
       },
       {
         id: "terms",
         title: "Accept Smilegate's Terms of Service",
-        text: "Your account becomes active once you accept. From then on, Smilegate also handles customer support.",
+        text: "A popup asks on your first login. You have 12 months in game, then 12 more through support; data that's never accepted is deleted after 24 months.",
         glyph: "check",
       },
     ],
@@ -186,4 +204,4 @@ export const CONVERSIONS: { from: string; to: string }[] = [
 ];
 
 /** Deleted with nothing in return. */
-export const REMOVED = ["Tier 3 and older accessories", "Tier 3 bracelets", "Skill Runes"];
+export const REMOVED = ["Tier 3 and older accessories", "Tier 3 bracelets", "Tier 3 gems below Lv. 3", "Skill Runes", "Guild Bloodstones"];

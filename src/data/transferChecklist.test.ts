@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { itemSegments } from "../lib/itemText";
-import { CONVERSIONS, TASK_GROUPS } from "./transferChecklist";
+import { CONVERSIONS, daysUntil, TASK_GROUPS, TRANSITION_MAINTENANCE } from "./transferChecklist";
 
 const tasks = TASK_GROUPS.flatMap((g) => g.tasks);
 
@@ -20,5 +20,14 @@ describe("transfer checklist", () => {
     const names = [...tasks.flatMap((t) => t.icons ?? []), ...texts.flatMap((t) => itemSegments(t).flatMap((s) => s.icon ?? []))];
     for (const n of names) expect(existsSync(`public/items/${n}.webp`), n).toBe(true);
     for (const t of texts) expect(itemSegments(t).filter((s) => !s.icon).map((s) => s.text).join("")).not.toMatch(/[{}|]/);
+  });
+});
+
+describe("transition maintenance countdown", () => {
+  it("counts whole days to January 18 UTC and stops at zero", () => {
+    expect(new Date(TRANSITION_MAINTENANCE).toISOString()).toBe("2027-01-18T00:00:00.000Z");
+    expect(daysUntil(TRANSITION_MAINTENANCE, Date.UTC(2026, 11, 21, 12))).toBe(28);
+    expect(daysUntil(TRANSITION_MAINTENANCE, Date.UTC(2027, 0, 17, 23))).toBe(1);
+    expect(daysUntil(TRANSITION_MAINTENANCE, Date.UTC(2027, 0, 18, 1))).toBe(0);
   });
 });

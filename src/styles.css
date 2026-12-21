@@ -1154,6 +1154,11 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .xfer__bar::-webkit-progress-bar { background: var(--surface-3); }
 .xfer__bar::-webkit-progress-value { background: linear-gradient(90deg, var(--gold), var(--gold-2)); border-radius: 99px; transition: width 0.3s ease; }
 .xfer__bar::-moz-progress-bar { background: linear-gradient(90deg, var(--gold), var(--gold-2)); border-radius: 99px; }
+.xfer__countdown { padding: 16px 20px; display: flex; align-items: center; gap: 18px; }
+.xfer__days { flex: none; display: flex; align-items: baseline; gap: 6px; color: var(--gold-2); font-weight: 600; }
+.xfer__days strong { font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.xfer__countdowntext { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
+.xfer__countdowntext .small { font-weight: 400; }
 .xfer__group { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .xfer__grouphead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .xfer__grouphead h2 { font-size: 1.3rem; margin-bottom: 4px; }
