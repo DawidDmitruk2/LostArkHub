@@ -578,6 +578,19 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .tldr__space--warn { color: #f0b46a; border-color: rgb(217 115 13 / 0.45); background: rgb(217 115 13 / 0.1); }
 .tldr__space--full { color: var(--red); border-color: rgb(255 112 112 / 0.45); background: rgb(255 112 112 / 0.08); }
 .tldr__note--edit .tldr__space { margin: 0; }
+
+/* TL;DR "back to top", shown past the middle of the page. */
+.totop {
+  position: fixed; right: 20px; bottom: 24px; z-index: 140; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  color: var(--gold-2); background: var(--surface-solid); border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity 0.2s, transform 0.2s, border-color 0.2s;
+}
+.totop.is-shown { opacity: 1; transform: none; pointer-events: auto; }
+.totop:hover { border-color: var(--gold); }
+.totop:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .totop { transition: none; transform: none; } }
 /* One character per row; columns line up: checkbox, name, class, item level, combat power, status. */
 .roster__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 420px; overflow-y: auto; }
 .roster__list label {

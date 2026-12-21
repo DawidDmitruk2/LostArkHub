@@ -750,6 +750,43 @@ function NoteSwitcher({ notes, index, onPick }: { notes: Note[]; index: number; 
   );
 }
 
+/** Past the middle of what can be scrolled, on a page long enough to scroll at all. */
+export function pastHalfway(scrollY: number, scrollHeight: number, viewHeight: number) {
+  const room = scrollHeight - viewHeight;
+  return room > 0 && scrollY > room / 2;
+}
+
+/** Floating "back to top" button, shown once the page is scrolled more than halfway down. */
+function ToTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const check = () => setShow(pastHalfway(window.scrollY, document.documentElement.scrollHeight, window.innerHeight));
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, []);
+  const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  return (
+    <button
+      type="button"
+      className={`totop ${show ? "is-shown" : ""}`}
+      aria-label="Back to top"
+      title="Back to top"
+      tabIndex={show ? 0 : -1}
+      aria-hidden={!show}
+      onClick={() => window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" })}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 19V5M5 12l7-7 7 7" />
+      </svg>
+    </button>
+  );
+}
+
 /** TL;DR notes. Shown as a tab on the News page (`embedded`), so it has no page heading of its own there. */
 export function Tldr({ embedded = false }: { embedded?: boolean }) {
   const { status } = useAuth();
@@ -886,6 +923,7 @@ export function Tldr({ embedded = false }: { embedded?: boolean }) {
             />
           ))}
       </div>
+      <ToTop />
     </Wrap>
   );
 }
