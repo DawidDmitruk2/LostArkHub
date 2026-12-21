@@ -583,19 +583,18 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
    are on screen and comes to rest right under the note at the end, so the button stays next to the note column. */
 .totop-rail { position: sticky; bottom: 24px; height: 0; margin-top: -16px; z-index: 140; pointer-events: none; }
 .totop {
-  position: absolute; right: 0; bottom: 0; display: inline-flex; align-items: center; gap: 6px;
-  padding: 10px 16px 10px 13px; border-radius: 999px; cursor: pointer;
-  font: inherit; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.02em;
-  color: #1a1408; background: linear-gradient(180deg, var(--gold-2), var(--gold)); border: 1px solid rgb(255 255 255 / 0.25);
-  box-shadow: 0 0 0 4px rgb(224 183 90 / 0.18), 0 8px 24px rgb(0 0 0 / 0.55);
-  opacity: 0; transform: translateY(12px) scale(0.92); pointer-events: none; transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+  position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  color: var(--gold-2); background: var(--surface-solid); border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity 0.2s, transform 0.2s, border-color 0.2s;
 }
 .totop.is-shown { opacity: 1; transform: none; pointer-events: auto; }
-.totop:hover { box-shadow: 0 0 0 6px rgb(224 183 90 / 0.28), 0 10px 28px rgb(0 0 0 / 0.6); transform: translateY(-2px); }
-.totop:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 3px; }
+.totop:hover { border-color: var(--gold); }
+.totop:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 /* Wide screens: just outside the note's right edge instead of over it. */
 @media (min-width: 1120px) { .totop { right: auto; left: calc(100% + 16px); } }
-@media (prefers-reduced-motion: reduce) { .totop, .totop:hover { transition: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .totop { transition: none; transform: none; } }
 /* One character per row; columns line up: checkbox, name, class, item level, combat power, status. */
 .roster__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 420px; overflow-y: auto; }
 .roster__list label {
