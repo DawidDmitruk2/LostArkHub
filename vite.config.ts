@@ -16,6 +16,17 @@ function devClientId(): string | undefined {
   }
 }
 
+/** Local-only settings from .dev.vars (gitignored, Wrangler's KEY=value format), e.g. ADMIN_EMAILS=you@example.com. */
+function devVars(): Record<string, string> {
+  if (!existsSync(".dev.vars")) return {};
+  const vars: Record<string, string> = {};
+  for (const line of readFileSync(".dev.vars", "utf8").split("\n")) {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (m) vars[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
+  }
+  return vars;
+}
+
 /** Stand-in for the LAH_KV namespace during `vite dev`, saved under .wrangler/ so sessions survive restarts. */
 function fileKV(path: string): KV {
   const load = (): Record<string, string> => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {});
@@ -39,7 +50,7 @@ function apiHandler(): Connect.NextHandleFunction {
   const env = {
     LAH_KV: fileKV(".wrangler/vite-dev-kv.json"),
     GOOGLE_CLIENT_ID: devClientId(),
-    ADMIN_EMAILS: process.env.ADMIN_EMAILS,
+    ADMIN_EMAILS: process.env.ADMIN_EMAILS ?? devVars().ADMIN_EMAILS,
     ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },
   };
   const ctx = { waitUntil: () => {} };

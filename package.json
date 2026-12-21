@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:pull": "node scripts/pull-dev-kv.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
