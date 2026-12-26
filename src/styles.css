@@ -947,6 +947,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .notepad:focus { border-color: rgb(224 183 90 / 0.5); outline: none; }
 .notepad--short { min-height: 180px; }
 .notepad--view { white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; overflow: auto; }
+/* The note's layers share one grid cell, which is as tall as the tallest. */
+.notebox { display: grid; }
+.notebox > .notepad { grid-area: 1 / 1; min-width: 0; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notebox > .notebox__size { visibility: hidden; pointer-events: none; }
 .notepad--view:hover { border-color: var(--border-strong); }
 .notelink { color: var(--gold-2); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgb(224 183 90 / 0.35); cursor: pointer; }
 .notelink:hover { color: var(--gold); border-bottom-color: var(--gold); }
