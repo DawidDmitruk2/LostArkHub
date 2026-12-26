@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { noteSegments } from "../lib/linkify";
 import { useStored } from "../lib/store";
+import { tabEdit } from "../lib/tabIndent";
 
 const MAX = 20_000;
 
@@ -18,6 +19,8 @@ export function Notepad() {
   const [editing, setEditing] = useState(false);
   const caret = useRef<number | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  /** Escape lets the next Tab leave the box, so keyboard users aren't stuck in it. */
+  const tabLeaves = useRef(false);
   const showEditor = editing || !text.trim();
 
   // Put the caret where the note was clicked.
@@ -33,6 +36,23 @@ export function Notepad() {
     if (e && (e.target as Element).closest("a")) return; // Clicking a link opens it.
     caret.current = e ? clickOffset(text.length) : text.length;
     setEditing(true);
+  };
+
+  const onEditorKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Escape") tabLeaves.current = true;
+    else if (e.key !== "Tab" && e.key !== "Shift") tabLeaves.current = false;
+    if (e.key !== "Tab" || tabLeaves.current || e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const edit = tabEdit(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
+    if (!edit || el.value.length - (edit.to - edit.from) + edit.insert.length > MAX) return;
+    el.setSelectionRange(edit.from, edit.to);
+    // execCommand keeps the browser's undo (Ctrl+Z) working; setRangeText is the fallback.
+    if (!(edit.insert ? document.execCommand("insertText", false, edit.insert) : document.execCommand("delete"))) {
+      el.setRangeText(edit.insert, edit.from, edit.to);
+      setText(el.value);
+    }
+    el.setSelectionRange(edit.start, edit.end);
   };
 
   return (
@@ -51,7 +71,12 @@ export function Notepad() {
           spellCheck={false}
           aria-label="Notepad"
           onChange={(e) => setText(e.target.value)}
-          onBlur={() => setEditing(false)}
+          onFocus={() => setEditing(true)} // An empty note shows the editor before it is being edited.
+          onKeyDown={onEditorKey}
+          onBlur={() => {
+            tabLeaves.current = false;
+            setEditing(false);
+          }}
         />
       ) : (
         <div

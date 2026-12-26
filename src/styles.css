@@ -940,7 +940,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 /* ---------- Notepad & TL;DR ---------- */
 .notepad {
-  width: 100%; min-height: 60vh; resize: vertical; padding: 18px 20px;
+  width: 100%; min-height: 60vh; resize: vertical; padding: 18px 20px; tab-size: 4;
   font: inherit; font-size: 0.98rem; line-height: 1.6; color: var(--text);
   background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius);
 }
