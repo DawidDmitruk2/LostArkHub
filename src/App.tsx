@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./components/Account";
-import { Snow } from "./components/Snow";
 import { Starfield } from "./components/Starfield";
 import { useAuth } from "./lib/auth";
 import { useNewsDots, type NewsDots } from "./lib/newsAlerts";
@@ -113,7 +112,6 @@ export default function App({ initialPath }: { initialPath?: string }) {
   return (
     <>
       <Starfield />
-      <Snow />
       <header className="topbar">
         <div className="wrap topbar__inner">
           <a href="/" onClick={linkHandler("/")} className="brand">
