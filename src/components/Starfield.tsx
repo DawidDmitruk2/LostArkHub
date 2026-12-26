@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { watchScroll } from "../lib/scrollIdle";
 
 interface Star {
   x: number;
@@ -26,12 +27,11 @@ export function Starfield() {
     let last = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth;
       h = window.innerHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // One canvas pixel per CSS pixel: sharp enough for this, and a quarter of the work of 2x.
+      canvas.width = w;
+      canvas.height = h;
       const count = Math.round((w * h) / 7000);
       stars = Array.from({ length: count }, () => ({
         x: Math.random() * w,
@@ -74,7 +74,7 @@ export function Starfield() {
     const FRAME_MS = 1000 / 30;
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop);
-      if (t - last < FRAME_MS - 1) return;
+      if (t - last < FRAME_MS - 1 || scroll.scrolling()) return;
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       draw(t, dt);
@@ -88,6 +88,7 @@ export function Starfield() {
       }
     };
 
+    const scroll = watchScroll();
     resize();
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
@@ -95,6 +96,7 @@ export function Starfield() {
 
     return () => {
       cancelAnimationFrame(raf);
+      scroll.stop();
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };

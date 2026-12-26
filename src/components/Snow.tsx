@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { watchScroll } from "../lib/scrollIdle";
 
 /** Snow stops showing from this moment (local time): 10 February 2027. */
 export const SNOW_UNTIL = new Date(2027, 1, 10).getTime();
@@ -98,14 +99,12 @@ export function Snow() {
       };
     };
 
-    let dpr = 1;
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth;
       h = window.innerHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // One canvas pixel per CSS pixel: sharp enough for this, and a quarter of the work of 2x.
+      canvas.width = w;
+      canvas.height = h;
       const count = Math.min(60, Math.round((w * h) / 30000));
       flakes = Array.from({ length: count }, () => flake(Math.random() * h));
     };
@@ -119,11 +118,11 @@ export function Snow() {
         if (f.y > h + f.r) Object.assign(f, flake(-f.r));
         const cos = Math.cos(f.angle) * (f.r / SPRITE_R);
         const sin = Math.sin(f.angle) * (f.r / SPRITE_R);
-        ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, x * dpr, f.y * dpr);
+        ctx.setTransform(cos, sin, -sin, cos, x, f.y);
         ctx.globalAlpha = f.alpha;
         ctx.drawImage(sprites[f.sprite], -SPRITE_R, -SPRITE_R);
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
     };
 
@@ -134,7 +133,7 @@ export function Snow() {
         return;
       }
       raf = requestAnimationFrame(loop);
-      if (t - last < FRAME_MS - 1) return;
+      if (t - last < FRAME_MS - 1 || scroll.scrolling()) return;
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       draw(t, dt);
@@ -148,12 +147,14 @@ export function Snow() {
       }
     };
 
+    const scroll = watchScroll();
     resize();
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      scroll.stop();
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
