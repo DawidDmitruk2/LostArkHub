@@ -96,11 +96,17 @@ describe("routing", () => {
       for (const t of tiersFor(r, "party")) for (const v of [t.ilvl, t.combatPower.toLocaleString("en-US"), (t.gold[0] + t.gold[1]).toLocaleString("en-US")]) expect(html).toContain(String(v));
     }
     expect(html.match(/>Maxroll</g)).toHaveLength(6);
+    // Party first; Normal keeps its row, dimmed. The whole pill is one switch.
+    expect(html.match(/<tr class="p2off">/g)).toHaveLength(PART2_RAIDS.length);
+    expect(html.match(/>Solo only</g)).toHaveLength(PART2_RAIDS.length);
+    expect(html.match(/role="switch" aria-checked="true"/g)).toHaveLength(PART2_RAIDS.length);
     expect(html).toContain("In development: flex raids.");
     expect(html).toContain("Ancient +10%");
     for (const n of [3, 6, 10]) expect(html).toContain(`/items/special-${n}.svg`);
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*><img[^>]*t4-gear/);
     expect(html.match(/>Min DPS sheet</g)).toHaveLength(3);
+    expect(html).toContain("Top 3 Raids</h1>");
+    expect(html).toMatch(/Charnier<\/h2>.*1765.*1790.*1815.*Coming February 2027/s);
     expect(html.match(/>Memorizer/g)).toHaveLength(5);
   });
 

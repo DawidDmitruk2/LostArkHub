@@ -26,9 +26,13 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
   const [open, setOpen] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const party = mode === "party";
-  const tiers = tiersFor(raid, mode);
-  const always = guaranteedDrops(raid).filter((d) => tiers.some((t) => d.amount(t)));
-  const chance = chanceDrops(raid, mode);
+  // Every difficulty keeps its own row and column in both modes, so the same one is easy to compare; the ones this
+  // mode doesn't have are only dimmed.
+  const tiers = raid.tiers;
+  const off = (t: Part2Tier) => (tiersFor(raid, mode).includes(t) ? undefined : "p2off");
+  const always = guaranteedDrops(raid);
+  const chance = chanceDrops(raid, "party");
+  const inMode = new Set(chanceDrops(raid, mode).map((d) => d.icon));
   const guides = RAID_GUIDES.find((r) => r.slug === raid.slug)?.links.filter((l) => /^(Maxroll|Memorizer)/.test(l.label)) ?? [];
   const byGate = [
     { gate: "Gate 1", links: guides.filter((l) => l.label.includes("Gate 1")) },
@@ -37,6 +41,12 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
   ].filter((g) => g.links.length);
   const grades = gradeOdds(raid, tiers);
   const dropsId = `drops-${raid.slug}`;
+  const boundText = (t: Part2Tier, m: Part2Mode) => {
+    if (!tiersFor(raid, m).includes(t)) return m === "party" ? "Solo only" : "Party only";
+    const total = t.gold[0] + t.gold[1];
+    const bound = m === "party" ? t.partyBound : total;
+    return bound === total ? "all bound" : bound === 0 ? "all tradable" : `${fmtG(bound)} bound`;
+  };
 
   return (
     <article className="p2raid">
@@ -49,13 +59,21 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
             <h2>{raid.name}</h2>
             <span className="muted small">{raid.kind}</span>
           </div>
-          <div className="p2tabs" role="group" aria-label={`${raid.name} mode`} data-mode={mode}>
+          <button
+            type="button"
+            className="p2tabs"
+            role="switch"
+            aria-checked={party}
+            aria-label={`${raid.name}: Party mode`}
+            data-mode={mode}
+            onClick={() => setMode(party ? "companion" : "party")}
+          >
             {MODES.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
+              <span key={id} data-on={mode === id || undefined}>
                 {label}
-              </button>
+              </span>
             ))}
-          </div>
+          </button>
         </header>
 
         <table className="p2table">
@@ -67,13 +85,11 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
               <th scope="col">Gold</th>
             </tr>
           </thead>
-          {/* A new key per mode replays the fade-in. */}
-          <tbody key={mode}>
+          <tbody>
             {tiers.map((t) => {
               const total = t.gold[0] + t.gold[1];
-              const bound = party ? t.partyBound : total;
               return (
-                <tr key={t.name}>
+                <tr key={t.name} className={off(t)}>
                   <th scope="row">
                     <Difficulty name={t.name} />
                   </th>
@@ -87,7 +103,7 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
                     <span className="p2table__gold">
                       <CoinIcon size={12} /> {fmtG(total)}
                     </span>
-                    <small>{bound === total ? "all bound" : bound === 0 ? "all tradable" : `${fmtG(bound)} bound`}</small>
+                    <small>{boundText(t, mode)}</small>
                   </td>
                 </tr>
               );
@@ -116,8 +132,15 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
         <button type="button" className="p2drops__toggle" aria-expanded={open} aria-controls={dropsId} onClick={() => setOpen((o) => !o)}>
           Drops
           <span className="p2drops__peek" aria-hidden="true">
-            {[...always, ...chance].map((d) => (
-              <ItemIcon key={d.icon} icon={d.icon} />
+            {always.map((d) => (
+              <span key={d.icon} className={tiers.some((t) => !off(t) && d.amount(t)) ? undefined : "p2off"}>
+                <ItemIcon icon={d.icon} />
+              </span>
+            ))}
+            {chance.map((d) => (
+              <span key={d.icon} className={inMode.has(d.icon) ? undefined : "p2off"}>
+                <ItemIcon icon={d.icon} />
+              </span>
             ))}
           </span>
         </button>
@@ -128,13 +151,13 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
                 <tr>
                   <th scope="col">Every clear</th>
                   {tiers.map((t) => (
-                    <th key={t.name} scope="col">
+                    <th key={t.name} scope="col" className={off(t)}>
                       <span className={`p2diff--${t.name.toLowerCase()}`}>{t.name}</span>
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody key={mode}>
+              <tbody>
                 {always.map((d) => {
                   // Gear / accessories: the row opens to show which grades each piece can be.
                   const gear = d.icon.startsWith("t4-");
@@ -158,7 +181,7 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
                           )}
                         </th>
                         {tiers.map((t) => (
-                          <td key={t.name}>
+                          <td key={t.name} className={off(t)}>
                             {d.amount(t)?.toLocaleString("en-US") ?? <span className="muted">–</span>}
                             {d.note && <small>{d.note(t)}</small>}
                           </td>
@@ -179,7 +202,7 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
                                         </span>
                                       </th>
                                       {g.chances.map((c, i) => (
-                                        <td key={tiers[i].name}>{c ? `${c}%` : <span className="muted">–</span>}</td>
+                                        <td key={tiers[i].name} className={off(tiers[i])}>{c ? `${c}%` : <span className="muted">–</span>}</td>
                                       ))}
                                     </tr>
                                   ))}
@@ -205,9 +228,10 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
               <h3>Chance, Gate 2</h3>
               <ul>
                 {chance.map((d) => (
-                  <li key={d.icon} className="p2item">
+                  <li key={d.icon} className={`p2item ${inMode.has(d.icon) ? "" : "p2off"}`}>
                     <ItemIcon icon={d.icon} />
                     {d.name}
+                    {!inMode.has(d.icon) && <small>Party only</small>}
                   </li>
                 ))}
               </ul>
@@ -219,12 +243,61 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
   );
 }
 
+/** Charnier's item levels as announced for Korea at LOA ON (Normal, solo only, is 1740); the West has posted none yet. */
+const UPCOMING_LEVELS = [
+  ["Hard", 1765],
+  ["Master", 1790],
+  ["Nightmare", 1815],
+] as const;
+
+/** The next raid, under a "Coming" overlay. The picture is its Gate 1 boss, from the LOA ON Winter 2026 stream. */
+function UpcomingRaid() {
+  return (
+    <article className="p2raid p2raid--soon">
+      <div className="p2raid__art">
+        <img src="/raids/charnier.webp" alt="Charnier's puppet, the Gate 1 boss" width={1000} height={870} loading="lazy" />
+      </div>
+      <div className="p2raid__body">
+        <header className="p2raid__head">
+          <div>
+            <h2>Charnier</h2>
+            <span className="muted small">Shadow Raid</span>
+          </div>
+        </header>
+        <table className="p2table">
+          <thead>
+            <tr>
+              <th scope="col">Difficulty</th>
+              <th scope="col">Item level</th>
+              <th scope="col">Combat Power</th>
+              <th scope="col">Gold</th>
+            </tr>
+          </thead>
+          <tbody>
+            {UPCOMING_LEVELS.map(([name, ilvl]) => (
+              <tr key={name}>
+                <th scope="row">
+                  <Difficulty name={name} />
+                </th>
+                <td>{ilvl}</td>
+                <td>-</td>
+                <td>-</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="p2raid__soon">Coming February 2027</p>
+    </article>
+  );
+}
+
 /** Part 2 raids: entry requirements, gold and drops per difficulty. */
 export function Raids() {
   return (
     <section className="page">
       <header className="page__head">
-        <h1>Part 2 raids</h1>
+        <h1>Top 3 Raids</h1>
         <p className="muted">
           Numbers from the{" "}
           <a href={translateUrl(PART2_RAIDS_SOURCE)} target="_blank" rel="noopener noreferrer">
@@ -242,6 +315,7 @@ export function Raids() {
       {PART2_RAIDS.map((r) => (
         <RaidCard key={r.slug} raid={r} />
       ))}
+      <UpcomingRaid />
       <ul className="p2foot">
         <li>Korea plans to drop the item level requirement and check only Combat Power.</li>
         <li>Each character earns gold from 2 raids a week. Solo is with 3 Companions (NPCs), and all its gold is character-bound.</li>

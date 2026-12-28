@@ -1600,6 +1600,8 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 
 /* ---------- Part 2 raids ---------- */
 .p2raid { overflow: hidden; border-radius: var(--radius); background: var(--surface-card); border: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr); }
+.p2raid--soon { position: relative; }
+.p2raid__soon { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.78); color: var(--gold-2); font-size: clamp(1.25rem, 3vw, 1.9rem); font-weight: 700; text-align: center; text-shadow: 0 2px 12px #000; }
 .p2raid__art { position: relative; min-height: 320px; }
 .p2raid__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 /* The art keeps its background, so it fades into the card instead of ending in a hard edge. */
@@ -1608,14 +1610,25 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .p2raid__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .p2raid__head h2 { font-size: 1.5rem; }
 /* Solo / Party: a gold pill slides under the picked half. */
-.p2tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.p2tabs { position: relative; cursor: pointer; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
 .p2tabs::before { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 999px; background: var(--gold); transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1); }
 .p2tabs[data-mode="party"]::before { transform: translateX(100%); }
-.p2tabs button { position: relative; padding: 6px 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; transition: color 0.2s ease; }
-.p2tabs button:hover { color: var(--text); }
-.p2tabs button[aria-pressed="true"] { color: #14100a; }
+.p2tabs { font: inherit; font-size: 0.86rem; font-weight: 600; text-align: center; }
+.p2tabs span { position: relative; padding: 6px 16px; color: var(--muted); transition: color 0.2s ease; }
+.p2tabs:hover span { color: var(--text); }
+.p2tabs span[data-on], .p2tabs:hover span[data-on] { color: #14100a; }
+/* Difficulties and drops the chosen mode doesn't have: same place, dimmed. */
+.p2raid tr > *, .p2drops__chance li { transition: opacity 0.2s ease; }
+.p2raid tr.p2off > *, .p2raid tr > .p2off, .p2drops__chance .p2off, .p2drops__peek .p2off { opacity: 0.14; }
+.p2drops__peek span { display: flex; transition: opacity 0.2s ease; }
+.p2drops__chance small { color: var(--muted); font-weight: 400; }
 .p2table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .p2table th, .p2table td { padding: 8px; text-align: right; white-space: nowrap; border-top: 1px solid var(--border); }
+/* Fixed widths: "all bound" / "25,000g bound" must not push the other columns when the mode changes. */
+.p2raid__body .p2table { table-layout: fixed; }
+.p2raid__body .p2table th:nth-child(1) { width: 31%; }
+.p2raid__body .p2table th:nth-child(2) { width: 19%; }
+.p2raid__body .p2table th:nth-child(3) { width: 25%; }
 .p2table thead th { border-top: 0; color: var(--muted); font-size: 0.76rem; font-weight: 600; }
 .p2table th:first-child { text-align: left; padding-left: 0; }
 .p2table td:last-child, .p2table th:last-child { padding-right: 0; }
@@ -1655,7 +1668,7 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .p2drops__clip { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease; }
 .p2drops[data-open] .p2drops__clip { grid-template-rows: 1fr; opacity: 1; }
 .p2drops__body { min-height: 0; overflow: hidden; padding-inline: 24px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 56px; }
-.p2table--drops { --tier: 104px; table-layout: fixed; width: calc(290px + 3 * var(--tier)); max-width: 100%; margin-bottom: 16px; }
+.p2table--drops { --tier: 96px; table-layout: fixed; width: calc(290px + 4 * var(--tier)); max-width: 100%; margin-bottom: 16px; }
 .p2table--drops tr > :not(:first-child) { width: var(--tier); }
 .p2table--drops th, .p2table--drops td { padding: 5px 14px; }
 .p2table--drops tbody th { font-size: 0.9rem; font-weight: 600; }
@@ -1696,9 +1709,11 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
   .p2table thead th { font-size: 0.68rem; }
   .p2diff { gap: 5px; }
   .p2diff img { width: 18px; height: 18px; }
-  .p2table--drops { --tier: 70px; width: 100%; }
-  .p2table--drops td small { white-space: normal; }
-  .p2table--drops thead th, .p2table small { font-size: 0.7rem; }
+  .p2table--drops { --tier: 56px; width: 100%; }
+  /* Always two lines high: "0.07% Ancient" wraps, "1% Ancient" doesn't. */
+  .p2table--drops td small { white-space: normal; min-height: 2lh; }
+  .p2table small { font-size: 0.7rem; }
+  .p2table--drops thead th { font-size: 0.62rem; letter-spacing: -0.02em; }
   .p2table--drops tbody th { white-space: normal; font-size: 0.8rem; }
   .p2table--drops img { width: 24px; height: 24px; }
   .p2item { gap: 7px; }
@@ -1709,8 +1724,9 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 @media (max-width: 385px) {
   .p2raid__body, .p2drops__body, .p2drops__toggle { padding-inline: 10px; }
   .p2table th, .p2table td { padding-inline: 2px; font-size: 0.76rem; }
-  .p2table thead th, .p2table--drops thead th, .p2table small { font-size: 0.62rem; }
-  .p2table--drops { --tier: 57px; }
+  .p2table thead th, .p2table small { font-size: 0.62rem; }
+  .p2table--drops thead th { font-size: 0.56rem; }
+  .p2table--drops { --tier: 50px; }
   .p2table--drops tbody th, .p2fold__clip td { font-size: 0.75rem; }
   .p2diff img { width: 15px; height: 15px; }
 }
