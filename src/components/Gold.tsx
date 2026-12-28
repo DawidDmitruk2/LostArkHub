@@ -28,6 +28,14 @@ export function GoldRatio({ gained, available, className = "" }: { gained: numbe
   );
 }
 
+export function CombatPowerIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d="m13 19 6-6m-4.5 4.5L3.6 6.6A2 2 0 0 1 3 5.2V3h2.2a2 2 0 0 1 1.4.6L17.5 14.5M16 16l4 4m-1 1 2-2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** Combat power coloured like lostark.bible: red for DPS, green for supports. */
 export function CombatPowerValue({ cp }: { cp: CombatPower }) {
   return (
@@ -37,9 +45,7 @@ export function CombatPowerValue({ cp }: { cp: CombatPower }) {
           <path d="M10 2.5 16 5v4.6c0 3.6-2.5 6.5-6 7.9-3.5-1.4-6-4.3-6-7.9V5z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
         </svg>
       ) : (
-        <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-          <path d="m13 19 6-6m-4.5 4.5L3.6 6.6A2 2 0 0 1 3 5.2V3h2.2a2 2 0 0 1 1.4.6L17.5 14.5M16 16l4 4m-1 1 2-2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <CombatPowerIcon />
       )}
       {cp.estimate ? "≈" : ""}
       {cpFmt.format(cp.score)}

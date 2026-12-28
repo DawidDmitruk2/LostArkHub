@@ -215,6 +215,14 @@ describe("Guides API", () => {
     const read = await (await handleGuides(req("/api/guides", owner), env)).json();
     expect(read).toEqual({ sections, updatedAt: new Date(0).toISOString(), canEdit: true });
   });
+
+  it("keeps the Part 1 and Part 2 lists apart", async () => {
+    const { env } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
+    const read = async (path: string) => (await (await handleGuides(req(path, null), env)).json()).sections;
+    expect((await handleGuides(req("/api/guides?set=part2", owner, { method: "PUT", body: JSON.stringify({ sections }) }), env)).status).toBe(200);
+    expect(await read("/api/guides?set=part2")).toEqual(sections);
+    expect(await read("/api/guides")).toBeNull();
+  });
 });
 
 describe("Raid guide text API", () => {

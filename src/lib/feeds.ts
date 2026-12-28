@@ -62,17 +62,6 @@ const text = (s: string | undefined) => decode((s ?? "").replace(/<[^>]*>/g, " "
 /** Titles of the channel's broadcasts, e.g. "[LIVE] 로스트아크 On Air l 2026.11.20 19:00". */
 export const isLivestream = (title: string) => /\blive\b|on\s*air|라이브|생방송|로아온|loa\s*on/i.test(title);
 
-/**
- * The LOA ON broadcast in the channel feed: a video titled "로아온" / "LOA ON" published from a week before the show on.
- * (Plain "로스트아크 On Air" streams don't match.)
- */
-export function findLoaonVideo(videos: Pick<Video, "title" | "url" | "published">[], start: number): string | null {
-  const hit = videos
-    .filter((v) => /로아온|\bloa\s*-?\s*on\b/i.test(v.title) && Date.parse(v.published) >= start - 7 * 86_400_000)
-    .sort((a, b) => Date.parse(a.published) - Date.parse(b.published))[0];
-  return hit?.url ?? null;
-}
-
 /** Parse a YouTube channel Atom feed. */
 export function parseYouTubeFeed(xml: string): Video[] {
   return xml
@@ -126,7 +115,18 @@ export function parseKrNotices(html: string): Notice[] {
   return out;
 }
 
-export const translateUrl = (url: string) => `https://translate.google.com/translate?sl=ko&tl=en&u=${encodeURIComponent(url)}`;
+/** Google Translate rejects addresses with raw spaces, so the URL is normalized first. */
+export const translateUrl = (url: string) => `https://translate.google.com/translate?sl=ko&tl=en&u=${encodeURIComponent(new URL(url).href)}`;
+
+/** Korean sites open through Google Translate; every other link is returned as it is. */
+export function englishUrl(url: string): string {
+  try {
+    const host = new URL(url).hostname;
+    return /\.kr$|(^|\.)(loagg\.com|loaup\.com|loavesting\.com|iloa\.gg|onstove\.com)$/.test(host) ? translateUrl(url) : url;
+  } catch {
+    return url;
+  }
+}
 
 const isBalanceArticle = (title: string, href: string) => /balance/i.test(title) || /balance/i.test(href);
 
@@ -152,13 +152,15 @@ const COVER_BEFORE = 3 * 86_400_000;
 
 /**
  * Maxroll's balance articles, with the newest Korean balance notice put first (as a translated link)
- * when Maxroll has no article from around or after its date yet.
+ * when Maxroll has no article from around or after its date yet. If Maxroll couldn't be read just now it may well have
+ * one, so the patch then links to Maxroll's news page instead.
  */
-export function mergeBalance(maxroll: BalancePatch[], korean: Notice[]): BalancePatch[] {
+export function mergeBalance(maxroll: BalancePatch[], korean: Notice[], maxrollRead = true): BalancePatch[] {
   const newestKr = [...korean].sort((a, b) => b.date.localeCompare(a.date))[0];
   const newestMx = maxroll[0] ? new Date(maxroll[0].date).getTime() : 0;
   const out = [...maxroll];
   if (newestKr && new Date(newestKr.date).getTime() - COVER_BEFORE > newestMx) {
+    if (!maxrollRead) return [{ title: newestKr.label, date: newestKr.date, url: MAXROLL_NEWS, source: "maxroll" }, ...out];
     out.unshift({
       title: newestKr.label,
       date: newestKr.date,

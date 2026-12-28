@@ -1,7 +1,7 @@
+import { CONTACT } from "../lib/contact";
 import { linkHandler } from "../lib/router";
 
-const CONTACT = "dawid878ko@gmail.com";
-const UPDATED = "6 December 2026";
+const UPDATED = "28 December 2026";
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
@@ -27,6 +27,13 @@ export function Privacy() {
         When you look up a character or roster, or the planner refreshes item levels and recent clears, the character names
         and region are sent to our server, which fetches the public data from lostark.bible. We don't keep a record of these
         lookups.
+      </p>
+
+      <h2>If you email us</h2>
+      <p>
+        When you send feedback or a question, we get your email address and whatever you write. We use it only to read and answer
+        your message (our legitimate interest in replying and improving the site), and delete it when it's no longer needed. The
+        mailbox is on Gmail, so Google stores the message for us. Ask us any time to delete it sooner.
       </p>
 
       <h2>When you sign in</h2>

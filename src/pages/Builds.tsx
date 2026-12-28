@@ -1,5 +1,7 @@
 import { useState, type SubmitEvent } from "react";
-import { ARCHETYPES, CLASSES, NEXUS_TOOLS, nexusUrl, type Archetype } from "../data/classes";
+import { GuideTabs } from "../components/GuideTabs";
+import { ARCHETYPES, CLASSES, NEXUS_TOOLS, buildUrl, classIcon, type Archetype } from "../data/classes";
+import { TRACER_GUIDES, TRACER_VIDEOS } from "../data/tracer";
 import { useStored } from "../lib/store";
 
 interface SavedBuild {
@@ -94,13 +96,52 @@ function MyBuilds() {
   );
 }
 
-export function Builds() {
+/** Guides and videos for the class that arrives with Part 2. */
+function Tracer() {
+  return (
+    <section className="tracer">
+      <h2 className="tracer__title">
+        <img src={classIcon("Tracer")!} alt="" width={32} height={32} />
+        Tracer
+        <span>New class in Part 2</span>
+      </h2>
+      <div className="classgrid">
+        {TRACER_GUIDES.map((g) => (
+          <a key={g.url} className="classtile" href={g.url} target="_blank" rel="noopener noreferrer">
+            <span className="classtile__top">
+              <span className="classtile__name">{g.title}</span>
+            </span>
+            <span className="classtile__engr">{g.blurb}</span>
+            <span className="classtile__go" aria-hidden="true">
+              ↗
+            </span>
+          </a>
+        ))}
+      </div>
+      <div className="videogrid">
+        {TRACER_VIDEOS.map((v) => (
+          <a key={v.id} className="videotile" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
+            <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" width={320} height={180} loading="lazy" />
+            <span>{v.title}</span>
+            <small>{v.by}</small>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Class builds. `part1` is the owner's copy of the old tab: no Tracer, no link to the system guides. */
+export function Builds({ part1 = false }: { part1?: boolean }) {
   const [query, setQuery] = useState("");
   const [arch, setArch] = useState<"All" | Archetype>("All");
   const q = query.trim().toLowerCase();
 
+  // With nothing searched, Tracer has its own panel on top.
+  const tracer = !part1 && !q && arch === "All";
   const matches = CLASSES.filter(
     (c) =>
+      !((part1 || tracer) && c.href) &&
       (arch === "All" || c.archetype === arch) &&
       (!q ||
         c.name.toLowerCase().includes(q) ||
@@ -112,9 +153,10 @@ export function Builds() {
   return (
     <section className="page">
       <header className="page__head">
-        <h1>Builds</h1>
+        <h1>{part1 ? "Builds" : "Guides"}</h1>
         <p className="muted">Community class guides from Lost Ark Nexus. Pick a class to open its guide.</p>
       </header>
+      {!part1 && <GuideTabs path="/builds" />}
 
       <div className="toolbar">
         <input
@@ -134,14 +176,18 @@ export function Builds() {
         </div>
       </div>
 
+      {tracer && <Tracer />}
+      {tracer && <h2 className="classes__title">All other classes</h2>}
+
       {groups.length === 0 && <p className="empty">No classes match that search.</p>}
       {groups.map(({ a, list }) => (
         <section key={a} className="classgroup">
           <h2 className="classgroup__title">{a}</h2>
           <div className="classgrid">
             {list.map((c) => (
-              <a key={c.name} className="classtile" href={nexusUrl(c)} target="_blank" rel="noopener noreferrer">
+              <a key={c.name} className="classtile" href={buildUrl(c)} target="_blank" rel="noopener noreferrer">
                 <span className="classtile__top">
+                  <img src={classIcon(c.name)!} alt="" width={24} height={24} loading="lazy" />
                   <span className="classtile__name">{c.name}</span>
                   {c.roles.includes("Support") && <span className="dot dot--support" title="Can play support" />}
                 </span>

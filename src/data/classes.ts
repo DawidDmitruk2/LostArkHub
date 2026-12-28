@@ -1,3 +1,5 @@
+import { TRACER_GUIDES } from "./tracer";
+
 export type Archetype = "Warrior" | "Guardian Knight" | "Mage" | "Martial Artist" | "Assassin" | "Gunner" | "Specialist";
 export type Role = "DPS" | "Support";
 
@@ -9,6 +11,8 @@ export interface GameClass {
   nexus: string;
   /** The class's two class engravings (Ark Passive paths). */
   engravings?: [string, string];
+  /** Guide outside Nexus, for a class Nexus doesn't have yet. */
+  href?: string;
 }
 
 export const CLASSES: GameClass[] = [
@@ -38,6 +42,7 @@ export const CLASSES: GameClass[] = [
   { name: "Artillerist", archetype: "Gunner", nexus: "artillerist", roles: ["DPS"], engravings: ["Barrage Enhancement", "Firepower Enhancement"] },
   { name: "Machinist", archetype: "Gunner", nexus: "machinist", roles: ["DPS"], engravings: ["Evolutionary Legacy", "Arthetinean Skill"] },
   { name: "Gunslinger", archetype: "Gunner", nexus: "gunslinger", roles: ["DPS"], engravings: ["Peacemaker", "Time to Hunt"] },
+  { name: "Tracer", archetype: "Gunner", nexus: "tracer", roles: ["DPS"], engravings: ["Celestial Bow", "Quasar Protocol"], href: TRACER_GUIDES[0].url },
   { name: "Artist", archetype: "Specialist", nexus: "artist", roles: ["Support", "DPS"], engravings: ["Recurrence", "Full Bloom"] },
   { name: "Wildsoul", archetype: "Specialist", nexus: "wildsoul", roles: ["DPS"] },
   { name: "Dimensionalist", archetype: "Specialist", nexus: "dimensionalist", roles: ["DPS"] },
@@ -48,7 +53,7 @@ export const ARCHETYPES: Archetype[] = ["Warrior", "Guardian Knight", "Mage", "M
 
 export const NEXUS = "https://www.lostark.nexus";
 
-export const nexusUrl = (c: GameClass) => `${NEXUS}/${c.nexus}`;
+export const buildUrl = (c: GameClass) => c.href ?? `${NEXUS}/${c.nexus}`;
 
 /** Handy Lost Ark Nexus tools for build planning. */
 export const NEXUS_TOOLS = [

@@ -1,19 +1,21 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { Account } from "./components/Account";
 import { Starfield } from "./components/Starfield";
+import { TabMenu } from "./components/TabMenu";
 import { useAuth } from "./lib/auth";
+import { CONTACT, FEEDBACK_URL } from "./lib/contact";
 import { useNewsDots, type NewsDots } from "./lib/newsAlerts";
 import { linkHandler, usePath } from "./lib/router";
 import { NEWS_PATHS } from "./lib/newsTabs";
 import { Home } from "./pages/Home";
-import { Builds, Friends, Groups, Guides, News, Notepad, Planner, Privacy, Raids, Shared, Terms, Transfer, preloadPages } from "./pages/lazy";
+import { Builds, Codex, Friends, Groups, Guides, InfusionSim, News, Notepad, Part1Guides, Part1Raids, Planner, Privacy, Raids, RefiningSim, Shared, Terms, Transfer, preloadPages } from "./pages/lazy";
 
 const TABS = [
   { path: "/", label: "Home" },
   { path: "/planner", label: "Planner" },
   { path: "/raids", label: "Raids" },
-  { path: "/builds", label: "Builds" },
   { path: "/guides", label: "Guides" },
+  { path: "/codex", label: "Codex" },
   { path: "/news", label: "News" },
 ];
 
@@ -23,20 +25,60 @@ const EXTRAS = [
   { path: "/extras/transfer", label: "Transfer checklist", hint: "Get ready for Part 2 and Smilegate" },
 ];
 
+/** The Part 1 versions of these tabs, shown only to the site owner (ADMIN_EMAILS). Hidden, not secret: the site's code is public. */
+const PART1 = [
+  { path: "/old/raids", label: "Raids", hint: "Part 1 raid guides" },
+  { path: "/old/builds", label: "Builds", hint: "Part 1 class builds" },
+  { path: "/old/guides", label: "Guides", hint: "Part 1 system guides" },
+];
+
 const PAGE_TITLES: Record<string, string> = {
   "/friends": "Friends",
+  "/builds": "Class builds",
+  "/codex": "Item codex",
+  "/guides/infusion": "Magick Infusion sim",
+  "/guides/refining": "Refining sim",
   "/news/tldr": "TL;DR",
   "/privacy": "Privacy policy",
   "/terms": "Terms of use",
   ...Object.fromEntries(EXTRAS.map((e) => [e.path, e.label])),
+  ...Object.fromEntries(PART1.map((e) => [e.path, `${e.label} (Part 1)`])),
 };
+
+function NotFound() {
+  return (
+    <section className="page page--center">
+      <h1>Page not found</h1>
+      <p className="muted">That page doesn't exist.</p>
+      <a href="/" onClick={linkHandler("/")} className="btn">
+        Back home
+      </a>
+    </section>
+  );
+}
+
+/** Owner only; everyone else gets the usual "not found". Waits for sign-in first, so a reload doesn't flash it. */
+function Part1Page({ path }: { path: string }) {
+  const { status, user } = useAuth();
+  if (status === "loading") return <section className="page page--loading" />;
+  if (user?.admin) {
+    if (path === "/old/raids" || path.startsWith("/old/raids/")) return <Part1Raids slug={path.split("/")[3]} />;
+    if (path === "/old/builds") return <Builds part1 />;
+    if (path === "/old/guides") return <Part1Guides />;
+  }
+  return <NotFound />;
+}
 
 function Page({ path, dots }: { path: string; dots: NewsDots }) {
   if (path === "/") return <Home />;
   if (path === "/planner") return <Planner />;
-  if (path === "/raids" || path.startsWith("/raids/")) return <Raids slug={path.split("/")[2]} />;
+  if (path === "/raids" || path.startsWith("/raids/")) return <Raids />;
   if (path === "/builds") return <Builds />;
   if (path === "/guides") return <Guides />;
+  if (path === "/codex") return <Codex />;
+  if (path === "/guides/infusion") return <InfusionSim />;
+  if (path === "/guides/refining") return <RefiningSim />;
+  if (path.startsWith("/old/")) return <Part1Page path={path} />;
   if (NEWS_PATHS.includes(path)) return <News path={path} dots={dots} />;
   // TL;DR used to live under Extras.
   if (path === "/extras/tldr") return <News path="/news/tldr" dots={dots} />;
@@ -53,45 +95,19 @@ function Page({ path, dots }: { path: string; dots: NewsDots }) {
         <p className="muted">Signing you in…</p>
       </section>
     );
-  return (
-    <section className="page page--center">
-      <h1>Page not found</h1>
-      <p className="muted">That page doesn't exist.</p>
-      <a href="/" onClick={linkHandler("/")} className="btn">
-        Back home
-      </a>
-    </section>
-  );
+  return <NotFound />;
 }
 
 export default function App({ initialPath }: { initialPath?: string }) {
   const livePath = usePath();
   const path = initialPath ?? livePath;
-  const active = TABS.find((t) => (t.path === "/" ? path === "/" : path.startsWith(t.path)));
+  const active = TABS.find((t) => (t.path === "/" ? path === "/" : path.startsWith(t.path) || (t.path === "/guides" && path === "/builds")));
   const inExtras = path === "/extras" || path.startsWith("/extras/");
   const title = path.startsWith("/share/") ? "Shared raid groups" : PAGE_TITLES[path] ?? (active && active.path !== "/" ? active.label : inExtras ? EXTRAS[0].label : null);
 
   const { user } = useAuth();
   // Checks for new news on every page load; red dots on the News tab and its sections until they're visited.
   const newsDots = useNewsDots(path, !!user?.admin);
-
-  const [extrasOpen, setExtrasOpen] = useState(false);
-  const extrasBox = useRef<HTMLDivElement>(null);
-
-  // The Extras menu opens on hover (mouse) or tap/click; it closes on navigation, outside taps and Escape.
-  useEffect(() => setExtrasOpen(false), [path]);
-  useEffect(() => {
-    if (!extrasOpen) return;
-    const close = (e: PointerEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !extrasBox.current?.contains(e.target as Node)) setExtrasOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [extrasOpen]);
 
   // Old link: TL;DR moved from Extras to a News tab.
   useEffect(() => {
@@ -134,39 +150,8 @@ export default function App({ initialPath }: { initialPath?: string }) {
                 {t.path === "/news" && newsDots.nav && <span className="newdot" role="img" aria-label="New news" />}
               </a>
             ))}
-            <div className={`tabmenu ${extrasOpen ? "is-open" : ""}`} ref={extrasBox}>
-              <button
-                type="button"
-                onClick={() => setExtrasOpen((o) => !o)}
-                className="tab tabmenu__btn"
-                aria-haspopup="true"
-                aria-expanded={extrasOpen}
-                aria-current={inExtras ? "page" : undefined}
-              >
-                Extras
-                <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-                  <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <div className="tabmenu__list">
-                {EXTRAS.map((e) => (
-                  <a
-                    key={e.path}
-                    href={e.path}
-                    onClick={(ev) => {
-                      linkHandler(e.path)(ev);
-                      setExtrasOpen(false);
-                      (document.activeElement as HTMLElement | null)?.blur();
-                    }}
-                    className="tabmenu__item"
-                    aria-current={path === e.path ? "page" : undefined}
-                  >
-                    <span>{e.label}</span>
-                    <small>{e.hint}</small>
-                  </a>
-                ))}
-              </div>
-            </div>
+            <TabMenu label="Extras" items={EXTRAS} path={path} active={inExtras} />
+            {user?.admin && <TabMenu label="Part 1" items={PART1} path={path} active={path.startsWith("/old/")} />}
           </nav>
           <Account />
         </div>
@@ -184,7 +169,11 @@ export default function App({ initialPath }: { initialPath?: string }) {
           <p className="muted small">
             Fan-made site, not affiliated with Smilegate RPG or Amazon Games. Lost Ark is a trademark of Smilegate RPG. Guide links
             go to Lost Ark Nexus and Maxroll; news comes from playlostark.com; character data from lostark.bible; raid gold from
-            the community Tylobic rewards sheet and minimum DPS from the community boss-data sheet.
+            the community Tylobic rewards sheet and minimum DPS from the community boss-data sheet. Part 2 raid requirements, gold and
+            simulator odds come from Smilegate's Korean site; drops and item sources from Korean fan sites.
+          </p>
+          <p className="footer__feedback">
+            Found a mistake or have an idea? Send feedback to <a href={FEEDBACK_URL}>{CONTACT}</a>
           </p>
           <nav className="footer__links" aria-label="Legal">
             <a href="/privacy" onClick={linkHandler("/privacy")}>

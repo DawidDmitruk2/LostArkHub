@@ -16,7 +16,7 @@ describe("transfer checklist", () => {
   });
 
   it("has a picture for every item icon", () => {
-    const texts = [...tasks.map((t) => t.text), ...CONVERSIONS.flatMap((c) => [c.from, c.to])];
+    const texts = [...tasks.map((t) => t.text), ...CONVERSIONS.flatMap((c) => [c.from, c.to, c.note ?? ""])];
     const names = [...tasks.flatMap((t) => t.icons ?? []), ...texts.flatMap((t) => itemSegments(t).flatMap((s) => s.icon ?? []))];
     for (const n of names) expect(existsSync(`public/items/${n}.webp`), n).toBe(true);
     for (const t of texts) expect(itemSegments(t).filter((s) => !s.icon).map((s) => s.text).join("")).not.toMatch(/[{}|]/);

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { KR_YOUTUBE_STREAMS, findLoaonVideo, type FeedPayload, type Video } from "../lib/feeds";
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
+import { PART2_TARGET } from "../data/transferChecklist";
 import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, raidCleared, raidsLeft, regionOf, rollover, rosterGold, type PlannerState } from "../lib/planner";
 import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration, todaysEvents, nextSpawn, WORLD_EVENTS } from "../lib/resets";
 import { linkHandler } from "../lib/router";
@@ -41,76 +41,23 @@ function Countdown(props: { label: string; next: Date; now: Date }) {
   );
 }
 
-/** LOA ON Winter 2026: KINTEX, Korea, and livestreamed; the show starts at 16:00 KST. The timer goes away on 2 January, visitor's local time. */
-const LOAON = { name: "LOA ON Winter 2026", start: Date.parse("2026-12-19T16:00:00+09:00"), liveFor: 6 * 3_600_000, hideAt: Date.parse("2027-01-02T00:00:00") };
-/** The "WINTER SHOWCASE 2026" note on the TL;DR page. */
-const LOAON_TLDR = "/news/tldr?note=d8b01574-91ea-4d86-8859-8e0d7a8d5787";
-
-/** The LOA ON broadcast on the official channel, once the show is over; falls back to the channel's livestreams page. */
-function useLoaonVod(over: boolean): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!over) return;
-    let alive = true;
-    (async () => {
-      let found: string | null = null;
-      try {
-        const res = await fetch("/api/streams", { signal: AbortSignal.timeout(15_000) });
-        const body = (await res.json()) as FeedPayload<Video> | { error: string };
-        if (res.ok && !("error" in body)) found = findLoaonVideo(body.items, LOAON.start);
-      } catch {
-        /* fall back to the channel */
-      }
-      if (alive) setUrl(found ?? KR_YOUTUBE_STREAMS);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [over]);
-  return url;
-}
-
-/** A small countdown pill to the next LOA ON; says it's live during the show, then links the VOD and TL;DR until hideAt. */
-function EventCountdown({ now }: { now: Date }) {
-  const left = LOAON.start - now.getTime();
-  const over = left < -LOAON.liveFor;
-  const vod = useLoaonVod(over);
-  if (now.getTime() >= LOAON.hideAt) return null;
-  if (over) {
-    return (
-      <p className="eventtimer">
-        <span className="eventtimer__name">{LOAON.name}</span>
-        <span className="eventtimer__links">
-          {vod ? (
-            <a className="eventtimer__vod" href={vod} target="_blank" rel="noopener noreferrer">
-              Watch VOD
-            </a>
-          ) : (
-            <span className="eventtimer__time muted">…</span>
-          )}
-          <a className="eventtimer__tldr" href={LOAON_TLDR} onClick={linkHandler(LOAON_TLDR)}>
-            Read TL;DR
-          </a>
-        </span>
-      </p>
-    );
-  }
-  const when = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(LOAON.start);
-  if (left <= 0) {
-    return (
-      <p className="eventtimer eventtimer--live" title={`Started ${when}`}>
-        <span className="eventtimer__dot" aria-hidden="true" />
-        {LOAON.name} is live
-      </p>
-    );
-  }
-  const p = splitDuration(left);
+/** Countdown to the Part 2 target date. On the day it says so; three days later it goes away. */
+function Part2Countdown({ now }: { now: Date }) {
+  const left = PART2_TARGET - now.getTime();
+  if (left < -3 * 86_400_000) return null;
+  const p = splitDuration(Math.max(0, left));
   const parts = [p.days > 0 && `${p.days}d`, `${String(p.hours).padStart(2, "0")}h`, `${String(p.minutes).padStart(2, "0")}m`, `${String(p.seconds).padStart(2, "0")}s`].filter(Boolean);
   return (
-    <p className="eventtimer" title={`${when} (your local time)`}>
-      <span className="eventtimer__name">{LOAON.name}</span>
-      <span className="eventtimer__time">{parts.join(" ")}</span>
-    </p>
+    <a
+      className="eventtimer"
+      href="/extras/transfer"
+      onClick={linkHandler("/extras/transfer")}
+      title="Smilegate is targeting January 20 for the servers to reopen with Part 2. The exact time isn't announced, so this counts to the start of that day (UTC)."
+    >
+      <span className="eventtimer__name">Lost Ark Part 2</span>
+      <span className="eventtimer__time">{left > 0 ? parts.join(" ") : "Launch day"}</span>
+      <span className="eventtimer__note">Target date: January 20</span>
+    </a>
   );
 }
 
@@ -583,6 +530,7 @@ function RecentLogs(props: { logs: LogsByName | null; error: string | null; onRe
           <LogTable logs={saved.saved} scroll {...table} />
         </>
       )}
+      <p className="homelogs__ending">Recent clears and saved logs will be removed from the site when Part 2 arrives.</p>
     </section>
   );
 }
@@ -685,7 +633,7 @@ export function Home() {
           <ServerStatus />
         </div>
         <header className="page__head page__head--center">
-          <EventCountdown now={now} />
+          <Part2Countdown now={now} />
           <h1>Reset timers</h1>
           <p className="muted">NA &amp; EU servers · shown in your local time</p>
         </header>

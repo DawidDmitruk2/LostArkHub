@@ -102,15 +102,15 @@ export const liveStreams = cached(
 
 /**
  * Maxroll's English write-ups first. If Maxroll can't be reached from here, the bundled snapshot of its
- * articles stands in, so known patches still link to Maxroll. Only a Korean patch newer than every
- * Maxroll article is linked to the Korean notice (through Google Translate).
+ * articles stands in, so known patches still link to Maxroll, and a newer patch links to Maxroll's news page.
+ * Only a patch Maxroll really hasn't covered is linked to the Korean notice (through Google Translate).
  */
-export const balance = cached("/api/balance/v2", MAXROLL_NEWS, async () => {
+export const balance = cached("/api/balance/v3", MAXROLL_NEWS, async () => {
   const [mx, kr] = await Promise.allSettled([fetchText(MAXROLL_NEWS), fetchText(KR_BALANCE_SEARCH)]);
   const live = mx.status === "fulfilled" ? parseMaxrollBalance(mx.value) : [];
   const known = new Map<string, BalancePatch>();
   for (const p of [...live, ...(maxrollSnapshot.items as BalancePatch[])]) if (!known.has(p.url)) known.set(p.url, p);
   const maxroll = [...known.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   const korean = kr.status === "fulfilled" ? parseKrNotices(kr.value) : [];
-  return mergeBalance(maxroll, korean);
+  return mergeBalance(maxroll, korean, live.length > 0);
 });

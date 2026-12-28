@@ -23,22 +23,31 @@ function retry<T>(chunk: Promise<T>): Promise<T> {
 // prefetch uses these directly: a failed prefetch must not reload the page.
 const loaders = {
   Builds: () => import("./Builds"),
+  Codex: () => import("./Codex"),
   Friends: () => import("./Friends"),
   Groups: () => import("./Groups"),
   Guides: () => import("./Guides"),
   Legal: () => import("./Legal"),
   News: () => import("./News"),
   Notepad: () => import("./Notepad"),
+  Part1Raids: () => import("./Part1Raids"),
   Planner: () => import("./Planner"),
   Raids: () => import("./Raids"),
+  Refining: () => import("./RefiningSim"),
+  Infusion: () => import("./InfusionSim"),
   Shared: () => import("./Shared"),
   Transfer: () => import("./Transfer"),
 };
 
 export const Builds = lazy(() => retry(loaders.Builds()).then((m) => ({ default: m.Builds })));
+export const Codex = lazy(() => retry(loaders.Codex()).then((m) => ({ default: m.Codex })));
 export const Friends = lazy(() => retry(loaders.Friends()).then((m) => ({ default: m.Friends })));
 export const Groups = lazy(() => retry(loaders.Groups()).then((m) => ({ default: m.Groups })));
 export const Guides = lazy(() => retry(loaders.Guides()).then((m) => ({ default: m.Guides })));
+export const Part1Guides = lazy(() => retry(loaders.Guides()).then((m) => ({ default: m.Part1Guides })));
+export const Part1Raids = lazy(() => retry(loaders.Part1Raids()).then((m) => ({ default: m.Part1Raids })));
+export const InfusionSim = lazy(() => retry(loaders.Infusion()).then((m) => ({ default: m.InfusionSim })));
+export const RefiningSim = lazy(() => retry(loaders.Refining()).then((m) => ({ default: m.RefiningSim })));
 export const Privacy = lazy(() => retry(loaders.Legal()).then((m) => ({ default: m.Privacy })));
 export const Terms = lazy(() => retry(loaders.Legal()).then((m) => ({ default: m.Terms })));
 export const News = lazy(() => retry(loaders.News()).then((m) => ({ default: m.News })));

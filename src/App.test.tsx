@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // renderToString can't wait for lazy pages, so the tests render the real pages directly.
 vi.mock("./pages/lazy", async () => {
-  const [b, f, g, gu, l, n, no, p, r, s, t] = await Promise.all([
+  const [b, f, g, gu, l, n, no, p, r, s, t, r1, inf, ref, cx] = await Promise.all([
     import("./pages/Builds"),
     import("./pages/Friends"),
     import("./pages/Groups"),
@@ -15,23 +15,42 @@ vi.mock("./pages/lazy", async () => {
     import("./pages/Raids"),
     import("./pages/Shared"),
     import("./pages/Transfer"),
+    import("./pages/Part1Raids"),
+    import("./pages/InfusionSim"),
+    import("./pages/RefiningSim"),
+    import("./pages/Codex"),
   ]);
   return {
     Builds: b.Builds, Friends: f.Friends, Groups: g.Groups, Guides: gu.Guides, Privacy: l.Privacy, Terms: l.Terms,
-    News: n.News, Notepad: no.Notepad, Planner: p.Planner, Raids: r.Raids, Shared: s.Shared, Transfer: t.Transfer, preloadPages: () => {},
+    News: n.News, Notepad: no.Notepad, Planner: p.Planner, Raids: r.Raids, Shared: s.Shared, Transfer: t.Transfer,
+    Part1Raids: r1.Part1Raids, Part1Guides: gu.Part1Guides, InfusionSim: inf.InfusionSim, RefiningSim: ref.RefiningSim, Codex: cx.Codex, preloadPages: () => {},
   };
 });
 import App from "./App";
 import { AuthProvider } from "./lib/auth";
-import { CLASSES, nexusUrl } from "./data/classes";
+import { CLASSES, buildUrl } from "./data/classes";
 import { GUIDE_SECTIONS, guideUrl } from "./data/guides";
+import { PART2_GUIDES } from "./data/part2Guides";
+import { CODEX } from "./data/codex";
+import { TRACER_VIDEOS } from "./data/tracer";
+import { PART2_RAIDS, guaranteedDrops, tiersFor } from "./data/part2Raids";
 import { RAID_GUIDES } from "./data/raids";
+import { Part1Guides } from "./pages/Guides";
+import { Part1Raids } from "./pages/Part1Raids";
 import { normalize } from "./lib/router";
 
 const render = (path: string) =>
   renderToString(
     <AuthProvider>
       <App initialPath={path} />
+    </AuthProvider>,
+  );
+
+/** The owner-only Part 1 raid page, without the sign-in check. */
+const renderPart1Raid = (slug?: string) =>
+  renderToString(
+    <AuthProvider>
+      <Part1Raids slug={slug} />
     </AuthProvider>,
   );
 
@@ -44,7 +63,7 @@ describe("routing", () => {
 
   it("shows the tabs on every page and marks the active one", () => {
     const html = render("/raids/serca");
-    for (const label of ["Home", "Planner", "Raids", "Builds", "Guides", "News"]) expect(html).toContain(`>${label}</a>`);
+    for (const label of ["Home", "Planner", "Raids", "Guides", "Codex", "News"]) expect(html).toContain(`>${label}</a>`);
     expect(html).toMatch(/aria-current="page"[^>]*>Raids</);
   });
 
@@ -64,8 +83,77 @@ describe("routing", () => {
     expect(html).not.toContain('checked=""');
   });
 
-  it("guides link to Lost Ark Nexus", () => {
+  it("hides the Part 1 pages from visitors", () => {
+    expect(render("/")).not.toContain('href="/old/');
+    for (const path of ["/old/raids", "/old/raids/serca", "/old/guides"]) expect(render(path)).not.toMatch(/Raid guides|Lost Ark Nexus<\/a>\s*\./);
+  });
+
+  it("raids show requirements, gold, drops and guides for the Party difficulties", () => {
+    const html = render("/raids");
+    for (const r of PART2_RAIDS) {
+      expect(html).toContain(`src="/raids/${r.slug}.webp"`);
+      for (const d of guaranteedDrops(r)) expect(html).toContain(d.name);
+      for (const t of tiersFor(r, "party")) for (const v of [t.ilvl, t.combatPower.toLocaleString("en-US"), (t.gold[0] + t.gold[1]).toLocaleString("en-US")]) expect(html).toContain(String(v));
+    }
+    expect(html.match(/>Maxroll</g)).toHaveLength(6);
+    expect(html).toContain("In development: flex raids.");
+    expect(html).toContain("Ancient +10%");
+    for (const n of [3, 6, 10]) expect(html).toContain(`/items/special-${n}.svg`);
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*><img[^>]*t4-gear/);
+    expect(html.match(/>Min DPS sheet</g)).toHaveLength(3);
+    expect(html.match(/>Memorizer/g)).toHaveLength(5);
+  });
+
+  it("guides list the Part 2 links and both simulators", () => {
     const html = render("/guides");
+    for (const s of PART2_GUIDES) for (const l of s.links) expect(html).toContain(`href="${l.url.replaceAll("&", "&amp;")}"`);
+    for (const path of ["/guides/infusion", "/guides/refining"]) expect(html).toContain(`href="${path}"`);
+    // Daily and Weekly are compact lists, not tiles.
+    expect(html).toMatch(/todo--daily.*Adventurer&#x27;s Requests.*todo--weekly.*World Boss/s);
+    // Search first, simulators last.
+    expect(html.indexOf("Search guides")).toBeLessThan(html.indexOf("Start here"));
+    expect(html.indexOf(">Simulators<")).toBeGreaterThan(html.indexOf(">Calculators<"));
+    expect(render("/guides/infusion")).toContain("Magick Infusion sim</h1>");
+    expect(render("/guides/refining")).toContain("Refining sim</h1>");
+  });
+
+  it("class builds live inside the Guides tab, with Tracer on top", () => {
+    const html = render("/builds");
+    expect(html).toMatch(/class="tab" aria-current="page">Guides</);
+    expect(html).toMatch(/href="\/builds"[^>]*aria-current="page"/);
+    for (const v of TRACER_VIDEOS) expect(html).toContain(`watch?v=${v.id}`);
+  });
+
+  it("the codex lists every item with its sources", () => {
+    const html = render("/codex");
+    for (const i of CODEX) expect(html).toContain(`/items/${i.icon}.webp`);
+    expect(html).toContain("Lumenter Fusion Material");
+    expect(html).toMatch(/href="https:\/\/lostark-part2-notes[^>]*>Destiny Growth Coin/);
+  });
+
+  it("every page has a feedback email in the footer", () => {
+    for (const path of ["/", "/raids", "/privacy"]) expect(render(path)).toContain('href="mailto:maildawid.dev@gmail.com?subject=');
+  });
+
+  it("home counts down to Part 2", () => {
+    vi.useFakeTimers({ now: Date.UTC(2027, 0, 1) });
+    try {
+      const html = render("/");
+      expect(html).toContain("Lost Ark Part 2");
+      expect(html).toContain("19d 00h 00m 00s");
+      vi.setSystemTime(Date.UTC(2027, 0, 24));
+      expect(render("/")).not.toContain("Lost Ark Part 2");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Part 1 guides link to Lost Ark Nexus", () => {
+    const html = renderToString(
+      <AuthProvider>
+        <Part1Guides />
+      </AuthProvider>,
+    );
     for (const s of GUIDE_SECTIONS) for (const l of s.links) expect(html).toContain(`href="${guideUrl(l.key)}"`);
   });
 
@@ -97,26 +185,25 @@ describe("routing", () => {
     expect(html).toContain("Import roster");
   });
 
-  it("raid guides show the gold for each difficulty under the item levels", () => {
-    expect(render("/raids/serca")).toMatch(/ilvls__gold[^>]*>.*54,000g/);
+  it("Part 1 raid guides show the gold for each difficulty under the item levels", () => {
+    expect(renderPart1Raid("serca")).toMatch(/ilvls__gold[^>]*>.*54,000g/);
   });
 
   it("raid guides show minimum DPS per player for each gate and difficulty", () => {
-    const html = render("/raids/belgardin");
+    const html = renderPart1Raid("belgardin");
     for (const v of ["483M", "769M", "1.38B", "417M", "670M", "1.20B"]) expect(html).toContain(v);
     expect(html).toContain("Minimum DPS");
   });
 
   it("renders a raid guide per slug and defaults to the first", () => {
-    for (const r of RAID_GUIDES) expect(render(`/raids/${r.slug}`)).toContain(r.gates[0].boss);
-    expect(render("/raids")).toContain(`<h2>${RAID_GUIDES[0].name}</h2>`);
-    expect(render("/raids")).not.toContain(RAID_GUIDES[0].intro.slice(0, 30));
+    for (const r of RAID_GUIDES) expect(renderPart1Raid(r.slug)).toContain(r.gates[0].boss);
+    expect(renderPart1Raid()).toContain(`<h2>${RAID_GUIDES[0].name}</h2>`);
+    expect(renderPart1Raid()).not.toContain(RAID_GUIDES[0].intro.slice(0, 30));
   });
 
-  it("builds link every class to Lost Ark Nexus, with no Reddit/YouTube links", () => {
+  it("builds link every class to its guide", () => {
     const html = render("/builds");
-    for (const c of CLASSES) expect(html).toContain(`href="${nexusUrl(c)}"`);
-    expect(html).not.toMatch(/reddit\.com|youtube\.com/);
+    for (const c of CLASSES) expect(html).toContain(`href="${buildUrl(c)}"`);
   });
 
   it("news shows a loading message until the live fetch arrives", () => {

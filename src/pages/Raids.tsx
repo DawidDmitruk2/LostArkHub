@@ -1,294 +1,260 @@
-import { useEffect, useState } from "react";
-import { CoinIcon, fmtG } from "../components/Gold";
-import { modeGold, raidById } from "../data/plannerRaids";
-import { MIN_DPS_SHEET, RAID_GUIDES, type Gate, type RaidGuide } from "../data/raids";
-import { GuideEditor } from "../components/GuideEditor";
-import { api, useAuth } from "../lib/auth";
-import { applyText, textOf, type GuideText } from "../lib/raidGuideText";
-import { linkHandler } from "../lib/router";
+import { Fragment, useState } from "react";
+import { CoinIcon, CombatPowerIcon, fmtG } from "../components/Gold";
+import { PART2_RAIDS, PART2_RAIDS_SOURCE, GRADE_ODDS_URL, chanceDrops, gradeOdds, guaranteedDrops, tiersFor, type Part2Mode, type Part2Raid, type Part2Tier } from "../data/part2Raids";
+import { MIN_DPS_SHEET, RAID_GUIDES } from "../data/raids";
+import { translateUrl } from "../lib/feeds";
 
-type Mode = "hard" | "nightmare";
+const MODES: [Part2Mode, string][] = [
+  ["companion", "Solo"],
+  ["party", "Party"],
+];
 
-/** 205_511_399 -> "206M", 1_375_452_007 -> "1.38B". */
-export const fmtDps = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : `${Math.round(n / 1e6)}M`);
+const ItemIcon = ({ icon }: { icon: string }) => <img src={`/items/${icon}.webp`} alt="" width={28} height={28} loading="lazy" />;
 
-/** One compact line per gate: minimum DPS per DPS player for each difficulty, the selected one highlighted. */
-function GateDps({ gate, raid, mode }: { gate: Gate; raid: RaidGuide; mode: Mode }) {
-  if (!gate.minDps) return null;
-  const tiers = [
-    { key: "normal", label: raid.labels.normal ?? "Normal" },
-    { key: "hard", label: raid.labels.hard },
-    { key: "nightmare", label: raid.labels.nightmare },
-  ] as const;
+/** Lost Ark's own trophies, one colour per difficulty. */
+function Difficulty({ name }: { name: Part2Tier["name"] }) {
   return (
-    <p className="gatedps">
-      <span className="gatedps__label" title="Minimum DPS each DPS player needs (supports excluded); hover a value for the team total">
-        Min DPS<span className="gatedps__per"> / player</span>
-      </span>
-      {tiers.map((t) => {
-        const d = gate.minDps![t.key];
-        return (
-          <span
-            key={t.key}
-            className={`gatedps__val ${t.key === mode ? `is-on ${t.key === "nightmare" ? "is-nm" : ""}` : ""}`}
-            title={`${t.label}: ${fmtDps(d.player)} per DPS player, ${fmtDps(d.team)} for the whole team`}
-          >
-            <small>{t.label}</small> {fmtDps(d.player)}
-          </span>
-        );
-      })}
-    </p>
+    <span className={`p2diff p2diff--${name.toLowerCase()}`}>
+      <img src={`/items/difficulty-${name.toLowerCase()}.webp`} alt="" width={24} height={24} />
+      {name}
+    </span>
   );
 }
 
-/** Gate name and boss, with the boss's type and weakness as a quiet tag. */
-function GateTitle({ gate }: { gate: Gate }) {
-  const info = [gate.bossType, gate.weakness && `weak to ${gate.weakness}`].filter(Boolean).join(" · ");
+function RaidCard({ raid }: { raid: Part2Raid }) {
+  const [mode, setMode] = useState<Part2Mode>("party");
+  const [open, setOpen] = useState(false);
+  const [gearOpen, setGearOpen] = useState(false);
+  const party = mode === "party";
+  const tiers = tiersFor(raid, mode);
+  const always = guaranteedDrops(raid).filter((d) => tiers.some((t) => d.amount(t)));
+  const chance = chanceDrops(raid, mode);
+  const guides = RAID_GUIDES.find((r) => r.slug === raid.slug)?.links.filter((l) => /^(Maxroll|Memorizer)/.test(l.label)) ?? [];
+  const byGate = [
+    { gate: "Gate 1", links: guides.filter((l) => l.label.includes("Gate 1")) },
+    { gate: "Gate 2", links: guides.filter((l) => l.label.includes("Gate 2")) },
+    { gate: "Both gates", links: guides.filter((l) => !l.label.includes("Gate")) },
+  ].filter((g) => g.links.length);
+  const grades = gradeOdds(raid, tiers);
+  const dropsId = `drops-${raid.slug}`;
+
   return (
-    <h3 className="gatetitle">
-      <span>
-        {gate.name} <span className="muted">· {gate.boss}</span>
-      </span>
-      {info && <span className="gatetitle__info">{info}</span>}
-    </h3>
-  );
-}
-
-interface GuideEdit {
-  canEdit: boolean;
-  edited: boolean;
-  onSave: (text: GuideText | null) => Promise<void>;
-}
-
-function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
-  const [mode, setMode] = useState<Mode>("hard");
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const save = async (text: GuideText | null) => {
-    setSaving(true);
-    setError(null);
-    try {
-      await edit.onSave(text);
-      setEditing(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save");
-    } finally {
-      setSaving(false);
-    }
-  };
-  const planned = raidById(raid.slug);
-  const regular = (planned?.modes ?? []).filter((m) => !m.solo);
-  const solo = planned?.modes.find((m) => m.solo);
-  const tiers = [
-    ...(solo ? [{ key: "solo", label: solo.label, ilvl: solo.ilvl, gold: modeGold(solo), on: false }] : []),
-    ...(["normal", "hard", "nightmare"] as const).map((key, i) => ({
-      key,
-      label: key === "normal" ? (raid.labels.normal ?? "Normal") : raid.labels[key],
-      ilvl: raid.ilvl[key],
-      gold: regular[i] ? modeGold(regular[i]) : null,
-      on: key === mode,
-    })),
-  ];
-  return (
-    <article className="guide">
-      <header className="guide__head">
-        <div>
-          <p className="eyebrow">{raid.kind}</p>
-          <h2>{raid.name}</h2>
-        </div>
-        <dl className="ilvls">
-          {tiers.map((t) => (
-            <div key={t.key} className={t.on ? `is-on ${t.key === "nightmare" ? "is-nm" : ""}` : t.key === "solo" ? "is-solo" : ""}>
-              <dt>{t.label}</dt>
-              <dd>{t.ilvl}</dd>
-              {t.gold && (
-                <dd className="ilvls__gold" title={t.gold.bound ? `${fmtG(t.gold.unbound)} tradable + ${fmtG(t.gold.bound)} bound` : "All tradable"}>
-                  <CoinIcon size={12} />
-                  {fmtG(t.gold.bound + t.gold.unbound)}
-                </dd>
-              )}
-              {t.gold && t.gold.bound > 0 && <dd className="ilvls__bound">{t.gold.unbound === 0 ? "all bound" : `${fmtG(t.gold.bound)} bound`}</dd>}
-            </div>
-          ))}
-        </dl>
-      </header>
-
-      <hr className="guide__rule" />
-
-      <div className="guide__bar">
-      <div className="segmented" role="tablist" aria-label="Difficulty">
-        <button role="tab" aria-selected={mode === "hard"} onClick={() => setMode("hard")}>
-          {raid.labels.hard} guide
-        </button>
-        <button role="tab" aria-selected={mode === "nightmare"} onClick={() => setMode("nightmare")} className="segmented__nm">
-          {raid.labels.nightmare} changes
-        </button>
+    <article className="p2raid">
+      <div className="p2raid__art">
+        <img src={`/raids/${raid.slug}.webp`} alt={raid.boss} width={1000} height={870} />
       </div>
-        <a className="mindps" href={MIN_DPS_SHEET} target="_blank" rel="noopener noreferrer" title="Boss HP and the minimum team / individual DPS needed for each raid (Google Sheets)">
-          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
-            <path d="M3 16h14M5 13V9M9 13V5M13 13V8M17 13V3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          Minimum DPS ↗
-        </a>
-      </div>
+      <div className="p2raid__body">
+        <header className="p2raid__head">
+          <div>
+            <h2>{raid.name}</h2>
+            <span className="muted small">{raid.kind}</span>
+          </div>
+          <div className="p2tabs" role="group" aria-label={`${raid.name} mode`} data-mode={mode}>
+            {MODES.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </header>
 
-      {editing ? (
-        <GuideEditor
-          initial={textOf(raid)}
-          labels={raid.labels}
-          edited={edit.edited}
-          saving={saving}
-          error={error}
-          onSave={(t) => void save(t)}
-          onReset={() => void save(null)}
-          onCancel={() => {
-            setEditing(false);
-            setError(null);
-          }}
-        />
-      ) : mode === "hard" ? (
-        <>
-          <section className="guide__block">
-            <h3>Good to know</h3>
-            <ul className="bullets">
-              {raid.general.map((g, i) => (
-                <li key={i}>{g}</li>
+        <table className="p2table">
+          <thead>
+            <tr>
+              <th scope="col">Difficulty</th>
+              <th scope="col">Item level</th>
+              <th scope="col">Combat Power</th>
+              <th scope="col">Gold</th>
+            </tr>
+          </thead>
+          {/* A new key per mode replays the fade-in. */}
+          <tbody key={mode}>
+            {tiers.map((t) => {
+              const total = t.gold[0] + t.gold[1];
+              const bound = party ? t.partyBound : total;
+              return (
+                <tr key={t.name}>
+                  <th scope="row">
+                    <Difficulty name={t.name} />
+                  </th>
+                  <td>{t.ilvl}</td>
+                  <td>
+                    <span className="cp cp--dps">
+                      <CombatPowerIcon /> {t.combatPower.toLocaleString("en-US")}
+                    </span>
+                  </td>
+                  <td title={`Gate 1: ${fmtG(t.gold[0])}, Gate 2: ${fmtG(t.gold[1])}`}>
+                    <span className="p2table__gold">
+                      <CoinIcon size={12} /> {fmtG(total)}
+                    </span>
+                    <small>{bound === total ? "all bound" : bound === 0 ? "all tradable" : `${fmtG(bound)} bound`}</small>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        <div className="p2links">
+          {byGate.map((g) => (
+            <span key={g.gate}>
+              {g.gate}
+              {g.links.map((l) => (
+                <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">
+                  {l.label.split(" ")[0]}
+                </a>
               ))}
-            </ul>
-          </section>
-          {raid.gates.map((gate, gi) => (
-            <section key={gi} className="guide__block">
-              <GateTitle gate={gate} />
-              <GateDps gate={gate} raid={raid} mode={mode} />
-              <ol className="mechs">
-                {gate.hard.map((m, mi) => (
-                  <li key={mi}>
-                    {m.at && <span className="mechs__at">{m.at}</span>}
-                    <div>
-                      <strong>{m.name}</strong>
-                      <p>{m.tip}</p>
-                    </div>
+            </span>
+          ))}
+          <a className="p2links__dps" href={MIN_DPS_SHEET} target="_blank" rel="noopener noreferrer">
+            Min DPS sheet
+          </a>
+        </div>
+      </div>
+
+      <div className="p2drops" data-open={open || undefined}>
+        <button type="button" className="p2drops__toggle" aria-expanded={open} aria-controls={dropsId} onClick={() => setOpen((o) => !o)}>
+          Drops
+          <span className="p2drops__peek" aria-hidden="true">
+            {[...always, ...chance].map((d) => (
+              <ItemIcon key={d.icon} icon={d.icon} />
+            ))}
+          </span>
+        </button>
+        <div className="p2drops__clip" id={dropsId} inert={!open}>
+          <div className="p2drops__body">
+            <table className="p2table p2table--drops">
+              <thead>
+                <tr>
+                  <th scope="col">Every clear</th>
+                  {tiers.map((t) => (
+                    <th key={t.name} scope="col">
+                      <span className={`p2diff--${t.name.toLowerCase()}`}>{t.name}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody key={mode}>
+                {always.map((d) => {
+                  // Gear / accessories: the row opens to show which grades each piece can be.
+                  const gear = d.icon.startsWith("t4-");
+                  const label = (
+                    <>
+                      <ItemIcon icon={d.icon} />
+                      {d.name}
+                    </>
+                  );
+                  return (
+                    <Fragment key={d.icon}>
+                      <tr>
+                        <th scope="row">
+                          {gear ? (
+                            <button type="button" className="p2item p2gear" aria-expanded={gearOpen} onClick={() => setGearOpen((o) => !o)}>
+                              {label}
+                              <small>drop chances</small>
+                            </button>
+                          ) : (
+                            <span className="p2item">{label}</span>
+                          )}
+                        </th>
+                        {tiers.map((t) => (
+                          <td key={t.name}>
+                            {d.amount(t)?.toLocaleString("en-US") ?? <span className="muted">–</span>}
+                            {d.note && <small>{d.note(t)}</small>}
+                          </td>
+                        ))}
+                      </tr>
+                      {gear && (
+                        <tr className="p2fold" data-open={gearOpen || undefined}>
+                          <td colSpan={tiers.length + 1}>
+                            <div className="p2fold__clip" inert={!gearOpen}>
+                              <table className="p2table p2table--drops">
+                                <tbody>
+                                  {grades.map((g) => (
+                                    <tr key={g.grade}>
+                                      <th scope="row">
+                                        <span className={`p2grade p2grade--${g.grade.split(" ")[0].toLowerCase()}`}>
+                                          {g.grade.includes("+") && <img src={`/items/special-${parseInt(g.grade.split("+")[1])}.svg`} alt="" width={20} height={20} />}
+                                          {g.grade}
+                                        </span>
+                                      </th>
+                                      {g.chances.map((c, i) => (
+                                        <td key={tiers[i].name}>{c ? `${c}%` : <span className="muted">–</span>}</td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                  <tr className="p2fold__source">
+                                    <td colSpan={tiers.length + 1}>
+                                      <a href={translateUrl(GRADE_ODDS_URL)} target="_blank" rel="noopener noreferrer">
+                                        Official table ↗
+                                      </a>
+                                    </td>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="p2drops__chance">
+              <h3>Chance, Gate 2</h3>
+              <ul>
+                {chance.map((d) => (
+                  <li key={d.icon} className="p2item">
+                    <ItemIcon icon={d.icon} />
+                    {d.name}
                   </li>
                 ))}
-              </ol>
-            </section>
-          ))}
-        </>
-      ) : (
-        <>
-          <p className="callout">
-            Everything from the {raid.labels.hard} guide still applies. These are the differences on {raid.labels.nightmare}.
-          </p>
-          <section className="guide__block">
-            <h3>General changes</h3>
-            <ul className="bullets bullets--nm">
-              {raid.nightmareGeneral.map((g, i) => (
-                <li key={i}>{g}</li>
-              ))}
-            </ul>
-          </section>
-          {raid.gates.map((gate, gi) => (
-            <section key={gi} className="guide__block">
-              <GateTitle gate={gate} />
-              <GateDps gate={gate} raid={raid} mode={mode} />
-              <ul className="bullets bullets--nm">
-                {gate.nightmare.map((n, i) => (
-                  <li key={i}>{n}</li>
-                ))}
               </ul>
-            </section>
-          ))}
-        </>
-      )}
-
-      <footer className="guide__links">
-        <span className="muted small">Full guides:</span>
-        {raid.links.map((l) => (
-          <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="pill-link">
-            {l.label} ↗
-          </a>
-        ))}
-        {edit.canEdit && !editing && (
-          <button
-            className="btn btn--ghost guide__edit"
-            onClick={() => {
-              setEditing(true);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          >
-            ✎ Edit guide
-          </button>
-        )}
-      </footer>
+            </div>
+          </div>
+        </div>
+      </div>
     </article>
   );
 }
 
-type Edits = { guides: Record<string, GuideText>; canEdit: boolean };
-
-export function Raids({ slug }: { slug?: string }) {
-  const { status } = useAuth();
-  const [edits, setEdits] = useState<Edits>({ guides: {}, canEdit: false });
-  // Show "Loading…" until the edited text arrives, so the built-in text never flashes first.
-  // Outside a browser (server render, tests) there's nothing to wait for.
-  const [loaded, setLoaded] = useState(typeof window === "undefined");
-  const original = RAID_GUIDES.find((r) => r.slug === slug) ?? RAID_GUIDES[0];
-  const raid = applyText(original, edits.guides[original.slug]);
-
-  const take = (d: Edits) => setEdits({ guides: d.guides ?? {}, canEdit: d.canEdit });
-
-  // Load edited text straight away (everyone sees it, signed in or not); reload once sign-in settles to learn whether you may edit.
-  useEffect(() => {
-    api<Edits>("/api/raidguides")
-      .then(take)
-      .catch(() => undefined) // Fall back to the built-in text if the API isn't reachable.
-      .finally(() => setLoaded(true));
-  }, [status]);
-
-  // Never leave the page on "Loading…" if the request hangs.
-  useEffect(() => {
-    const t = setTimeout(() => setLoaded(true), 8000);
-    return () => clearTimeout(t);
-  }, []);
-
-  const onSave = async (text: GuideText | null) => {
-    take(
-      await api<Edits>("/api/raidguides", {
-        method: "PUT",
-        body: JSON.stringify({ slug: original.slug, text }),
-      }),
-    );
-  };
+/** Part 2 raids: entry requirements, gold and drops per difficulty. */
+export function Raids() {
   return (
     <section className="page">
       <header className="page__head">
-        <h1>Raid guides</h1>
-        <p className="muted">The three newest raids, from oldest to newest release. Learn the Hard version first, then check what Nightmare changes.</p>
-      </header>
-      <nav className="raidtabs" aria-label="Raids">
-        {RAID_GUIDES.map((r) => (
-          <a
-            key={r.slug}
-            href={`/raids/${r.slug}`}
-            onClick={linkHandler(`/raids/${r.slug}`)}
-            className="raidtab"
-            aria-current={r.slug === raid.slug ? "page" : undefined}
-          >
-            <span className="raidtab__name">{r.name}</span>
-            <span className="raidtab__meta">
-              {r.kind} · {r.ilvl.hard}+
-            </span>
+        <h1>Part 2 raids</h1>
+        <p className="muted">
+          Numbers from the{" "}
+          <a href={translateUrl(PART2_RAIDS_SOURCE)} target="_blank" rel="noopener noreferrer">
+            official Korean table
           </a>
-        ))}
-      </nav>
-      {loaded ? (
-        <Guide key={raid.slug} raid={raid} edit={{ canEdit: edits.canEdit, edited: !!edits.guides[original.slug], onSave }} />
-      ) : (
-        <article className="guide guide--loading" aria-busy="true">
-          <p className="muted">Loading guide…</p>
-        </article>
-      )}
+          . They apply once Part 2 arrives, and may change for our version.
+        </p>
+      </header>
+      <p className="p2note">
+        <strong>In development: flex raids.</strong> Two or three players team up and Companions fill the empty spots. Announced for Korea, no date yet.{" "}
+        <a href="https://www.invenglobal.com/articles/30471/lost-ark-part-2-removes-endgame-item-level-gates-next-week" target="_blank" rel="noopener noreferrer">
+          Source
+        </a>
+      </p>
+      {PART2_RAIDS.map((r) => (
+        <RaidCard key={r.slug} raid={r} />
+      ))}
+      <ul className="p2foot">
+        <li>Korea plans to drop the item level requirement and check only Combat Power.</li>
+        <li>Each character earns gold from 2 raids a week. Solo is with 3 Companions (NPCs), and all its gold is character-bound.</li>
+        <li>Drops are for both gates together, without the extra rewards you can buy.</li>
+        <li>Stars on Ancient pieces boost basic effects: purple +3%, gold +6%, white +10%. Don't dismantle them; refine them into your own Ancient piece to keep the bonus.</li>
+        <li>
+          Gear chances are from the{" "}
+          <a href={translateUrl(GRADE_ODDS_URL)} target="_blank" rel="noopener noreferrer">
+            official table
+          </a>. The table lists the gold star as +7%, but in game it shows +6%.
+        </li>
+        <li>Guides and min DPS are from Part 1. Art © Smilegate.</li>
+      </ul>
     </section>
   );
 }

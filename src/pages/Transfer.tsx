@@ -7,12 +7,14 @@ import {
   MAXROLL_PART2,
   PART2_POST,
   REMOVED,
+  SERVICES_POST,
   TASK_GROUPS,
   TRANSFER_POST,
   TRANSITION_MAINTENANCE,
   type Glyph,
   type Task,
 } from "../data/transferChecklist";
+import { ITEM_TRANSFER } from "../data/codex";
 import { itemSegments } from "../lib/itemText";
 import { useStored } from "../lib/store";
 
@@ -130,7 +132,7 @@ export function Transfer() {
           )}
         </div>
         <progress className="xfer__bar" value={done.length} max={ALL_IDS.length} aria-label="Checklist progress" />
-        <p className="small muted">Part 2 is applied in the same maintenance as the transfer, so everything above the "After the transfer" list has the same deadline.</p>
+        <p className="small muted">Part 2 is applied in the same maintenance as the transfer, so finish everything above the "After the transfer" list before January 17 PT. Undoing an opt-out (January 11) and shopping (January 13) end sooner.</p>
       </div>
 
       {TASK_GROUPS.map((g) => (
@@ -179,7 +181,13 @@ export function Transfer() {
         <header className="xfer__grouphead">
           <div>
             <h2 id="xfer-auto">Converted for you</h2>
-            <p className="small muted">These are handled automatically, so you can leave them alone.</p>
+            <p className="small muted">
+              Handled automatically. Everything you get waits in <strong>Universal Storage</strong>, so check it on every character. Rates are from Korea's{" "}
+              <a href={ITEM_TRANSFER} target="_blank" rel="noopener noreferrer">
+                item lookup
+              </a>{" "}
+              and could differ here.
+            </p>
           </div>
         </header>
         <dl className="card xfer__conv">
@@ -190,6 +198,7 @@ export function Transfer() {
               </dt>
               <dd>
                 <ItemText text={c.to} />
+                {c.note && <small className="muted">{c.note}</small>}
               </dd>
             </div>
           ))}
@@ -203,8 +212,10 @@ export function Transfer() {
           {[
             ["Part 2 changes (official)", PART2_POST],
             ["Transition key dates (official)", KEY_DATES_POST],
+            ["Services and shop changes (official)", SERVICES_POST],
             ["Smilegate transfer (official)", TRANSFER_POST],
             ["Part 2 overhauls on Maxroll", MAXROLL_PART2],
+            ["Item lookup", ITEM_TRANSFER],
           ].map(([label, url]) => (
             <a key={url} className="pill-link" href={url} target="_blank" rel="noopener noreferrer">
               {label} ↗

@@ -1,6 +1,10 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { GuideTabs } from "../components/GuideTabs";
+import { PART2_GUIDES } from "../data/part2Guides";
+import { linkHandler } from "../lib/router";
 import { DEFAULT_GUIDES, NEXUS_ORIGIN, type PageGuideLink, type PageGuideSection } from "../data/guides";
 import { api, useAuth } from "../lib/auth";
+import { englishUrl } from "../lib/feeds";
 
 interface GuidesResponse {
   sections: PageGuideSection[] | null;
@@ -40,9 +44,40 @@ function AddLink({ onAdd, onCancel }: { onAdd: (l: PageGuideLink) => void; onCan
   );
 }
 
-export function Guides() {
+/** Sections shown as compact coloured to-do lists instead of tiles (matched by title, so the owner can still edit them). */
+const TODO_KINDS: Record<string, string> = { daily: "daily", weekly: "weekly" };
+const todoKind = (title: string) => TODO_KINDS[title.trim().toLowerCase()];
+
+/** The Daily and Weekly sections side by side, one short row per activity. */
+function TodoLists({ sections }: { sections: PageGuideSection[] }) {
+  return (
+    <div className="todos">
+      {sections.map((s) => (
+        <section key={s.title} className={`todo todo--${todoKind(s.title)}`}>
+          <h2 className="todo__title">{s.title}</h2>
+          <ul className="todo__list">
+            {s.links.map((l) => (
+              <li key={`${l.title}-${l.url}`}>
+                <a className="todo__row" href={englishUrl(l.url)} target="_blank" rel="noopener noreferrer">
+                  <span className="todo__name">{l.title}</span>
+                  {l.blurb && <span className="todo__blurb">{l.blurb}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** The lists already fetched during this visit, so coming back to the tab shows them at once. */
+const fetched = new Map<string, PageGuideSection[]>();
+
+/** An owner-editable list of guide links, stored at `endpoint`; `defaults` shows until the owner saves their own. */
+function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: string; defaults: PageGuideSection[]; intro: ReactNode; tabs?: ReactNode; children?: ReactNode }) {
   const { status } = useAuth();
-  const [sections, setSections] = useState<PageGuideSection[]>(DEFAULT_GUIDES);
+  const [sections, setSections] = useState<PageGuideSection[]>(() => fetched.get(endpoint) ?? defaults);
   const [canEdit, setCanEdit] = useState(false);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<number | "section" | null>(null);
@@ -51,19 +86,21 @@ export function Guides() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
 
-  // Show "Loading…" until your list arrives, so the built-in list never flashes first (no waiting outside a browser).
-  const [loaded, setLoaded] = useState(typeof window === "undefined");
+  // Show "Loading…" until the list arrives, so the built-in list never flashes first and everything (simulators too)
+  // appears together (no waiting outside a browser).
+  const [loaded, setLoaded] = useState(typeof window === "undefined" || fetched.has(endpoint));
 
   // Load straight away (everyone sees the list); reload when sign-in settles so the owner gets edit controls.
   useEffect(() => {
-    api<GuidesResponse>("/api/guides")
+    api<GuidesResponse>(endpoint)
       .then((d) => {
         if (d.sections) setSections(d.sections);
+        fetched.set(endpoint, d.sections ?? defaults);
         setCanEdit(d.canEdit);
       })
       .catch(() => undefined) // Keep the built-in list if the API isn't reachable.
       .finally(() => setLoaded(true));
-  }, [status]);
+  }, [status, endpoint, defaults]);
 
   // Never leave the page on "Loading…" if the request hangs.
   useEffect(() => {
@@ -76,8 +113,9 @@ export function Guides() {
     setSections(next);
     setSaving(true);
     try {
-      const d = await api<GuidesResponse>("/api/guides", { method: "PUT", body: JSON.stringify({ sections: next }) });
+      const d = await api<GuidesResponse>(endpoint, { method: "PUT", body: JSON.stringify({ sections: next }) });
       if (d.sections) setSections(d.sections);
+      fetched.set(endpoint, d.sections ?? next);
       setError(null);
     } catch (e) {
       setSections(before);
@@ -96,6 +134,8 @@ export function Guides() {
       links: s.links.map((l, li) => ({ ...l, li })).filter((l) => !needle || `${l.title} ${l.blurb} ${s.title}`.toLowerCase().includes(needle)),
     }))
     .filter((s) => edit || s.links.length);
+  // Both to-do lists show together, where the first of them is.
+  const todos = edit ? [] : shown.filter((s) => todoKind(s.title));
 
   /** Move an item one place within a list (dir -1 = earlier, 1 = later). */
   const shift = <T,>(list: T[], i: number, dir: number) => {
@@ -120,11 +160,7 @@ export function Guides() {
         <div>
           <h1>Guides</h1>
           <p className="muted">
-            System guides and tools, mostly collected by{" "}
-            <a href={NEXUS_ORIGIN} target="_blank" rel="noopener noreferrer">
-              Lost Ark Nexus
-            </a>
-            .
+            {intro}
           </p>
         </div>
         {canEdit && (
@@ -133,6 +169,7 @@ export function Guides() {
           </button>
         )}
       </header>
+      {tabs}
 
       {!loaded ? (
         <p className="empty" aria-busy="true">
@@ -147,7 +184,9 @@ export function Guides() {
           {edit && <p className="muted small">{saving ? "Saving…" : "Changes are saved right away and everyone sees them."}</p>}
 
           {shown.length === 0 && <p className="empty">No guides match “{q}”.</p>}
-          {shown.map((s) => (
+          {shown.map((s) => todos.includes(s) ? (
+            s === todos[0] && <TodoLists key="todos" sections={todos} />
+          ) : (
             <section key={`${s.si}-${s.title}`} className="classgroup">
               <h2 className="classgroup__title">
                 {s.title}
@@ -180,7 +219,7 @@ export function Guides() {
               <div className="classgrid">
                 {s.links.map((l) => (
                   <div key={`${l.li}-${l.url}`} className="guidetile">
-                    <a className="classtile" href={l.url} target="_blank" rel="noopener noreferrer">
+                    <a className="classtile" href={englishUrl(l.url)} target="_blank" rel="noopener noreferrer">
                       <span className="classtile__top">
                         <span className="classtile__name">{l.title}</span>
                       </span>
@@ -269,8 +308,60 @@ export function Guides() {
                 + Add section
               </button>
             ))}
+
+          {children}
         </>
       )}
     </section>
+  );
+}
+
+const SIMS = [
+  { path: "/guides/infusion", title: "Magick Infusion sim", blurb: "Roll the 3 lines, transmute and raise the Phase, with the official Korean odds" },
+  { path: "/guides/refining", title: "Refining sim", blurb: "Unlock and convert the 5 Refine effects on Ancient gear, with the official Korean odds" },
+];
+
+/** Part 2 system guides and simulators. */
+export function Guides() {
+  return (
+    <GuideList
+      endpoint="/api/guides?set=part2"
+      defaults={PART2_GUIDES}
+      tabs={<GuideTabs path="/guides" />}
+      intro="Guides and tools for the Part 2 systems. Korea has had Part 2 since December 23, so some links are Korean pages opened through Google Translate."
+    >
+      <section className="classgroup">
+        <h2 className="classgroup__title">Simulators</h2>
+        <div className="classgrid">
+          {SIMS.map((s) => (
+            <a key={s.path} className="classtile" href={s.path} onClick={linkHandler(s.path)}>
+              <span className="classtile__top">
+                <span className="classtile__name">{s.title}</span>
+              </span>
+              <span className="classtile__engr">{s.blurb}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+    </GuideList>
+  );
+}
+
+/** The Part 1 list, kept for the site owner under /old/guides. */
+export function Part1Guides() {
+  return (
+    <GuideList
+      endpoint="/api/guides"
+      defaults={DEFAULT_GUIDES}
+      intro={
+        <>
+          System guides and tools, mostly collected by{" "}
+          <a href={NEXUS_ORIGIN} target="_blank" rel="noopener noreferrer">
+            Lost Ark Nexus
+          </a>
+          .
+        </>
+      }
+    />
   );
 }

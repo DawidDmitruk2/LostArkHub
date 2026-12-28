@@ -46,6 +46,9 @@ export interface RaidGuide {
 /** Community sheet with boss HP and minimum team / individual DPS per raid and difficulty. */
 export const MIN_DPS_SHEET = "https://docs.google.com/spreadsheets/u/0/d/19r5A56C8USONYF3AHfCZ8TLgrHuzenEuYH9I21OpTQo/htmlview#gid=1184662701";
 
+/** 205_511_399 -> "206M", 1_375_452_007 -> "1.38B". */
+export const fmtDps = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : `${Math.round(n / 1e6)}M`);
+
 export const RAID_GUIDES: RaidGuide[] = [
   {
     slug: "cathedral",
@@ -235,7 +238,8 @@ export const RAID_GUIDES: RaidGuide[] = [
       { label: "Nexus guide", href: "https://www.lostark.nexus/belgardin" },
       { label: "Maxroll Gate 1", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-belgardin-gate-1-guide" },
       { label: "Maxroll Gate 2", href: "https://maxroll.gg/lost-ark/shadow-raids/shadow-raid-belgardin-gate-2-guide" },
-      { label: "Memorizer videos", href: "https://www.youtube.com/@memorizer92/search?query=belgardin" },
+      { label: "Memorizer Gate 1 video", href: "https://www.youtube.com/watch?v=wyY55AEN63E" },
+      { label: "Memorizer Gate 2 video", href: "https://www.youtube.com/watch?v=8tSIChVEYwg" },
     ],
   },
 ];

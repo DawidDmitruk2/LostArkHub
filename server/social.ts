@@ -8,6 +8,7 @@
  *   tldr           { notes, updatedAt }      site-wide notes, editable by ADMIN_EMAILS only
  *   tldrimg:<id>   { type, data }            an image attached to a note (base64), deleted when no note uses it
  *   guides         { sections, updatedAt }   the Guides page links, editable by ADMIN_EMAILS only
+ *   guides:part2   same shape, for the Part 2 Guides page
  *   raidguides     { guides, updatedAt }     edited raid guide text by raid slug, editable by ADMIN_EMAILS only
  *   newstldr       { tldrs, updatedAt }      edited TL;DRs of official news posts by article URL, editable by ADMIN_EMAILS only
  *   autotldr       TL;DRs written automatically for new posts, see autoTldr.ts
@@ -318,15 +319,16 @@ export function cleanGuides(input: unknown): StoredGuideSection[] | null {
 }
 
 /**
- * GET (anyone) / PUT { sections } (admins only)  /api/guides
+ * GET (anyone) / PUT { sections } (admins only)  /api/guides (Part 1 list) or /api/guides?set=part2
  * `sections` is null until the owner first edits the page; the site then shows its built-in list.
  */
 export async function handleGuides(req: Request, env: Env, deps: { now?: () => number } = {}): Promise<Response> {
   const s = configured(env) ? await getSession(req, env) : null;
   const canEdit = configured(env) && isAdmin(env, s?.session.user);
+  const key = new URL(req.url).searchParams.get("set") === "part2" ? "guides:part2" : "guides";
 
   if (req.method === "GET") {
-    const stored = configured(env) ? await readJson<{ sections?: StoredGuideSection[]; updatedAt?: string }>(env, "guides") : null;
+    const stored = configured(env) ? await readJson<{ sections?: StoredGuideSection[]; updatedAt?: string }>(env, key) : null;
     return json({ sections: stored?.sections ?? null, updatedAt: stored?.updatedAt ?? null, canEdit });
   }
 
@@ -344,7 +346,7 @@ export async function handleGuides(req: Request, env: Env, deps: { now?: () => n
     }
     if (!sections) return json({ error: "Expected { sections: [{ title, links: [{ title, blurb, url }] }] } with http(s) links" }, 400);
     const record = { sections, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
-    await env.LAH_KV.put("guides", JSON.stringify(record));
+    await env.LAH_KV.put(key, JSON.stringify(record));
     return json({ ...record, canEdit });
   }
 

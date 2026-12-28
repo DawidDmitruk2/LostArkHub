@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLivestream, mergeBalance, noticeLabel, parseKrNotices, parseMaxrollBalance, parseYouTubeFeed, translateUrl } from "./feeds";
+import { englishUrl, isLivestream, mergeBalance, noticeLabel, parseKrNotices, parseMaxrollBalance, parseYouTubeFeed, translateUrl } from "./feeds";
 
 const FEED = `<?xml version="1.0"?><feed><title>로스트아크 LOST ARK</title>
 <entry><yt:videoId>abc123</yt:videoId><title>[LIVE] 로스트아크 On Air l 2026.11.20 19:00</title><published>2026-11-20T11:37:17+00:00</published>
@@ -88,17 +88,11 @@ describe("balance patches", () => {
   });
 });
 
-describe("LOA ON video", () => {
-  it("finds the LOA ON broadcast around the show, not regular On Air streams", async () => {
-    const { findLoaonVideo } = await import("./feeds");
-    const start = Date.parse("2026-12-19T16:00:00+09:00");
-    const v = (title: string, published: string, id: string) => ({ title, published, url: `https://www.youtube.com/watch?v=${id}` });
-    const feed = [
-      v("[LIVE] 로스트아크 On Air l 2026.12.18 19:00", "2026-12-18T10:00:00+00:00", "onair"),
-      v("[LIVE] 2026 LOA ON WINTER", "2026-12-15T10:00:00+00:00", "winter"),
-      v("2026 로아온 썸머 다시보기", "2026-07-20T10:00:00+00:00", "summer"),
-    ];
-    expect(findLoaonVideo(feed, start)).toBe("https://www.youtube.com/watch?v=winter");
-    expect(findLoaonVideo(feed.slice(0, 1), start)).toBeNull();
-  });
+it("encodes Korean letters and spaces in translated links", () => {
+  expect(translateUrl("https://a.kr/가 나")).toContain(encodeURIComponent("https://a.kr/%EA%B0%80%20%EB%82%98"));
+});
+
+it("opens Korean links through Google Translate and leaves the rest alone", () => {
+  expect(englishUrl("https://mokoko.co.kr/guide/infuse")).toBe(translateUrl("https://mokoko.co.kr/guide/infuse"));
+  for (const u of ["https://maxroll.gg/lost-ark", translateUrl("https://loagg.com/tier"), "/guides/infusion"]) expect(englishUrl(u)).toBe(u);
 });
