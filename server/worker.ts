@@ -13,7 +13,7 @@ import { fetchPage, updateAutoTldrs, type Ai } from "./autoTldr.ts";
 import { handleGlobalBalance, updateGlobalBalance } from "./globalBalance.ts";
 import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api.ts";
 import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
-import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social.ts";
+import { handleFriends, handleGuides, handleNewsTldr, handlePages, handleRaidGuides, handleTldr, handleTldrImage } from "./social.ts";
 import { handleShare } from "./share.ts";
 import { handleNotePage, handleSharePage } from "./sharePage.ts";
 
@@ -79,6 +79,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/friends": { "*": (req, env) => handleFriends(req, env) },
   "/api/tldr": { "*": (req, env) => handleTldr(req, env) },
   "/api/guides": { "*": (req, env) => handleGuides(req, env) },
+  "/api/pages": { "*": (req, env) => handlePages(req, env) },
   "/api/raidguides": { "*": (req, env) => handleRaidGuides(req, env) },
   "/api/newstldr": { "*": (req, env) => handleNewsTldr(req, env) },
   "/api/auth/config": { GET: (_req, env) => handleConfig(env) },

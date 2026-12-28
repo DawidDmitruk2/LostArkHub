@@ -353,6 +353,89 @@ export async function handleGuides(req: Request, env: Env, deps: { now?: () => n
   return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
 }
 
+/* ---------- Class builds and Codex (admin-editable) ---------- */
+
+const MAX_PAGE_BYTES = 256 * 1024;
+const YOUTUBE_ID = /^[\w-]{11}$/;
+const ITEM_ICON = /^[a-z0-9-]{1,40}$/;
+
+/** A trimmed, non-empty string of at most `max` characters, or null. */
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
+const optional = (v: unknown, max: number) => (v === undefined || v === "" ? "" : str(v, max));
+const link = (v: unknown) => (typeof v === "string" && v.length <= 1000 && isHttpUrl(v) ? v : null);
+/** Every entry cleaned, or null if the list is too long or any entry is invalid. */
+const cleanList = <T>(v: unknown, max: number, clean: (x: Record<string, unknown>) => T | null): T[] | null => {
+  if (!Array.isArray(v) || v.length > max) return null;
+  const out = v.map((x) => clean((x ?? {}) as Record<string, unknown>));
+  return out.includes(null) ? null : (out as T[]);
+};
+
+export function cleanBuildsPage(v: unknown) {
+  const p = (v ?? {}) as Record<string, unknown>;
+  const classes = cleanList(p.classes, 100, (c) => {
+    const [name, archetype, url, specs] = [str(c.name, 40), str(c.archetype, 40), link(c.url), cleanLines(c.specs, 4, 60)];
+    return name && archetype && url && specs?.length ? { name, archetype, specs, url, support: c.support === true } : null;
+  });
+  const guides = cleanList(p.guides, 40, (g) => {
+    const [title, blurb, url] = [str(g.title, 80), optional(g.blurb, 160), link(g.url)];
+    return title && blurb !== null && url ? { title, blurb, url } : null;
+  });
+  const videos = cleanList(p.videos, 40, (x) => {
+    const [title, by] = [str(x.title, 80), optional(x.by, 60)];
+    return title && by !== null && typeof x.id === "string" && YOUTUBE_ID.test(x.id) ? { id: x.id, title, by } : null;
+  });
+  return classes && guides && videos ? { classes, guides, videos } : null;
+}
+
+export function cleanCodexPage(v: unknown) {
+  const items = cleanList((v as Record<string, unknown> | null)?.items, 300, (i) => {
+    const [name, kr, category, use, sources] = [str(i.name, 80), optional(i.kr, 80), str(i.category, 40), str(i.use, 400), cleanLines(i.sources, 20, 160)];
+    const href = i.href === undefined || i.href === "" ? "" : link(i.href);
+    if (!name || kr === null || !category || !use || !sources?.length || href === null || typeof i.icon !== "string" || !ITEM_ICON.test(i.icon)) return null;
+    return { icon: i.icon, name, kr, category, use, sources: [...new Set(sources)], ...(i.translated === true ? { translated: true as const } : {}), ...(href ? { href } : {}) };
+  });
+  return items ? { items } : null;
+}
+
+const PAGES: Record<string, (v: unknown) => object | null> = { builds: cleanBuildsPage, codex: cleanCodexPage };
+
+/**
+ * GET (anyone) / PUT { content } (admins only)  /api/pages?page=builds or ?page=codex
+ * `content` is null until the owner first edits that page; the site then shows its built-in content.
+ */
+export async function handlePages(req: Request, env: Env, deps: { now?: () => number } = {}): Promise<Response> {
+  const page = new URL(req.url).searchParams.get("page") ?? "";
+  if (!Object.hasOwn(PAGES, page)) return json({ error: "Unknown page" }, 404);
+  const s = configured(env) ? await getSession(req, env) : null;
+  const canEdit = configured(env) && isAdmin(env, s?.session.user);
+  const key = `page:${page}`;
+
+  if (req.method === "GET") {
+    const stored = configured(env) ? await readJson<{ content?: object; updatedAt?: string }>(env, key) : null;
+    return json({ content: stored?.content ?? null, updatedAt: stored?.updatedAt ?? null, canEdit });
+  }
+
+  if (req.method === "PUT") {
+    if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
+    if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+    if (!canEdit) return json({ error: "Only the site owner can edit this page" }, 403);
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_PAGE_BYTES) return json({ error: "Too large" }, 413);
+    let content: object | null = null;
+    try {
+      content = PAGES[page]((JSON.parse(text) as { content?: unknown }).content);
+    } catch {
+      /* fall through */
+    }
+    if (!content) return json({ error: "Something is missing, too long, or a link isn't a full web address" }, 400);
+    const record = { content, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
+    await env.LAH_KV.put(key, JSON.stringify(record));
+    return json({ ...record, canEdit });
+  }
+
+  return json({ error: "Method not allowed" }, 405, { allow: "GET, PUT" });
+}
+
 /* ---------- Raid guide text (admin-editable) ---------- */
 
 export interface GuideMechanicText {

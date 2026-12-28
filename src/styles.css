@@ -1494,6 +1494,28 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .guideform input:focus { border-color: var(--gold); outline: none; }
 @media (max-width: 640px) { .guideform { grid-column: auto; } }
 
+/* Editing class builds and the codex: a slim button row under each entry, and one dialog for its fields. */
+.entry { display: flex; flex-direction: column; min-width: 0; }
+.entry > :first-child { flex: 1; }
+.entrytools { display: flex; gap: 4px; margin-top: 4px; }
+.codex__item > .entrytools { grid-column: 1 / -1; align-self: end; margin-top: 12px; }
+.entrytools button { padding: 3px 9px; cursor: pointer; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface-solid); color: var(--text); font-size: 0.76rem; line-height: 1.4; }
+.entrytools button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-2); }
+.entrytools button:disabled { opacity: 0.35; cursor: default; }
+.entrytools .entrytools__del { margin-left: auto; border-color: rgb(255 112 112 / 0.4); color: var(--red); }
+.entrytools .entrytools__del:hover:not(:disabled) { border-color: var(--red); color: var(--red); background: rgb(255 112 112 / 0.12); }
+.codex__add { display: grid; }
+.entryform { display: grid; gap: 12px; }
+.entryform textarea { width: 100%; resize: vertical; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: rgb(0 0 0 / 0.3); color: var(--text); font: inherit; }
+.entryform textarea:focus { border-color: var(--gold); outline: none; }
+.entryform__check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; }
+.entryform__check input { accent-color: var(--gold); }
+.entryform__icons { min-width: 0; margin: 0; padding: 0; border: 0; }
+.entryform__icons > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: 146px; margin-top: 4px; overflow-y: auto; }
+.entryform__icons button { display: grid; place-items: center; padding: 4px; cursor: pointer; border-radius: 8px; border: 1px solid transparent; background: var(--surface-2); }
+.entryform__icons button:hover { border-color: var(--border-strong); }
+.entryform__icons button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-soft); }
+
 /* ---------- Sign-in menu ---------- */
 .signinbox { position: relative; }
 .signinmenu { width: 280px; gap: 8px; }

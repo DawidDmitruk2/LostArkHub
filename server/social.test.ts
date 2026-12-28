@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { COOKIE, handleMe, type Env, type KV } from "./api";
 import type { GoogleUser } from "./google";
-import { handleFriends, handleGuides, handleNewsTldr, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
+import { DEFAULT_BUILDS } from "../src/data/classes";
+import { CODEX } from "../src/data/codex";
+import { handleFriends, handleGuides, handleNewsTldr, handlePages, handleRaidGuides, handleTldr, handleTldrImage } from "./social";
 
 const ORIGIN = "https://hub.example";
 
@@ -222,6 +224,40 @@ describe("Guides API", () => {
     expect((await handleGuides(req("/api/guides?set=part2", owner, { method: "PUT", body: JSON.stringify({ sections }) }), env)).status).toBe(200);
     expect(await read("/api/guides?set=part2")).toEqual(sections);
     expect(await read("/api/guides")).toBeNull();
+  });
+});
+
+describe("Class builds and Codex API", () => {
+  const owner = user("o1", { email: "owner@example.com" });
+  const other = user("x9");
+  const put = (env: Env, as: GoogleUser | null, page: string, content: unknown) =>
+    handlePages(req(`/api/pages?page=${page}`, as, { method: "PUT", body: JSON.stringify({ content }) }), env, { now: () => 0 });
+  const read = async (env: Env, page: string, as: GoogleUser | null = null) => (await handlePages(req(`/api/pages?page=${page}`, as), env)).json();
+
+  it("the built-in content saves and reads back unchanged, each page on its own", async () => {
+    const { env } = await setup([owner], { ADMIN_EMAILS: "owner@example.com" });
+    expect(await read(env, "builds")).toEqual({ content: null, updatedAt: null, canEdit: false });
+    expect((await put(env, owner, "builds", DEFAULT_BUILDS)).status).toBe(200);
+    expect(await read(env, "builds", owner)).toEqual({ content: DEFAULT_BUILDS, updatedAt: new Date(0).toISOString(), canEdit: true });
+    expect((await read(env, "codex")).content).toBeNull();
+    expect((await put(env, owner, "codex", { items: CODEX })).status).toBe(200);
+    expect((await read(env, "codex")).content).toEqual({ items: CODEX });
+  });
+
+  it("only the owner can save, and bad entries are refused", async () => {
+    const { env, kv } = await setup([owner, other], { ADMIN_EMAILS: "owner@example.com" });
+    const item = CODEX[0];
+    const cls = DEFAULT_BUILDS.classes[0];
+    expect((await put(env, other, "codex", { items: [item] })).status).toBe(403);
+    expect((await put(env, null, "codex", { items: [item] })).status).toBe(403);
+    expect((await put(env, owner, "secrets", { items: [item] })).status).toBe(404);
+    expect((await put(env, owner, "constructor", {})).status).toBe(404);
+    for (const bad of [{ icon: "../x" }, { name: " " }, { sources: [] }, { href: "javascript:alert(1)" }, { use: "x".repeat(401) }])
+      expect((await put(env, owner, "codex", { items: [{ ...item, ...bad }] })).status, JSON.stringify(bad).slice(0, 40)).toBe(400);
+    for (const bad of [{ url: "javascript:alert(1)" }, { specs: [] }, { name: "" }])
+      expect((await put(env, owner, "builds", { ...DEFAULT_BUILDS, classes: [{ ...cls, ...bad }] })).status).toBe(400);
+    expect((await put(env, owner, "builds", { ...DEFAULT_BUILDS, videos: [{ id: "a/../b", title: "x", by: "" }] })).status).toBe(400);
+    expect([...kv.map.keys()].some((k) => k.startsWith("page:"))).toBe(false);
   });
 });
 

@@ -1,4 +1,4 @@
-import { TRACER_GUIDES } from "./tracer";
+import { TRACER_GUIDES, TRACER_VIDEOS } from "./tracer";
 
 export type Archetype = "Warrior" | "Guardian Knight" | "Mage" | "Martial Artist" | "Assassin" | "Gunner" | "Specialist";
 export type Role = "DPS" | "Support";
@@ -54,6 +54,22 @@ export const ARCHETYPES: Archetype[] = ["Warrior", "Guardian Knight", "Mage", "M
 export const NEXUS = "https://www.lostark.nexus";
 
 export const buildUrl = (c: GameClass) => c.href ?? `${NEXUS}/${c.nexus}`;
+
+/** The Class builds page, as the site owner can edit it. */
+export interface BuildsPage {
+  classes: { name: string; archetype: string; specs: string[]; url: string; support: boolean }[];
+  /** Tracer's own panel. */
+  guides: { title: string; blurb: string; url: string }[];
+  videos: { id: string; title: string; by: string }[];
+}
+export type ClassEntry = BuildsPage["classes"][number];
+
+/** Shown until the owner saves their own version. */
+export const DEFAULT_BUILDS: BuildsPage = {
+  classes: CLASSES.map((c) => ({ name: c.name, archetype: c.archetype, specs: [...c.engravings], url: buildUrl(c), support: c.roles.includes("Support") })),
+  guides: TRACER_GUIDES,
+  videos: TRACER_VIDEOS,
+};
 
 /** Handy Lost Ark Nexus tools for build planning. */
 export const NEXUS_TOOLS = [

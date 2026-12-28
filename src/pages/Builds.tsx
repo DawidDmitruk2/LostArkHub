@@ -1,8 +1,9 @@
-import { useState, type MouseEvent, type SubmitEvent } from "react";
+import { useState, type MouseEvent, type ReactNode, type SubmitEvent } from "react";
 import { Category, LinkRow } from "../components/Category";
+import { EntryEditor, EntryTools, toLines, type EntryField, type EntryValues } from "../components/EntryEditor";
 import { GuideTabs } from "../components/GuideTabs";
-import { ARCHETYPES, CLASSES, NEXUS_TOOLS, buildUrl, classIcon, type Archetype } from "../data/classes";
-import { TRACER_GUIDES, TRACER_VIDEOS } from "../data/tracer";
+import { ARCHETYPES, CLASSES, DEFAULT_BUILDS, NEXUS_TOOLS, classIcon, type Archetype, type BuildsPage } from "../data/classes";
+import { moved, usePageContent } from "../lib/pageContent";
 import { useStored } from "../lib/store";
 
 const COLORS: Record<Archetype, string> = {
@@ -119,28 +120,67 @@ function showTracer(e: MouseEvent) {
   panel.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
 }
 
-/** Guides and videos for the class that arrives with Part 2. */
-function Tracer() {
+type Kind = keyof BuildsPage;
+type Entry = BuildsPage[Kind][number];
+
+const FIELDS: Record<Kind, EntryField[]> = {
+  classes: [
+    { key: "name", label: "Class", max: 40 },
+    { key: "archetype", label: "Group", type: "select", options: ARCHETYPES },
+    { key: "specs", label: "Specs, one per line (up to 4)", type: "lines" },
+    { key: "url", label: "Guide link", type: "url", max: 1000, placeholder: "https://…" },
+    { key: "support", label: "Can play support", type: "check" },
+  ],
+  guides: [
+    { key: "title", label: "Title", max: 80 },
+    { key: "blurb", label: "Short description", max: 160, optional: true },
+    { key: "url", label: "Link", type: "url", max: 1000, placeholder: "https://…" },
+  ],
+  videos: [
+    { key: "title", label: "Title", max: 80 },
+    { key: "by", label: "Channel", max: 60, optional: true },
+    { key: "id", label: "YouTube link", placeholder: "https://www.youtube.com/watch?v=…" },
+  ],
+};
+const TRACER = "Tracer";
+/** Tracer's tile leads to its panel, so it has no link of its own to edit. */
+const fieldsFor = (kind: Kind, name: string) => FIELDS[kind].filter((f) => !(kind === "classes" && name === TRACER && f.key === "url"));
+const videoUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+const nameOf = (e: Entry) => ("name" in e ? e.name : e.title);
+const toValues = (e: Entry): EntryValues => ("specs" in e ? { ...e, specs: e.specs.join("\n") } : "id" in e ? { ...e, id: videoUrl(e.id) } : { ...e });
+const toEntry = (kind: Kind, v: EntryValues) =>
+  kind === "classes" ? { ...v, specs: toLines(v.specs) } : kind === "videos" ? { ...v, id: /(?:v=|youtu\.be\/|\/shorts\/|\/live\/|\/embed\/|^)([\w-]{11})(?![\w-])/.exec(String(v.id))?.[1] ?? "" } : v;
+
+/** Guides and videos for the class that arrives with Part 2. `tools` and `add` give the owner's edit buttons. */
+function Tracer({ page, tools, add }: { page: BuildsPage; tools: (kind: Kind, i: number) => ReactNode; add: (kind: Kind, label: string) => ReactNode }) {
   return (
     <section className="tracer" id="tracer">
       <h2 className="tracer__title">
-        <img src={classIcon("Tracer")!} alt="" width={32} height={32} />
+        <img src={classIcon(TRACER)!} alt="" width={32} height={32} />
         Tracer
         <span>New class in Part 2</span>
       </h2>
       <div className="tracer__guides">
-        {TRACER_GUIDES.map((g) => (
-          <LinkRow key={g.url} href={g.url} title={g.title} blurb={g.blurb} />
+        {page.guides.map((g, i) => (
+          <div key={`${i}-${g.url}`} className="entry">
+            <LinkRow href={g.url} title={g.title} blurb={g.blurb} />
+            {tools("guides", i)}
+          </div>
         ))}
+        {add("guides", "+ Add guide")}
       </div>
       <div className="videogrid">
-        {TRACER_VIDEOS.map((v) => (
-          <a key={v.id} className="videotile" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
-            <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" width={320} height={180} loading="lazy" />
-            <span>{v.title}</span>
-            <small>{v.by}</small>
-          </a>
+        {page.videos.map((v, i) => (
+          <div key={`${i}-${v.id}`} className="entry">
+            <a className="videotile" href={videoUrl(v.id)} target="_blank" rel="noopener noreferrer">
+              <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" width={320} height={180} loading="lazy" />
+              <span>{v.title}</span>
+              <small>{v.by}</small>
+            </a>
+            {tools("videos", i)}
+          </div>
         ))}
+        {add("videos", "+ Add video")}
       </div>
     </section>
   );
@@ -148,28 +188,72 @@ function Tracer() {
 
 /** Class builds. `part1` is the owner's copy of the old tab: no Tracer, no link to the system guides. */
 export function Builds({ part1 = false }: { part1?: boolean }) {
+  const { content: page, loaded, canEdit, saving, error, save, clearError } = usePageContent(part1 ? null : "builds", DEFAULT_BUILDS);
+  const [editing, setEditing] = useState(false);
+  /** The entry in the dialog: its list and place in it (the list's length for a new one). */
+  const [form, setForm] = useState<{ kind: Kind; at: number; initial: EntryValues } | null>(null);
+  const edit = canEdit && editing;
   const [query, setQuery] = useState("");
   const [arch, setArch] = useState<"All" | Archetype>("All");
   const q = query.trim().toLowerCase();
 
-  const matches = CLASSES.filter(
-    (c) =>
-      !(part1 && c.href) &&
-      (arch === "All" || c.archetype === arch) &&
-      (!q ||
-        c.name.toLowerCase().includes(q) ||
-        c.roles.some((r) => r.toLowerCase() === q) ||
-        c.engravings.some((e) => e.toLowerCase().includes(q))),
-  );
+  const matches = page.classes
+    .map((c, at) => ({ ...c, at }))
+    .filter(
+      (c) =>
+        !(part1 && c.name === TRACER) &&
+        (arch === "All" || c.archetype === arch) &&
+        (!q || q === "dps" || c.name.toLowerCase().includes(q) || (q === "support" && c.support) || c.specs.some((e) => e.toLowerCase().includes(q))),
+    );
   // Tracer has its own panel; its tile among the Gunners leads there.
-  const tracer = matches.some((c) => c.href);
-  const groups = ARCHETYPES.map((a) => ({ a, list: matches.filter((c) => c.archetype === a) })).filter((g) => g.list.length);
+  const tracer = matches.some((c) => c.name === TRACER);
+  const groups = ARCHETYPES.map((a) => ({ a, list: matches.filter((c) => c.archetype === a) })).filter((g) => g.list.length || (edit && !q && (arch === "All" || arch === g.a)));
+
+  const put = (kind: Kind, list: unknown[]) => save({ ...page, [kind]: list } as BuildsPage);
+  const store = async (v: EntryValues) => {
+    if (!form) return;
+    const list: unknown[] = [...page[form.kind]];
+    list[form.at] = toEntry(form.kind, v);
+    if (await put(form.kind, list)) setForm(null);
+  };
+  const tools = (kind: Kind, i: number) => {
+    if (!edit) return null;
+    const list: Entry[] = page[kind];
+    const entry = list[i];
+    const shift = (dir: -1 | 1) => {
+      const next = moved(list, i, dir, (x) => !("archetype" in x && "archetype" in entry) || x.archetype === entry.archetype);
+      return next && (() => void put(kind, next));
+    };
+    return (
+      <EntryTools
+        name={nameOf(entry)}
+        busy={saving}
+        onEarlier={shift(-1)}
+        onLater={shift(1)}
+        onEdit={() => setForm({ kind, at: i, initial: toValues(entry) })}
+        onDelete={() => void put(kind, list.filter((_, n) => n !== i))}
+      />
+    );
+  };
+  const add = (kind: Kind, label: string, start: EntryValues = {}) =>
+    edit && (
+      <button className="guides__add" onClick={() => setForm({ kind, at: page[kind].length, initial: start })}>
+        {label}
+      </button>
+    );
 
   return (
     <section className="page">
-      <header className="page__head">
-        <h1>{part1 ? "Builds" : "Guides"}</h1>
-        <p className="muted">Community class guides from Lost Ark Nexus. Pick a class to open its guide.</p>
+      <header className="page__head guides__head">
+        <div>
+          <h1>{part1 ? "Builds" : "Guides"}</h1>
+          <p className="muted">Community class guides from Lost Ark Nexus. Pick a class to open its guide.</p>
+        </div>
+        {canEdit && (
+          <button className={`btn ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+            {editing ? "Done" : "Edit classes"}
+          </button>
+        )}
       </header>
       {!part1 && <GuideTabs path="/builds" />}
 
@@ -191,25 +275,35 @@ export function Builds({ part1 = false }: { part1?: boolean }) {
         </div>
       </div>
 
-      {tracer && <Tracer />}
-      {tracer && groups.length > 0 && <h2 className="classes__title">All classes</h2>}
+      {edit && <p className="muted small">{saving ? "Saving…" : "Changes are saved right away and everyone sees them."}</p>}
+      {error && !form && <p className="roster__error">{error}</p>}
+      {!loaded && (
+        <p className="empty" aria-busy="true">
+          Loading classes…
+        </p>
+      )}
+      {loaded && tracer && <Tracer page={page} tools={tools} add={add} />}
+      {loaded && tracer && groups.length > 0 && <h2 className="classes__title">All classes</h2>}
 
-      {matches.length === 0 && <p className="empty">No classes match that search.</p>}
+      {loaded && matches.length === 0 && <p className="empty">No classes match that search.</p>}
       <div className="classcols">
-        {groups.map(({ a, list }) => (
+        {loaded && groups.map(({ a, list }) => (
           <Category key={a} title={a} color={COLORS[a]}>
             <div className="cat__grid cat__grid--tiles">
               {list.map((c) => (
-                <LinkRow
-                  key={c.name}
-                  href={c.href ? "#tracer" : buildUrl(c)}
-                  onClick={c.href ? showTracer : undefined}
-                  icon={classIcon(c.name)}
-                  title={c.name}
-                  blurb={c.engravings.join(" · ")}
-                  tag={c.roles.includes("Support") ? "Support" : undefined}
-                />
+                <div key={`${c.at}-${c.name}`} className="entry">
+                  <LinkRow
+                    href={c.name === TRACER ? "#tracer" : c.url}
+                    onClick={c.name === TRACER ? showTracer : undefined}
+                    icon={classIcon(c.name)}
+                    title={c.name}
+                    blurb={c.specs.join(" · ")}
+                    tag={c.support ? "Support" : undefined}
+                  />
+                  {tools("classes", c.at)}
+                </div>
               ))}
+              {add("classes", "+ Add class", { archetype: a, support: false })}
             </div>
           </Category>
         ))}
@@ -227,6 +321,20 @@ export function Builds({ part1 = false }: { part1?: boolean }) {
       </section>
 
       <MyBuilds />
+      {form && (
+        <EntryEditor
+          title={form.at < page[form.kind].length ? `Edit ${nameOf(page[form.kind][form.at])}` : { classes: "Add a class", guides: "Add a Tracer guide", videos: "Add a Tracer video" }[form.kind]}
+          fields={fieldsFor(form.kind, String(form.initial.name ?? ""))}
+          initial={form.initial}
+          saving={saving}
+          error={error}
+          onSave={(v) => void store(v)}
+          onClose={() => {
+            setForm(null);
+            clearError();
+          }}
+        />
+      )}
     </section>
   );
 }

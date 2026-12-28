@@ -114,3 +114,22 @@ export const CODEX: CodexItem[] = [
   { icon: "romantic-kit", name: "Romantic Ingredient Kit", kr: "로맨틱 재료 키트", category: "Refining", use: "Growing Sidereal Weapons, together with Sidereal Energy.", sources: [WORKSHOP] },
   { icon: "gold", name: "Gold", kr: "골드", category: "Currency", use: "Honing, refining, infusing and the market.", sources: ["Serca and Belgardin in Party mode", "Selling on the market", "Selling Royal Crystals"] },
 ];
+
+/** Every icon the owner can give a codex item (public/items). */
+export const ITEM_ICONS = [
+  "ability-stone", "abyss-key", "adventure-seal", "ark-core", "armament-stone", "astrogem",
+  "astrogem-fragment", "atropine-potion", "aura-brew", "awakening-elixir", "bloodstone", "bound-gold",
+  "bracelet", "brilliant-gem", "card", "clear-medal", "controller-accessory", "controller-artifact",
+  "core-accessory", "core-artifact", "core-essence", "corrosive-bomb", "cube-ticket", "dark-grenade",
+  "destiny-leapstone", "destiny-shard", "destruction-bomb", "destruction-crystal", "engraving-book", "engraving-manual",
+  "gem-annihilation-1", "gem-annihilation-3", "gem-blazing", "gem-crimson-1", "gem-crimson-3", "gem-doomfire",
+  "glaciers-breath", "gold", "great-ember", "great-needle", "growth-coin", "growth-elixir",
+  "guardian-crystal", "hell-key", "honor-shard", "lavas-breath", "life-crystal", "life-destruction",
+  "life-energy-potion", "life-guardian", "lumenter-fusion", "metallurgy", "ocean-coin", "paradise-essence",
+  "paradise-ticket", "pet-ticket", "pet-token", "platinum-coin", "rapport-chest", "resonance-stone",
+  "rest-brew", "restoration-stone", "romantic-kit", "sacred-bomb", "sacred-charm", "sand-of-trial",
+  "sidereal-energy", "silver", "stone-kit", "superior-abidos", "t3-destruction", "t3-fusion",
+  "t3-guardian", "t3-leapstone", "t4-accessory", "t4-gear", "t5-accessory", "tailoring",
+  "time-stop-potion", "tool-kit", "tuning-accessory", "tuning-armor", "tuning-artifact", "tuning-weapon",
+  "whirlwind-grenade", "world-tree-leaf",
+];
