@@ -1,8 +1,19 @@
-import { useState, type SubmitEvent } from "react";
+import { useState, type MouseEvent, type SubmitEvent } from "react";
+import { Category, LinkRow } from "../components/Category";
 import { GuideTabs } from "../components/GuideTabs";
 import { ARCHETYPES, CLASSES, NEXUS_TOOLS, buildUrl, classIcon, type Archetype } from "../data/classes";
 import { TRACER_GUIDES, TRACER_VIDEOS } from "../data/tracer";
 import { useStored } from "../lib/store";
+
+const COLORS: Record<Archetype, string> = {
+  Warrior: "red",
+  "Guardian Knight": "gold",
+  Mage: "blue",
+  "Martial Artist": "teal",
+  Assassin: "purple",
+  Gunner: "green",
+  Specialist: "pink",
+};
 
 interface SavedBuild {
   id: string;
@@ -96,26 +107,30 @@ function MyBuilds() {
   );
 }
 
+/** Scroll up to the Tracer panel, which lights up and slowly fades. */
+function showTracer(e: MouseEvent) {
+  const panel = document.getElementById("tracer");
+  if (!panel) return;
+  e.preventDefault();
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Quick fade in from the click, held until the scroll arrives (about 0.7 s on a computer, 1 s on a phone), quick fade out.
+  const easing = "ease-in-out";
+  panel.animate([{ opacity: 0, easing }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.53, easing }, { opacity: 0 }], { duration: 1500, pseudoElement: "::after" });
+  panel.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+}
+
 /** Guides and videos for the class that arrives with Part 2. */
 function Tracer() {
   return (
-    <section className="tracer">
+    <section className="tracer" id="tracer">
       <h2 className="tracer__title">
         <img src={classIcon("Tracer")!} alt="" width={32} height={32} />
         Tracer
         <span>New class in Part 2</span>
       </h2>
-      <div className="classgrid">
+      <div className="tracer__guides">
         {TRACER_GUIDES.map((g) => (
-          <a key={g.url} className="classtile" href={g.url} target="_blank" rel="noopener noreferrer">
-            <span className="classtile__top">
-              <span className="classtile__name">{g.title}</span>
-            </span>
-            <span className="classtile__engr">{g.blurb}</span>
-            <span className="classtile__go" aria-hidden="true">
-              ↗
-            </span>
-          </a>
+          <LinkRow key={g.url} href={g.url} title={g.title} blurb={g.blurb} />
         ))}
       </div>
       <div className="videogrid">
@@ -137,17 +152,17 @@ export function Builds({ part1 = false }: { part1?: boolean }) {
   const [arch, setArch] = useState<"All" | Archetype>("All");
   const q = query.trim().toLowerCase();
 
-  // With nothing searched, Tracer has its own panel on top.
-  const tracer = !part1 && !q && arch === "All";
   const matches = CLASSES.filter(
     (c) =>
-      !((part1 || tracer) && c.href) &&
+      !(part1 && c.href) &&
       (arch === "All" || c.archetype === arch) &&
       (!q ||
         c.name.toLowerCase().includes(q) ||
         c.roles.some((r) => r.toLowerCase() === q) ||
-        c.engravings?.some((e) => e.toLowerCase().includes(q))),
+        c.engravings.some((e) => e.toLowerCase().includes(q))),
   );
+  // Tracer has its own panel; its tile among the Gunners leads there.
+  const tracer = matches.some((c) => c.href);
   const groups = ARCHETYPES.map((a) => ({ a, list: matches.filter((c) => c.archetype === a) })).filter((g) => g.list.length);
 
   return (
@@ -167,7 +182,7 @@ export function Builds({ part1 = false }: { part1?: boolean }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="chips" role="group" aria-label="Filter by archetype">
+        <div className="chips chips--plain" role="group" aria-label="Filter by archetype">
           {(["All", ...ARCHETYPES] as const).map((a) => (
             <button key={a} className="chip" aria-pressed={arch === a} onClick={() => setArch(a)}>
               {a}
@@ -177,32 +192,28 @@ export function Builds({ part1 = false }: { part1?: boolean }) {
       </div>
 
       {tracer && <Tracer />}
-      {tracer && <h2 className="classes__title">All other classes</h2>}
+      {tracer && groups.length > 0 && <h2 className="classes__title">All classes</h2>}
 
-      {groups.length === 0 && <p className="empty">No classes match that search.</p>}
-      {groups.map(({ a, list }) => (
-        <section key={a} className="classgroup">
-          <h2 className="classgroup__title">{a}</h2>
-          <div className="classgrid">
-            {list.map((c) => (
-              <a key={c.name} className="classtile" href={buildUrl(c)} target="_blank" rel="noopener noreferrer">
-                <span className="classtile__top">
-                  <img src={classIcon(c.name)!} alt="" width={24} height={24} loading="lazy" />
-                  <span className="classtile__name">{c.name}</span>
-                  {c.roles.includes("Support") && <span className="dot dot--support" title="Can play support" />}
-                </span>
-                <span className="classtile__engr">{c.engravings ? c.engravings.join(" · ") : "Nexus guide"}</span>
-                <span className="classtile__go" aria-hidden="true">
-                  ↗
-                </span>
-              </a>
-            ))}
-          </div>
-        </section>
-      ))}
-      <p className="legend muted small">
-        <span className="dot dot--support" /> can play support
-      </p>
+      {matches.length === 0 && <p className="empty">No classes match that search.</p>}
+      <div className="classcols">
+        {groups.map(({ a, list }) => (
+          <Category key={a} title={a} color={COLORS[a]}>
+            <div className="cat__grid cat__grid--tiles">
+              {list.map((c) => (
+                <LinkRow
+                  key={c.name}
+                  href={c.href ? "#tracer" : buildUrl(c)}
+                  onClick={c.href ? showTracer : undefined}
+                  icon={classIcon(c.name)}
+                  title={c.name}
+                  blurb={c.engravings.join(" · ")}
+                  tag={c.roles.includes("Support") ? "Support" : undefined}
+                />
+              ))}
+            </div>
+          </Category>
+        ))}
+      </div>
 
       <section className="tools">
         <h2>Nexus tools</h2>

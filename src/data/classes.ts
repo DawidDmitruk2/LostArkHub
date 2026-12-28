@@ -10,7 +10,7 @@ export interface GameClass {
   /** Path on lostark.nexus, e.g. "sorceress". */
   nexus: string;
   /** The class's two class engravings (Ark Passive paths). */
-  engravings?: [string, string];
+  engravings: [string, string];
   /** Guide outside Nexus, for a class Nexus doesn't have yet. */
   href?: string;
 }
@@ -20,8 +20,8 @@ export const CLASSES: GameClass[] = [
   { name: "Destroyer", archetype: "Warrior", nexus: "destroyer", roles: ["DPS"], engravings: ["Rage Hammer", "Gravity Training"] },
   { name: "Gunlancer", archetype: "Warrior", nexus: "gunlancer", roles: ["DPS"], engravings: ["Lone Knight", "Combat Readiness"] },
   { name: "Paladin", archetype: "Warrior", nexus: "paladin", roles: ["Support", "DPS"], engravings: ["Blessed Aura", "Judgment"] },
-  { name: "Valkyrie", archetype: "Warrior", nexus: "valkyrie", roles: ["Support", "DPS"] },
-  { name: "Guardian Knight", archetype: "Guardian Knight", nexus: "guardianknight", roles: ["DPS"] },
+  { name: "Valkyrie", archetype: "Warrior", nexus: "valkyrie", roles: ["Support", "DPS"], engravings: ["Shining Knight", "Liberator"] },
+  { name: "Guardian Knight", archetype: "Guardian Knight", nexus: "guardianknight", roles: ["DPS"], engravings: ["Hellfire Successor", "Dreadful Roar"] },
   { name: "Slayer", archetype: "Warrior", nexus: "slayer", roles: ["DPS"], engravings: ["Predator", "Punisher"] },
   { name: "Arcanist", archetype: "Mage", nexus: "arcanist", roles: ["DPS"], engravings: ["Empress's Grace", "Order of the Emperor"] },
   { name: "Bard", archetype: "Mage", nexus: "bard", roles: ["Support", "DPS"], engravings: ["Desperate Salvation", "True Courage"] },
@@ -30,13 +30,13 @@ export const CLASSES: GameClass[] = [
   { name: "Striker", archetype: "Martial Artist", nexus: "striker", roles: ["DPS"], engravings: ["Deathblow", "Esoteric Flurry"] },
   { name: "Wardancer", archetype: "Martial Artist", nexus: "wardancer", roles: ["DPS"], engravings: ["First Intention", "Esoteric Skill Enhancement"] },
   { name: "Scrapper", archetype: "Martial Artist", nexus: "scrapper", roles: ["DPS"], engravings: ["Ultimate Skill: Taijutsu", "Shock Training"] },
-  { name: "Soulfist", archetype: "Martial Artist", nexus: "soulfist", roles: ["DPS"], engravings: ["Energy Overflow", "Robust Spirit"] },
+  { name: "Soulfist", archetype: "Martial Artist", nexus: "soulfist", roles: ["DPS"], engravings: ["Supreme Art", "Robust Spirit"] },
   { name: "Glaivier", archetype: "Martial Artist", nexus: "glaivier", roles: ["DPS"], engravings: ["Pinnacle", "Control"] },
   { name: "Breaker", archetype: "Martial Artist", nexus: "breaker", roles: ["DPS"], engravings: ["Asura's Path", "Brawl King Storm"] },
   { name: "Deathblade", archetype: "Assassin", nexus: "deathblade", roles: ["DPS"], engravings: ["Remaining Energy", "Surge"] },
   { name: "Shadowhunter", archetype: "Assassin", nexus: "shadowhunter", roles: ["DPS"], engravings: ["Demonic Impulse", "Perfect Suppression"] },
   { name: "Reaper", archetype: "Assassin", nexus: "reaper", roles: ["DPS"], engravings: ["Hunger", "Lunar Voice"] },
-  { name: "Souleater", archetype: "Assassin", nexus: "souleater", roles: ["DPS"] },
+  { name: "Souleater", archetype: "Assassin", nexus: "souleater", roles: ["DPS"], engravings: ["Full Moon Harvester", "Night's Edge"] },
   { name: "Sharpshooter", archetype: "Gunner", nexus: "sharpshooter", roles: ["DPS"], engravings: ["Loyal Companion", "Death Strike"] },
   { name: "Deadeye", archetype: "Gunner", nexus: "deadeye", roles: ["DPS"], engravings: ["Enhanced Weapon", "Pistoleer"] },
   { name: "Artillerist", archetype: "Gunner", nexus: "artillerist", roles: ["DPS"], engravings: ["Barrage Enhancement", "Firepower Enhancement"] },
@@ -44,8 +44,8 @@ export const CLASSES: GameClass[] = [
   { name: "Gunslinger", archetype: "Gunner", nexus: "gunslinger", roles: ["DPS"], engravings: ["Peacemaker", "Time to Hunt"] },
   { name: "Tracer", archetype: "Gunner", nexus: "tracer", roles: ["DPS"], engravings: ["Celestial Bow", "Quasar Protocol"], href: TRACER_GUIDES[0].url },
   { name: "Artist", archetype: "Specialist", nexus: "artist", roles: ["Support", "DPS"], engravings: ["Recurrence", "Full Bloom"] },
-  { name: "Wildsoul", archetype: "Specialist", nexus: "wildsoul", roles: ["DPS"] },
-  { name: "Dimensionalist", archetype: "Specialist", nexus: "dimensionalist", roles: ["DPS"] },
+  { name: "Wildsoul", archetype: "Specialist", nexus: "wildsoul", roles: ["DPS"], engravings: ["Ferality", "Phantom Beast Awakening"] },
+  { name: "Dimensionalist", archetype: "Specialist", nexus: "dimensionalist", roles: ["DPS"], engravings: ["Time Wielder", "Space Wielder"] },
   { name: "Aeromancer", archetype: "Specialist", nexus: "aeromancer", roles: ["DPS"], engravings: ["Wind Fury", "Drizzle"] },
 ];
 

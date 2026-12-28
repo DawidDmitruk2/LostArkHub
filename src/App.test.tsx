@@ -128,12 +128,18 @@ describe("routing", () => {
     expect(html).toMatch(/class="tab" aria-current="page">Guides</);
     expect(html).toMatch(/href="\/builds"[^>]*aria-current="page"/);
     for (const v of TRACER_VIDEOS) expect(html).toContain(`watch?v=${v.id}`);
+    // Tracer's tile among the Gunners leads up to its own panel.
+    expect(html).toContain('id="tracer"');
+    expect(html.slice(html.indexOf("<h2>Gunner"))).toMatch(/href="#tracer"[^>]*>.*?Tracer/);
+    expect(html).toMatch(/<h2>Gunner<\/h2>/);
   });
 
   it("the codex lists every item with its sources", () => {
     const html = render("/codex");
     for (const i of CODEX) expect(html).toContain(`/items/${i.icon}.webp`);
     expect(html).toContain("Lumenter Fusion Material");
+    // Long source lists are cut short behind an arrow button.
+    expect(html).toMatch(/aria-expanded="false" aria-label="Source: all 8 for Life Destruction Stone"/);
     expect(html).toMatch(/href="https:\/\/lostark-part2-notes[^>]*>Destiny Growth Coin/);
   });
 

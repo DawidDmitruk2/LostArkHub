@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { Category, LinkRow } from "../components/Category";
+import type { CategoryIconName } from "../components/CategoryIcon";
 import { GuideTabs } from "../components/GuideTabs";
 import { PART2_GUIDES } from "../data/part2Guides";
 import { linkHandler } from "../lib/router";
@@ -70,6 +72,36 @@ function TodoLists({ sections }: { sections: PageGuideSection[] }) {
     </div>
   );
 }
+
+/** Accent colour, icon and an item icon (for links without their own) per section title; sections the owner adds get the last one. */
+const SECTION_LOOKS: [RegExp, color: string, icon: CategoryIconName, item: string][] = [
+  [/start/i, "blue", "flag", "adventure-seal"],
+  [/growth/i, "red", "up", "great-ember"],
+  [/companion|material/i, "teal", "people", "awakening-elixir"],
+  [/calc/i, "green", "calculator", "tool-kit"],
+  [/sim/i, "purple", "dice", "core-artifact"],
+  [/./, "gold", "book", "growth-coin"],
+];
+/** Item icon for a link, by its title. */
+const LINK_ICONS: [RegExp, string][] = [
+  [/upgrade order/i, "growth-coin"],
+  [/infusion/i, "core-artifact"],
+  [/ark grid/i, "ark-core"],
+  [/refining/i, "tuning-weapon"],
+  [/honing/i, "great-ember"],
+  [/gems?\b/i, "brilliant-gem"],
+  [/engraving/i, "engraving-book"],
+  [/cards?\b/i, "card"],
+  [/sidereal/i, "sidereal-energy"],
+  [/companion/i, "awakening-elixir"],
+  [/materials/i, "life-destruction"],
+  [/gold/i, "gold"],
+];
+const itemIcon = (icon: string) => `/items/${icon}.webp`;
+const sectionLook = (title: string) => SECTION_LOOKS.find(([re]) => re.test(title)) ?? SECTION_LOOKS[SECTION_LOOKS.length - 1];
+const linkIcon = (title: string) => LINK_ICONS.find(([re]) => re.test(title))?.[1];
+/** Icons only where most links have one of their own; the rest of that section then uses the section's. */
+const hasIcons = (s: PageGuideSection) => s.links.filter((l) => linkIcon(l.title)).length * 2 > s.links.length;
 
 /** The lists already fetched during this visit, so coming back to the tab shows them at once. */
 const fetched = new Map<string, PageGuideSection[]>();
@@ -184,12 +216,17 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
           {edit && <p className="muted small">{saving ? "Saving…" : "Changes are saved right away and everyone sees them."}</p>}
 
           {shown.length === 0 && <p className="empty">No guides match “{q}”.</p>}
+          <div className="cats">
           {shown.map((s) => todos.includes(s) ? (
             s === todos[0] && <TodoLists key="todos" sections={todos} />
           ) : (
-            <section key={`${s.si}-${s.title}`} className="classgroup">
-              <h2 className="classgroup__title">
-                {s.title}
+            <Category
+              key={`${s.si}-${s.title}`}
+              title={s.title}
+              color={sectionLook(s.title)[1]}
+              icon={sectionLook(s.title)[2]}
+              size={!edit && sections[s.si].links.length <= 2 ? "half" : undefined}
+              actions={<>
                 {edit && (
                   <span className="guides__move" role="group" aria-label={`Move section ${s.title}`}>
                     <button onClick={() => moveSection(s.si, -1)} disabled={saving || s.si === 0} aria-label="Move section up" title="Move section up">
@@ -215,19 +252,12 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
                     Delete section
                   </button>
                 )}
-              </h2>
-              <div className="classgrid">
+              </>}
+            >
+              <div className="cat__grid">
                 {s.links.map((l) => (
                   <div key={`${l.li}-${l.url}`} className="guidetile">
-                    <a className="classtile" href={englishUrl(l.url)} target="_blank" rel="noopener noreferrer">
-                      <span className="classtile__top">
-                        <span className="classtile__name">{l.title}</span>
-                      </span>
-                      {l.blurb && <span className="classtile__engr">{l.blurb}</span>}
-                      <span className="classtile__go" aria-hidden="true">
-                        ↗
-                      </span>
-                    </a>
+                    <LinkRow href={englishUrl(l.url)} title={l.title} blurb={l.blurb} icon={hasIcons(sections[s.si]) ? itemIcon(linkIcon(l.title) ?? sectionLook(s.title)[3]) : null} />
                     {edit && (
                       <span className="guides__move guides__move--tile" role="group" aria-label={`Move ${l.title}`}>
                         <button onClick={() => moveLink(s.si, l.li, -1)} disabled={saving || l.li === 0} aria-label="Move left" title="Move earlier">
@@ -271,8 +301,10 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
                     </button>
                   ))}
               </div>
-            </section>
+            </Category>
           ))}
+          {!edit && children}
+          </div>
 
           {edit &&
             (adding === "section" ? (
@@ -309,7 +341,7 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
               </button>
             ))}
 
-          {children}
+          {edit && children}
         </>
       )}
     </section>
@@ -317,8 +349,8 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
 }
 
 const SIMS = [
-  { path: "/guides/infusion", title: "Magick Infusion sim", blurb: "Roll the 3 lines, transmute and raise the Phase, with the official Korean odds" },
-  { path: "/guides/refining", title: "Refining sim", blurb: "Unlock and convert the 5 Refine effects on Ancient gear, with the official Korean odds" },
+  { path: "/guides/infusion", icon: "controller-artifact", title: "Magick Infusion sim", blurb: "Official Korean odds" },
+  { path: "/guides/refining", icon: "tuning-armor", title: "Refining sim", blurb: "Official Korean odds" },
 ];
 
 /** Part 2 system guides and simulators. */
@@ -330,19 +362,13 @@ export function Guides() {
       tabs={<GuideTabs path="/guides" />}
       intro="Guides and tools for the Part 2 systems. Korea has had Part 2 since December 23, so some links are Korean pages opened through Google Translate."
     >
-      <section className="classgroup">
-        <h2 className="classgroup__title">Simulators</h2>
-        <div className="classgrid">
+      <Category title="Simulators" color="purple" icon="dice" size="half">
+        <div className="cat__grid">
           {SIMS.map((s) => (
-            <a key={s.path} className="classtile" href={s.path} onClick={linkHandler(s.path)}>
-              <span className="classtile__top">
-                <span className="classtile__name">{s.title}</span>
-              </span>
-              <span className="classtile__engr">{s.blurb}</span>
-            </a>
+            <LinkRow key={s.path} href={s.path} onClick={linkHandler(s.path)} title={s.title} blurb={s.blurb} icon={itemIcon(s.icon)} />
           ))}
         </div>
-      </section>
+      </Category>
     </GuideList>
   );
 }

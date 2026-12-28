@@ -1,5 +1,56 @@
 import { useState } from "react";
-import { CODEX, CODEX_CATEGORIES, ITEM_TRANSFER, type CodexCategory } from "../data/codex";
+import { Category } from "../components/Category";
+import type { CategoryIconName } from "../components/CategoryIcon";
+import { CODEX, CODEX_CATEGORIES, ITEM_TRANSFER, type CodexCategory, type CodexItem } from "../data/codex";
+
+/** Accent colour and icon per category. */
+const LOOK: Record<CodexCategory, [color: string, icon: CategoryIconName]> = {
+  Honing: ["red", "hammer"],
+  Refining: ["teal", "reroll"],
+  "Magick Infusion": ["purple", "spark"],
+  "Ark Grid": ["gold", "grid"],
+  "Gems & engravings": ["pink", "gem"],
+  Gear: ["blue", "shield"],
+  "Life skills & Stronghold": ["green", "leaf"],
+  "Battle items": ["red", "bolt"],
+  Companions: ["teal", "people"],
+  Paradise: ["purple", "key"],
+  Currency: ["gold", "coin"],
+};
+
+/** Longer source lists start with this many. */
+const FEW = 3;
+
+/** Where an item comes from; a long list is cut short until the arrow is clicked, or when the search matches a hidden source. */
+function Sources({ item, words }: { item: CodexItem; words: string[] }) {
+  const [open, setOpen] = useState(false);
+  const long = item.sources.length > FEW + 1;
+  const found = words.length > 0 && item.sources.slice(FEW).some((s) => words.some((w) => s.toLowerCase().includes(w)));
+  const shown = open || found;
+  const chips = (list: string[]) => list.map((s) => <li key={s}>{s}</li>);
+  return (
+    <div className="codex__source">
+      {long ? (
+        <button type="button" className="codex__more" aria-expanded={shown} aria-label={`Source: all ${item.sources.length} for ${item.name}`} disabled={found} onClick={() => setOpen(!open)}>
+          Source
+          <svg viewBox="0 0 10 6" width={10} height={6} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M1 1l4 4 4-4" />
+          </svg>
+        </button>
+      ) : (
+        <span>Source</span>
+      )}
+      <ul className={long ? "codex__first" : undefined} data-more={(long && !shown) || undefined} onClick={long && !shown ? () => setOpen(true) : undefined}>
+        {chips(long ? item.sources.slice(0, FEW) : item.sources)}
+      </ul>
+      {long && (
+        <div className="codex__rest" data-open={shown || undefined} inert={!shown}>
+          <ul>{chips(item.sources.slice(FEW))}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Part 2 item lookup: what each item is for and where it comes from. */
 export function Codex() {
@@ -26,7 +77,7 @@ export function Codex() {
       </header>
       <div className="toolbar">
         <input className="search" type="search" placeholder="Search an item, use or source…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="chips" role="group" aria-label="Filter by category">
+        <div className="chips chips--plain" role="group" aria-label="Filter by category">
           {(["All", ...CODEX_CATEGORIES] as const).map((c) => (
             <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
               {c}
@@ -37,40 +88,27 @@ export function Codex() {
 
       {groups.length === 0 && <p className="empty">No items match “{q}”.</p>}
       {groups.map(({ c, items }) => (
-        <section key={c} className="classgroup">
-          <h2 className="classgroup__title">{c}</h2>
+        <Category key={c} title={c} color={LOOK[c][0]} icon={LOOK[c][1]}>
           <ul className="codex">
             {items.map((i) => (
               <li key={i.name} className="codex__item">
                 <img src={`/items/${i.icon}.webp`} alt="" width={44} height={44} loading="lazy" />
-                <div>
-                  <h3 title={i.kr}>
-                    {i.href ? (
-                      <a className="codex__link" href={i.href} target="_blank" rel="noopener noreferrer" title="See what each old item becomes">
-                        {i.name} ↗
-                      </a>
-                    ) : (
-                      i.name
-                    )}
-                    {i.translated && <span title="Our own translation: the official English name isn't known yet">*</span>}
-                  </h3>
-                  <dl>
-                    <dt>Used for</dt>
-                    <dd>{i.use}</dd>
-                    <dt>Source</dt>
-                    <dd>
-                      <ul>
-                        {i.sources.map((s) => (
-                          <li key={s}>{s}</li>
-                        ))}
-                      </ul>
-                    </dd>
-                  </dl>
-                </div>
+                <h3 title={i.kr}>
+                  {i.href ? (
+                    <a className="codex__link" href={i.href} target="_blank" rel="noopener noreferrer" title="See what each old item becomes">
+                      {i.name} ↗
+                    </a>
+                  ) : (
+                    i.name
+                  )}
+                  {i.translated && <span title="Our own translation: the official English name isn't known yet">*</span>}
+                </h3>
+                <p>{i.use}</p>
+                <Sources item={i} words={words} />
               </li>
             ))}
           </ul>
-        </section>
+        </Category>
       ))}
       <p className="muted small">Based on the Korean version. * Our own translation; the official English name isn't known yet.</p>
     </section>

@@ -197,6 +197,10 @@ main > .page:not(.page--home, .page--narrow) { width: 100%; max-width: 1120px; m
 }
 .chip:hover { color: var(--text); border-color: var(--border-strong); }
 .chip[aria-pressed="true"] { background: var(--gold-soft); border-color: rgb(224 183 90 / 0.5); color: var(--gold-2); }
+/* Category list as plain text. */
+.chips--plain { gap: 4px 18px; }
+.chips--plain .chip { padding: 3px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
+.chips--plain .chip[aria-pressed="true"] { background: none; border-color: var(--gold); }
 
 .pill-link {
   display: inline-flex; align-items: center; gap: 4px;
@@ -652,6 +656,38 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 /* ---------- Builds ---------- */
 .toolbar { display: flex; flex-direction: column; gap: 12px; }
 .search { max-width: 420px; }
+/* Category containers on the Guides, Class builds and Codex pages. */
+.cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.cats > * { grid-column: 1 / -1; }
+.cats > .cat--half { grid-column: auto; }
+.cat { --c: var(--gold); min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 9%, transparent), transparent 110px), var(--surface-card); }
+.cat--red { --c: #ff8a70; }
+.cat--blue { --c: var(--blue); }
+.cat--teal { --c: #5fd0c8; }
+.cat--green { --c: var(--green); }
+.cat--purple { --c: var(--nm); }
+.cat--pink { --c: #ff94c2; }
+.cat__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 28px; margin-bottom: 12px; }
+.cat__head h2 { font-size: 1.08rem; }
+.cat__icon { flex: none; color: var(--c); }
+.cat__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cat--half .cat__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.linkrow { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid transparent; border-radius: var(--radius-sm); background: rgb(255 255 255 / 0.035); color: var(--text); transition: border-color 0.15s, background 0.15s; }
+.linkrow:hover { color: var(--text); border-color: color-mix(in srgb, var(--c, var(--gold)) 50%, transparent); background: color-mix(in srgb, var(--c, var(--gold)) 9%, transparent); }
+.linkrow img { flex: none; border-radius: 7px; }
+.linkrow__text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.linkrow__title { font-size: 0.94rem; font-weight: 600; line-height: 1.35; }
+.linkrow__blurb { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
+.linkrow__tag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 0.68rem; line-height: 1.6; }
+.linkrow__go { align-self: flex-start; color: var(--muted); font-size: 0.82rem; transition: color 0.15s; }
+.linkrow:hover .linkrow__go { color: var(--c, var(--gold)); }
+/* Class builds: one container under another, every tile the same size: two across, which fills groups of 4 and 6. */
+.classcols { display: grid; gap: 16px; }
+.cat__grid--tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Narrow screens: room for two lines of engravings in every tile, so they stay equal. */
+@media (max-width: 1000px) { .cat__grid--tiles .linkrow { min-height: 79px; } }
+@media (max-width: 1000px) { .cats { grid-template-columns: minmax(0, 1fr); } .cats > .cat { grid-column: auto; } .cat__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cat { padding: 12px; } .cats, .classcols { gap: 12px; } .cat__grid, .cat--half .cat__grid { grid-template-columns: minmax(0, 1fr); } .cat__grid { gap: 6px; } }
 /* Daily / Weekly to-do lists on the Guides page: one coloured panel each, short rows. */
 .todos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
 .todo { --c: var(--blue); padding: 12px 6px 10px; border-radius: var(--radius-sm); border-left: 3px solid var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, transparent), color-mix(in srgb, var(--c) 3%, transparent)); }
@@ -663,23 +699,9 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .todo__name { font-weight: 600; }
 .todo__blurb { color: var(--muted); font-size: 0.76rem; }
 
-.classgroup { display: flex; flex-direction: column; gap: 10px; }
 .classgroup__title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
-.classgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
-.classtile {
-  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 36px 14px 16px; color: var(--text);
-  background: var(--surface-card); border: 1px solid var(--border); border-radius: 14px;
-  transition: border-color 0.15s, transform 0.15s, background 0.15s;
-}
-.classtile:hover { color: var(--text); border-color: rgb(224 183 90 / 0.5); transform: translateY(-1px); background: rgb(28 31 44 / 0.8); }
-.classtile__top { display: flex; align-items: center; gap: 8px; }
-.classtile__name { font-weight: 600; }
-.classtile__engr { font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
-.classtile__go { position: absolute; top: 12px; right: 14px; color: var(--muted); font-size: 0.85rem; transition: color 0.15s; }
-.classtile:hover .classtile__go { color: var(--gold); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .dot--support { background: var(--green); box-shadow: 0 0 8px rgb(95 208 138 / 0.6); }
-.legend { display: flex; align-items: center; gap: 8px; margin-top: -8px; }
 
 .tools, .mybuilds { display: flex; flex-direction: column; gap: 12px; padding-top: 24px; border-top: 1px solid var(--border); }
 .tools h2, .mybuilds h2 { font-size: 1.1rem; }
@@ -1438,7 +1460,7 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 /* ---------- Guides: owner editing ---------- */
 .guides__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .guidetile { position: relative; display: flex; }
-.guidetile > .classtile { flex: 1; min-width: 0; }
+.guidetile > .linkrow { flex: 1; min-width: 0; }
 .guides__del {
   position: absolute; top: -7px; right: -7px; z-index: 2; width: 24px; height: 24px; padding: 0; cursor: pointer;
   display: grid; place-items: center; border-radius: 50%; font-size: 1rem; line-height: 1;
@@ -1457,7 +1479,7 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .guides__move button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-2); }
 .guides__move button:disabled { opacity: 0.3; cursor: default; }
 .guides__move--tile { position: absolute; right: 8px; bottom: 6px; z-index: 2; margin: 0; }
-.guidetile:has(.guides__move--tile) .classtile { padding-bottom: 32px; }
+.guidetile:has(.guides__move--tile) .linkrow { padding-bottom: 32px; }
 .guides__add {
   min-height: 64px; border-radius: 12px; border: 1px dashed var(--border-strong); background: transparent; color: var(--muted);
   font-weight: 600; cursor: pointer; transition: color 0.15s, border-color 0.15s, background 0.15s;
@@ -1733,19 +1755,40 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .p2table tbody tr { animation: none; } .p2tabs::before, .p2drops__clip, .p2drops__toggle::after, .p2gear::after, .p2fold__clip { transition: none; } }
 
 /* ---------- Item codex ---------- */
-.codex { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 8px; }
-.codex__item { display: flex; gap: 14px; padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-card); }
-.codex__item img { flex: none; border-radius: 8px; background: var(--surface-2); }
+.codex { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 8px; }
+.codex__item { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 12px; padding: 14px; border-radius: var(--radius-sm); background: rgb(255 255 255 / 0.035); }
+.codex__item > img { grid-row: span 2; border-radius: 9px; background: var(--surface-2); }
 .codex__item h3 { font-size: 0.96rem; }
 .codex__item h3 span { color: var(--muted); }
-.codex__item dl { margin: 6px 0 0; display: grid; gap: 1px; font-size: 0.86rem; }
-.codex__item dt { color: var(--gold); font-size: 0.72rem; font-weight: 600; }
-.codex__item dd { margin: 0 0 7px; }
-.codex__item dd ul { margin: 0; padding-left: 16px; }
+.codex__item > p { margin-top: 3px; color: #b9bfcf; font-size: 0.86rem; line-height: 1.4; }
+.codex__source { display: flex; flex-direction: column; grid-column: 1 / -1; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.codex__source > span { color: var(--c); font-size: 0.72rem; font-weight: 600; line-height: 1.5; }
+.codex__source ul { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 0; padding: 0; }
+.codex__source li { padding: 2px 8px; border-radius: 6px; background: rgb(255 255 255 / 0.06); font-size: 0.78rem; }
+/* "Source" with an arrow: opens the rest of a long list. */
+.codex__more { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: -3px -8px; padding: 3px 8px; border: 0; border-radius: 6px; background: none; color: var(--c); font-size: 0.72rem; font-weight: 600; line-height: 1.5; cursor: pointer; transition: background 0.15s; }
+.codex__more svg { transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1); }
+.codex__more[aria-expanded="true"] svg { transform: scaleY(-1); }
+.codex__more:hover:enabled { background: color-mix(in srgb, var(--c) 14%, transparent); }
+.codex__more:disabled { cursor: default; }
+.codex__more:disabled svg { display: none; }
+/* "…" after the last source while more are hidden. Outside the flow, so opening the list never shifts it. */
+.codex__source .codex__first { padding-right: 20px; }
+.codex__source ul[data-more] { cursor: pointer; }
+.codex__source > ul > li:last-child { position: relative; }
+.codex__source > ul > li:last-child::after { content: "…"; content: "…" / ""; position: absolute; left: calc(100% + 5px); bottom: 3px; color: var(--c); font-weight: 700; opacity: 0; transition: opacity 0.2s ease; }
+.codex__source > ul[data-more] > li:last-child::after { opacity: 1; }
+/* The rest of a long source list slides open. */
+.codex__rest { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease; }
+.codex__rest[data-open] { grid-template-rows: 1fr; opacity: 1; }
+.codex__source .codex__rest ul { min-height: 0; margin: 0; row-gap: 0; overflow: hidden; }
+.codex__rest li { margin-top: 5px; }
+@media (prefers-reduced-motion: reduce) { .codex__rest, .codex__more svg { transition: none; } }
 .codex__link { color: inherit; text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
 
 /* Tracer videos on the class builds page. */
 .videogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; margin-top: 8px; }
+@media (max-width: 640px) { .videogrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .videotile { display: grid; align-content: start; gap: 2px; padding-bottom: 10px; overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-card); color: var(--text); font-size: 0.88rem; font-weight: 600; transition: border-color 0.2s ease; }
 .videotile:hover { border-color: rgb(224 183 90 / 0.5); color: var(--text); }
 .videotile img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 6px; }
@@ -1783,7 +1826,11 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 @media (max-width: 900px) { .sim { grid-template-columns: minmax(0, 1fr); } }
 
 /* Tracer gets its own panel; the rest of the classes start under their own heading. */
-.tracer { padding: 18px; border-radius: var(--radius); border: 1px solid rgb(224 183 90 / 0.35); background: rgb(224 183 90 / 0.04); }
+/* See-through sheet over the whole panel; lights up when the Tracer tile is clicked. */
+.tracer::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgb(243 213 143 / 0.13); opacity: 0; pointer-events: none; }
+.tracer { position: relative; scroll-margin-top: 90px; padding: 18px; border-radius: var(--radius); border: 1px solid rgb(224 183 90 / 0.35); background: rgb(224 183 90 / 0.04); }
 .tracer__title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 1.3rem; }
+@media (max-width: 1000px) { .tracer { scroll-margin-top: 140px; } }
+.tracer__guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; }
 .tracer__title span { color: var(--gold); font-size: 0.82rem; font-weight: 600; }
-.classes__title { margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 1.3rem; }
+.classes__title { margin-top: 8px; font-size: 1.3rem; }

@@ -70,7 +70,7 @@ export const CODEX: CodexItem[] = [
   { icon: "astrogem", name: "Astrogem", kr: "아크 그리드 젬", category: "Ark Grid", use: "Four go into each core. Process them first; fuse three to get a new one.", sources: [REQUESTS, COMPASS, ALDEBARAN, HELL, SNOW] },
   { icon: "astrogem-fragment", name: "Astrogem Shard", kr: "젬 파편", category: "Ark Grid", use: "Crafting random Order or Chaos Astrogem boxes. Shared by the roster.", sources: ["Dismantling Astrogems"] },
 
-  { icon: "brilliant-gem", name: "Gems (level 1-12)", kr: "광휘의 보석 · 성휘의 보석", category: "Gems & engravings", use: "More damage or less cooldown on any skill, depending on the slot. Level 1-10 are Brilliant Gems, 11-12 Astral Gems. Three of a level fuse into the next; level 12 takes two.", sources: [COMPASS_ROSTER, "Guardian Frontier", "Market", "Growth Support shop: level 6 for medals, 7-8 for gold"] },
+  { icon: "brilliant-gem", name: "Gems (level 1-12)", kr: "광휘의 보석 · 성휘의 보석", category: "Gems & engravings", use: "More damage or less cooldown on a skill. Fuse three for the next level (two for level 12).", sources: [COMPASS_ROSTER, "Guardian Frontier", "Market", "Growth Support shop: level 6 for medals, 7-8 for gold"] },
   { icon: "engraving-book", name: "Relic Engraving Recipe", kr: "유물 각인서", category: "Gems & engravings", use: "Every 5 raise that engraving one step for the whole roster.", sources: [COMPASS_ROSTER, "Raids, Gate 2 (chance)", "Netherworld (Paradise)", SNOW, "Market"] },
   { icon: "engraving-manual", name: "Engraving Manual", kr: "각인 비법서", category: "Gems & engravings", use: "Upgrading a character's engraving slots with silver. One slot takes 1,740 in total.", sources: [REQUESTS, COMPASS_ROSTER, HELL, FRONTIER], translated: true },
 
