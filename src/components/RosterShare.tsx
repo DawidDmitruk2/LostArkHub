@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
 import { drawRoster } from "../lib/rosterImage";
-import { MAX_TEXT, characterLine, defaultRoster, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
+import { BOT_PERMISSIONS, MAX_TEXT, characterLine, defaultRoster, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
 import { useStored } from "../lib/store";
 import { Modal } from "./Modal";
 
-const BOT_INVITE = "https://discord.com/oauth2/authorize?client_id=1577358284833161497&scope=bot+applications.commands&permissions=3072";
+const BOT_INVITE = "https://discord.com/oauth2/authorize?client_id=1577358284833161497&scope=bot+applications.commands&permissions=" + BOT_PERMISSIONS;
 
 const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("No picture"))), "image/png"));
 
@@ -132,7 +132,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
           Type anything. Planner characters get their icon and newest item level by themselves; for others, start the line with the class, like <code>:bard: Name - 1710</code>.
         </p>
         <p className="small">
-          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this with the class icons. Changes you make here show up there by themselves
+          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this under your name, with the class icons. Changes you make here show up there by themselves
           {status === "signed-in" ? "." : ", if you're signed in."}
         </p>
         <div className="sharebox__row">

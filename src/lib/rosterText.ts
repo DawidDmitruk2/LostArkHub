@@ -14,6 +14,9 @@ export interface RosterCard {
   editedAt?: number;
 }
 
+/** What the bot asks for in a server: View Channels, Send Messages and Manage Webhooks (to post under the user's name). */
+export const BOT_PERMISSIONS = "536873984";
+
 /** Discord's limit for one message. */
 export const MAX_TEXT = 2000;
 
@@ -29,14 +32,19 @@ const classByToken = new Map(CLASSES.map((c) => [squash(c.name), c.name]));
 /** The name of a class's emoji in Discord, and of its picture in public/classes/emoji/. */
 export const emojiName = squash;
 
+/** For comparing names: "Lightsout" also finds Lightsóut. Keeps the length. */
+const fold = (s: string) => s.replace(/[\u00c0-\u024f]/g, (c) => c.normalize("NFD")[0]).toLowerCase();
+
 type Chars = Pick<Character, "name" | "className" | "ilvl">[];
 
 /** The planner character a line starts with. */
 function charOf(line: string, chars: Chars): Chars[number] | undefined {
-  const s = line.replace(TOKEN, "").trimStart().toLowerCase();
+  const typed = line.replace(TOKEN, "").trimStart();
+  const s = fold(typed);
+  const exact = (c: Chars[number]) => Number(typed.toLowerCase().startsWith(c.name.toLowerCase()));
   return chars
-    .filter((c) => c.name && s.startsWith(c.name.toLowerCase()) && !/^[\p{L}\p{N}]/u.test(s.slice(c.name.length)))
-    .sort((a, b) => b.name.length - a.name.length)[0];
+    .filter((c) => c.name && s.startsWith(fold(c.name)) && !/^[\p{L}\p{N}]/u.test(s.slice(c.name.length)))
+    .sort((a, b) => b.name.length - a.name.length || exact(b) - exact(a))[0];
 }
 
 export interface RosterLine {
@@ -78,7 +86,7 @@ export function updateLevels(text: string, chars: Chars): string {
     .map((line) => {
       const c = charOf(line, chars);
       if (!c?.ilvl) return line;
-      const from = line.toLowerCase().indexOf(c.name.toLowerCase()) + c.name.length;
+      const from = fold(line).indexOf(fold(c.name)) + c.name.length;
       const now = Math.floor(c.ilvl);
       return line.slice(0, from) + line.slice(from).replace(/\b\d{4}(\.\d+)?\b/, (old) => (now > Number(old) ? String(now) : old));
     })

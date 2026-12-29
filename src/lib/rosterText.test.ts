@@ -30,6 +30,12 @@ describe("roster text", () => {
     expect(updateLevels("Lightsóut - 1770 (main)\nSnack - 1750\n:reaper: snack: 1700.25\nPal - 1600\n2026", chars)).toBe("Lightsóut - 1780 (main)\nSnack - 1750\n:reaper: snack: 1710\nPal - 1600\n2026");
   });
 
+  it("finds names typed without accents, preferring an exact one", () => {
+    expect(updateLevels("Lightsout - 1770", chars)).toBe("Lightsout - 1780");
+    const both = [...chars, char("Lightsout", "Bard", 1600)];
+    expect(parseRoster("Lightsout\nLightsóut", both, "").map((l) => l.className)).toEqual(["Bard", "Breaker"]);
+  });
+
   it("knows who isn't in the text yet", () => {
     expect(missingFrom("Snackeater - 1720", chars).map((c) => c.name)).toEqual(["Snack", "Lightsóut"]);
   });
