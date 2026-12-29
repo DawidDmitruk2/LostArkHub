@@ -254,9 +254,9 @@ describe("/addcharacter and /sync", () => {
     const box = await send({ type: 3, data: { custom_id: ids[1] }, message });
     expect(box).toMatchObject({ type: 9, data: { custom_id: "char:3:Pal", title: "Edit character: Bard" } });
     const parts = box.data.components;
-    expect(parts.map((p: any) => p.label)).toEqual(["Name", "Item level (optional)", "Combat power (optional)", "Role", "Section"]);
+    expect(parts.map((p: any) => p.label)).toEqual(["Name", "Item level (optional)", "Combat power (optional)", "Role", "Move or delete"]);
     expect(parts[0].component.value).toBe("Pal");
-    expect(parts[4].component.options.map((o: any) => o.label)).toEqual(["Keep it in Bench", "Move to MAIN", "Remove from the roster"]);
+    expect(parts[4].component.options.map((o: any) => o.label)).toEqual(["Keep it in Bench", "Move to MAIN", "Delete character"]);
     expect((await send({ type: 3, data: { custom_id: ids[0] }, message })).data.components).toHaveLength(4); // No role for a Breaker.
 
     const submit = (id: string, f: Record<string, string>) =>
@@ -270,7 +270,7 @@ describe("/addcharacter and /sync", () => {
     await submit(ids[0], { name: "Lights", ilvl: "1775", power: "4,512.3", section: "1" });
     expect(await text()).toBe("-----MAIN-----\n-----Bench-----\n:bard: Pal - 1710 :support: 7\nLights - 1775 :dps: 4512.3 (main)");
     // The list is older than the text: found by name.
-    expect((await submit(ids[1], { name: "Pal", section: "remove" })).data.components[0].content).toContain("Removed **Pal**.");
+    expect((await submit(ids[1], { name: "Pal", section: "remove" })).data.components[0].content).toContain("Deleted **Pal**.");
     expect(await text()).not.toContain("Pal");
     expect((await submit(ids[1], { name: "Pal" })).data.content).toContain("isn't in your roster");
     await save(":bard: Pal2");

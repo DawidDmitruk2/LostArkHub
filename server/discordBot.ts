@@ -320,7 +320,7 @@ function characterBox(className: string, text: string, c?: RosterCharacter): Res
     label,
     component: { type: 4, custom_id: id, style: 1, max_length, required, ...(placeholder ? { placeholder } : {}), ...(value ? { value } : {}) },
   });
-  const select = (label: string, id: string, options: { label: string; value: string; default?: boolean }[]) => ({ type: 18, label, component: { type: 3, custom_id: id, options } });
+  const select = (label: string, id: string, options: { label: string; value: string; default?: boolean; emoji?: { name: string } }[]) => ({ type: 18, label, component: { type: 3, custom_id: id, options } });
   const role: Role = c?.power?.role ?? "support";
   const titled = (s: { title: string }, n: number) => ({ label: s.title.slice(0, 90), value: String(n) });
   return reply(9, {
@@ -333,10 +333,11 @@ function characterBox(className: string, text: string, c?: RosterCharacter): Res
       ...(canSwitchRole(className) ? [select("Role", "role", (["support", "dps"] as const).map((r) => ({ label: r === "dps" ? "DPS" : "Support", value: r, default: r === role })))] : []),
       ...(c
         ? [
-            select("Section", "section", [
+            // Deleting is in here because a form can't have more than 5 fields.
+            select("Move or delete", "section", [
               { label: here < 0 ? "Keep it where it is" : `Keep it in ${sections[here].title}`.slice(0, 100), value: "keep", default: true },
               ...sections.map((s, n) => ({ ...titled(s, n), label: `Move to ${titled(s, n).label}` })).filter((_, n) => n !== here).slice(0, 23),
-              { label: "Remove from the roster", value: "remove" },
+              { label: "Delete character", value: "remove", emoji: { name: "🗑️" } },
             ]),
           ]
         : last > 0
@@ -520,7 +521,7 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     if (typeof form === "string") return whisper(form);
     const { section } = form;
     const next = editInRoster(text!, c, { name: form.name, ilvl: form.ilvl, power: form.power }, section === "remove" ? "remove" : /^\d+$/.test(section ?? "") ? Number(section) : undefined);
-    return store(next, section === "remove" ? `Removed **${c.name}**.` : `Saved **${form.name}**.`, true);
+    return store(next, section === "remove" ? `Deleted **${c.name}**.` : `Saved **${form.name}**.`, true);
   }
 
   /** What was filled in for a character, or what is wrong with it. */
