@@ -1,13 +1,30 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
-import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
+import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, ROSTER_LINK, rosterTable, rosterUrl, updateLevels, type RosterCard, type RosterLine } from "../lib/rosterText";
 import { useStored } from "../lib/store";
 import { CombatPowerIcon } from "./Gold";
 import { ClassIcon } from "./ClassIcon";
 import { Modal } from "./Modal";
 
 const BOT_INVITE = "https://discord.com/oauth2/authorize?client_id=1577358284833161497&scope=bot+applications.commands&permissions=" + BOT_PERMISSIONS;
+
+/** Text with its links and combat power. */
+const Parts = ({ parts }: { parts: RosterLine["parts"] }) =>
+  parts.map((part, k) =>
+    part.url ? (
+      <a key={k} href={part.url} target="_blank" rel="noopener noreferrer">
+        {part.text}
+      </a>
+    ) : part.power ? (
+      <span key={k} className={`cp cp--${part.power}`}>
+        <CombatPowerIcon size={12} support={part.power === "support"} />
+        {part.text}
+      </span>
+    ) : (
+      part.text
+    ),
+  );
 
 /** Your roster as a short text you edit like a Discord message. The bot posts it in Discord and keeps it up to date (server/discordBot.ts). */
 export function RosterShare({ state, onClose }: { state: PlannerState; onClose: () => void }) {
@@ -26,7 +43,8 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
   }, [levels]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bible = rosterUrl(state);
-  const lines = useMemo(() => parseRoster(card.text, chars, bible, true), [card.text, chars, bible]);
+  const blocks = useMemo(() => rosterTable(card.text, chars, bible), [card.text, chars, bible]);
+  const first = blocks.findIndex((b) => b.rows);
 
   const edit = (text: string) => setCard({ text, editedAt: Date.now() });
 
@@ -170,36 +188,46 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
             </div>
           </div>
           <div className="rostershare__preview" aria-label="Preview">
-            {lines.map((l, n) => (
-              <p key={n}>
-                {l.className && <ClassIcon className={l.className} />}
-                <span>
-                  {l.parts.map((part, k) =>
-                    part.url ? (
-                      <a key={k} href={part.url} target="_blank" rel="noopener noreferrer">
-                        {part.text}
-                      </a>
-                    ) : part.code ? (
-                      <code key={k}>{part.text}</code>
-                    ) : part.power ? (
-                      <span key={k} className={`cp cp--${part.power}`}>
-                        <CombatPowerIcon size={12} support={part.power === "support"} />
-                        {part.text}
-                      </span>
-                    ) : (
-                      part.text
-                    ),
-                  )}
-                </span>
-              </p>
-            ))}
+            {blocks.map((b, n) =>
+              b.rows ? (
+                <table key={n}>
+                  <thead>
+                    <tr>
+                      <th>{b.title ?? (n === first ? "Character" : "")}</th>
+                      <th>{n === first && "Item level"}</th>
+                      <th>{n === first && "Combat power"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((r, k) => (
+                      <tr key={k}>
+                        <td>
+                          <ClassIcon className={r.className} /> <Parts parts={r.name} />
+                        </td>
+                        <td>{r.ilvl}</td>
+                        <td>{r.power && <Parts parts={[{ text: r.power.value, power: r.power.role }]} />}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div key={n}>
+                  {b.title && <strong>{b.title}</strong>}
+                  {b.text?.map((parts, k) => (
+                    <p key={k}>
+                      <Parts parts={parts} />
+                    </p>
+                  ))}
+                </div>
+              ),
+            )}
           </div>
         </div>
         <p className="muted small">
           Type anything. Planner characters get their icon and newest numbers by themselves; for others, start the line with <code>:</code> and pick a class. A <code>:</code> after the item level adds combat power.
         </p>
         <p className="small">
-          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this under your name, with the class icons. Changes you make here show up there by themselves
+          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this table under your name. Changes you make here show up there by themselves
           {status === "signed-in" ? "." : ", if you're signed in."}
         </p>
         <div className="sharebox__row">

@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CLASSES } from "../src/data/classes";
 import { emojiName } from "../src/lib/rosterText";
 import { handleData, handleDeleteAccount, type KV } from "./api";
-import { handleDiscordLink, handleInteraction, rosterMessage, setupBot, updatePosts } from "./discordBot";
+import { handleDiscordLink, handleInteraction, rosterEmbed, rosterMessage, setupBot, updatePosts } from "./discordBot";
 
 class MemKV implements KV {
   map = new Map<string, string>();
@@ -37,6 +37,21 @@ const deps = {
     return answer(init.method!, path);
   }) as unknown as typeof fetch,
 };
+/** A posted card as text: the rows of its tables put back together. */
+const shown = (body: any): string => {
+  const [e] = body.embeds ?? [];
+  if (!e) return body.content;
+  const out = [e.description];
+  for (let i = 0; i < e.fields.length; i++) {
+    if (!e.fields[i].inline) out.push(e.fields[i].name, e.fields[i].value);
+    else {
+      const [a, b, c] = e.fields.slice(i, i + 3).map((f: any) => f.value.split("\n"));
+      out.push(e.fields[i].name, ...a.map((_: string, n: number) => `${a[n]}|${b[n]}|${c[n]}`.replaceAll("<:cpnone:9>", "")));
+      i += 2;
+    }
+  }
+  return out.filter(Boolean).join("\n");
+};
 const ok = (b: unknown = {}) => new Response(JSON.stringify(b));
 
 beforeEach(async () => {
@@ -47,14 +62,14 @@ beforeEach(async () => {
   let n = 0;
   answer = (m, path) => {
     if (path.endsWith("/webhooks")) return m === "GET" ? ok([{ id: "1", application_id: "other", token: "x" }]) : ok({ id: "h", token: "ht" });
-    return m === "POST" ? ok({ id: `msg${++n}`, content: calls.at(-1)!.body.content }) : ok();
+    return m === "POST" ? ok({ id: `msg${++n}`, ...calls.at(-1)!.body }) : ok();
   };
-  await kv.put("bot:setup", JSON.stringify({ commands: 5, emojis: Object.fromEntries([...CLASSES.map((c) => c.name), "cpdps", "cpsupport"].map((n) => [n, "9"])) }));
+  await kv.put("bot:setup", JSON.stringify({ commands: 5, emojis: Object.fromEntries([...CLASSES.map((c) => c.name), "cpdps", "cpsupport", "cpnone"].map((n) => [n, "9"])) }));
   await kv.put("data:discord:5", JSON.stringify({ data: { planner: planner(1770), notepad: "keep" }, updatedAt: "" }));
 });
 
 async function send(i: Record<string, unknown>, tamper = "") {
-  const body = JSON.stringify({ token: "tok", channel_id: "c1", guild_id: "g", app_permissions: "536873984", member: { user: { id: "5", username: "dawid", global_name: "Dawid", avatar: "av" } }, ...i });
+  const body = JSON.stringify({ token: "tok", channel_id: "c1", guild_id: "g", app_permissions: "536890368", member: { user: { id: "5", username: "dawid", global_name: "Dawid", avatar: "av" } }, ...i });
   const signature = hex(await crypto.subtle.sign({ name: "Ed25519" }, keys.privateKey, new TextEncoder().encode("123" + body)));
   const res = await handleInteraction(new Request(`${ORIGIN}/api/discord/interactions`, { method: "POST", headers: { "x-signature-ed25519": signature, "x-signature-timestamp": "123" }, body: body + tamper }), env, ctx, deps);
   await Promise.all(jobs);
@@ -70,16 +85,17 @@ describe("requests from Discord", () => {
     expect((await handleInteraction(new Request(ORIGIN, { method: "POST", body: "{}" }), env, ctx, deps)).status).toBe(401);
   });
 
-  const made = () => calls.filter((c) => c.method === "POST" && c.body.content);
+  const made = () => calls.filter((c) => c.method === "POST" && (c.body.content || c.body.embeds));
 
   it("/roster posts the roster under the user's name, with icons; only the private answer has Edit", async () => {
     expect(await send({ type: 2, data: { name: "roster" } })).toMatchObject({ type: 5, data: { flags: 64 } });
     const [post] = made();
     expect(post.path).toBe("/webhooks/h/ht?wait=true&with_components=true");
     expect(post.body).toMatchObject({ username: "Dawid", avatar_url: "https://cdn.discordapp.com/avatars/5/av.png?size=128", allowed_mentions: { parse: [] }, components: [] });
-    expect(post.body.content).toContain("-----MAIN-----\n<:breaker:9> `Lights  1770`");
-    expect(post.body.content).toContain("[Full roster](<https://lostark.bible/character/CE/Lights/roster>)");
-    expect(await stored("rosterposts:discord:5")).toEqual([{ channel: "c1", message: "msg1", sent: post.body.content, hook: "h/ht" }]);
+    expect(shown(post.body)).toContain("MAIN\n<:breaker:9> Lights|1770|");
+    expect(post.body.embeds[0].description).toBe("My roster\n\n[Full roster](https://lostark.bible/character/CE/Lights/roster)");
+    expect(post.body.flags).toBeUndefined();
+    expect(await stored("rosterposts:discord:5")).toEqual([{ channel: "c1", message: "msg1", sent: JSON.stringify(post.body.embeds), hook: "h/ht", card: true }]);
     expect(calls.at(-1)).toMatchObject({ method: "PATCH", path: "/webhooks/77/tok/messages/@original", body: { components: [{ components: [{ label: "Edit", custom_id: "edit:5" }] }] } });
   });
 
@@ -105,8 +121,9 @@ describe("requests from Discord", () => {
 
   it("posts as the bot without Manage Webhooks, and replaces that once it's allowed", async () => {
     await send({ type: 2, data: { name: "roster" }, app_permissions: "3072" });
+    expect(made()[0].body).toMatchObject({ flags: 4, content: expect.stringContaining("Lights") }); // No Embed Links: plain text.
     expect(made().map((c) => c.path)).toEqual(["/channels/c1/messages"]);
-    expect(calls.at(-1)!.body.components[0].components[1].url).toContain("permissions=536873984");
+    expect(calls.at(-1)!.body.components[0].components[1].url).toContain("permissions=536890368");
     calls = [];
     await send({ type: 2, data: { name: "roster" } });
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain("DELETE /channels/c1/messages/msg1");
@@ -129,6 +146,15 @@ describe("requests from Discord", () => {
     expect(calls.at(-1)!.path).toBe("/webhooks/h/ht/messages/msg1?with_components=true&thread_id=t1");
   });
 
+  it("replaces a plain message from an older version with the table", async () => {
+    await kv.put("rosterposts:discord:5", JSON.stringify([{ channel: "c1", message: "old", sent: "", hook: "h/ht" }]));
+    await updatePosts(env, "discord:5", { planner: planner(1780) }, deps);
+    expect(calls.at(-1)!.body).toMatchObject({ flags: 4, content: expect.stringContaining("Lights") });
+    await send({ type: 2, data: { name: "roster" } });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toContain("DELETE /webhooks/h/ht/messages/old?with_components=true");
+    expect(await stored("rosterposts:discord:5")).toMatchObject([{ message: "msg1", card: true }]);
+  });
+
   it("doesn't post where it couldn't update the message", async () => {
     expect((await send({ type: 2, data: { name: "roster" }, app_permissions: "0" })).data).toMatchObject({ flags: 64 });
   });
@@ -145,7 +171,9 @@ describe("requests from Discord", () => {
 
     calls = [];
     const res = await save("Dawid\n:bard: Pal - 1700 @everyone", { message: { id: "msg1", channel_id: "c1" } });
-    expect(res).toMatchObject({ type: 7, data: { content: "Dawid\n<:bard:9> `Pal  1700` @everyone", allowed_mentions: { parse: [] } } });
+    expect(res.type).toBe(6);
+    expect(calls.at(-1)!.body.allowed_mentions).toEqual({ parse: [] });
+    expect(shown(calls.at(-1)!.body)).toBe("Dawid\nCharacter\n<:bard:9> Pal @everyone|1700|");
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.path)).toEqual(["/webhooks/h/ht/messages/msg1?with_components=true", "/webhooks/h/ht/messages/msg2?with_components=true"]);
     const { data } = await stored("data:discord:5");
     expect(data).toMatchObject({ notepad: "keep", rosterCard: { text: "Dawid\n:bard: Pal - 1700 @everyone" } });
@@ -166,9 +194,11 @@ describe("requests from Discord", () => {
     const submit = (custom_id: string, value: string, extra = {}) => send({ type: 5, data: { custom_id, components: [{ component: { value } }] }, ...guest, ...extra });
     expect((await submit("post", " ")).data.content).toContain("empty");
     expect(await submit("post", ":bard: Pal - 1700")).toMatchObject({ type: 5, data: { flags: 64 } });
-    expect(made()[0].body).toMatchObject({ content: "<:bard:9> `Pal  1700`", username: "New" });
+    expect(made()[0].body.username).toBe("New");
+    expect(shown(made()[0].body)).toBe("Character\n<:bard:9> Pal|1700|");
     expect((await send({ type: 3, data: { custom_id: "text" }, ...guest })).data).toMatchObject({ custom_id: "save", components: [{ component: { value: ":bard: Pal - 1700" } }] });
-    expect(await submit("save", ":bard: Pal - 1710", { message: { id: "msg1" } })).toMatchObject({ type: 7, data: { content: "<:bard:9> `Pal  1710`" } });
+    expect(await submit("save", ":bard: Pal - 1710", { message: { id: "msg1" } })).toMatchObject({ type: 6 });
+    expect(shown(calls.at(-1)!.body)).toBe("Character\n<:bard:9> Pal|1710|");
     calls = [];
     expect((await submit("save", "", { message: { id: "msg1" } })).type).toBe(6);
     expect(calls.map((c) => c.method)).toEqual(["DELETE"]);
@@ -190,7 +220,9 @@ describe("requests from Discord", () => {
     expect((await link("POST")).status).toBe(404); // Works once.
     const posted = await send({ type: 2, data: { name: "roster" }, member: { user: { id: "8", username: "new" } } });
     expect(posted.type).toBe(5);
-    expect(calls.find((c) => c.method === "PATCH" && c.path.startsWith("/webhooks/h/"))).toMatchObject({ path: "/webhooks/h/ht/messages/msg1?with_components=true", body: { content: "Mine\n<:breaker:9> `Lights  1700`" } });
+    const patch = calls.find((c) => c.method === "PATCH" && c.path.startsWith("/webhooks/h/"))!;
+    expect(patch.path).toBe("/webhooks/h/ht/messages/msg1?with_components=true");
+    expect(shown(patch.body)).toBe("Mine\nCharacter\n<:breaker:9> Lights|1700|");
     expect(await stored("rosterposts:goog")).toHaveLength(1);
     expect([...kv.map.keys()].filter((k) => k.includes("guest"))).toEqual([]);
 
@@ -241,7 +273,7 @@ describe("/addcharacter and /sync", () => {
     expect((await stored("data:discord:5")).data.rosterCard.text).toMatch(/:guardianknight: NoLevel$/);
     await save((await stored("data:discord:5")).data.rosterCard.text.replace("\n:guardianknight: NoLevel", ""));
     expect((await stored("data:discord:5")).data.rosterCard.text).toBe("-----MAIN-----\nLights - 1770\n:guardianknight: badragon - 1775\n\n-----Bench-----\n:bard: Pal - 1700\n:guardianknight: Late - 1650");
-    expect(calls.at(-1)!.body.content).toContain("<:guardianknight:9> `badragon  1775`");
+    expect(shown(calls.at(-1)!.body)).toContain("<:guardianknight:9> badragon|1775|");
   });
 
   it("/editroster edits a character in a form", async () => {
@@ -266,7 +298,7 @@ describe("/addcharacter and /sync", () => {
     const done = await submit(ids[1], { name: "Pal", ilvl: "1710", power: "7", role: "support", section: "keep" });
     expect(done).toMatchObject({ type: 7, data: { flags: 64 | 32768 } });
     expect(done.data.components[0].content).toContain("Saved **Pal**.");
-    expect(calls.at(-1)!.body.content).toContain("<:bard:9> `Pal     1710` <:cpsupport:9>7");
+    expect(shown(calls.at(-1)!.body)).toContain("<:bard:9> Pal|1710|<:cpsupport:9>7");
     await submit(ids[0], { name: "Lights", ilvl: "1775", power: "4,512.3", section: "1" });
     expect(await text()).toBe("-----MAIN-----\n-----Bench-----\n:bard: Pal - 1710 :support: 7\nLights - 1775 :dps: 4512.3 (main)");
     // The list is older than the text: found by name.
@@ -307,14 +339,14 @@ describe("/addcharacter and /sync", () => {
     expect(await send({ type: 2, data: { name: "sync" } })).toMatchObject({ type: 5, data: { flags: 64 } });
     expect(looks).toEqual(["/api/roster?region=CE&name=Lights"]);
     expect(calls.at(-1)!.body.content).toBe("Updated:\nLights: 1770 → 1782");
-    expect(calls.at(-2)!.body.content).toContain("`Lights  1782`");
+    expect(shown(calls.at(-2)!.body)).toContain("Lights|1782|");
     expect((await stored("data:discord:5")).data).toMatchObject({ notepad: "keep", planner: { characters: [{ ilvl: 1782 }] } });
     await send({ type: 2, data: { name: "sync" } });
     expect(calls.at(-1)!.body.content).toBe("Everything is up to date.");
     await save("Lights\nPal - 1600");
     await send({ type: 2, data: { name: "sync" } });
     expect(calls.at(-1)!.body.content).toBe("Updated the numbers in your roster.");
-    expect(calls.at(-2)!.body.content).toBe("<:breaker:9> `Lights  1782`\nPal - 1600");
+    expect(shown(calls.at(-2)!.body)).toBe("Character\n<:breaker:9> Lights|1782|\n\u200b\nPal - 1600");
     expect((await stored("data:discord:5")).data.rosterCard.text).toBe("Lights - 1782\nPal - 1600");
     (deps as any).lookup = async () => new Response("", { status: 502 });
     await send({ type: 2, data: { name: "sync" } });
@@ -331,7 +363,7 @@ describe("changes on the site", () => {
     expect(calls).toEqual([]);
     await updatePosts(env, "discord:5", { planner: planner(1780) }, deps);
     expect(calls).toHaveLength(1);
-    expect(calls[0].body.content).toContain("`Lights  1780`");
+    expect(shown(calls[0].body)).toContain("Lights|1780|");
     expect(calls[0].body.components).toEqual([]);
     answer = () => new Response("", { status: 500 });
     await updatePosts(env, "discord:5", { planner: planner(1790) }, deps);
@@ -378,18 +410,33 @@ describe("bot set-up", () => {
     await setupBot(env, deps);
     expect(calls.length).toBeLessThan(50);
     await setupBot(env, deps);
-    expect(have).toHaveLength(CLASSES.length + 2);
+    expect(have).toHaveLength(CLASSES.length + 3);
     calls = [];
     await setupBot(env, deps);
     expect(calls).toEqual([]);
   });
 
   it("has a picture for every class", () => {
-    for (const role of ["cpdps", "cpsupport"]) expect(existsSync(`public/classes/emoji/${role}.png`)).toBe(true);
+    for (const role of ["cpdps", "cpsupport", "cpnone"]) expect(existsSync(`public/classes/emoji/${role}.png`)).toBe(true);
     for (const c of CLASSES) {
       expect(existsSync(`public/classes/emoji/${emojiName(c.name)}.png`), c.name).toBe(true);
       expect(emojiName(c.name)).toMatch(/^\w{2,32}$/);
     }
+  });
+
+  it("makes a table with level columns, and falls back to text when it doesn't fit", () => {
+    const id = "1234567890123456789";
+    const emojis = { "Guardian Knight": id, cpdps: id, cpnone: id };
+    const roster = (n: number) => ({ rosterCard: { text: `---A---\n${Array.from({ length: n }, (_, i) => `:guardianknight: Name${i}${i % 2 ? " - 1700" : " :dps: 5"}`).join("\n")}\n---B---\nhello` } });
+    const { fields } = rosterEmbed(roster(30), emojis)!;
+    expect(fields.slice(0, 4).map((f) => f.name)).toEqual(["A", "Item level", "Combat power", "\u200b"]);
+    expect(fields.at(-1)).toEqual({ name: "B", value: "hello", inline: false });
+    for (const f of fields) expect(f.value.length).toBeLessThanOrEqual(1024);
+    // An icon on every line of every column keeps the rows level.
+    for (const f of fields.filter((f) => f.inline)) for (const line of f.value.split("\n")) expect(line).toContain("<:");
+    for (let i = 0; i < fields.length - 1; i += 3) expect(new Set(fields.slice(i, i + 3).map((f) => f.value.split("\n").length)).size).toBe(1);
+    expect(rosterEmbed(roster(70), emojis)).toBeNull();
+    expect(rosterEmbed({ rosterCard: { text: " " } }, emojis)).toBeNull();
   });
 
   it("uses short combat power icons when a roster gets too long", () => {

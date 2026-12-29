@@ -22,7 +22,7 @@
  */
 import { CLASSES } from "../src/data/classes.ts";
 import { canSwitchRole, loadPlanner, type PlannerState, type Role } from "../src/lib/planner.ts";
-import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, charactersIn, defaultRoster, editInRoster, discordText, emojiName, findClasses, loadRosterCard, powerOf, readNumber, rosterUrl, sectionsOf, setLevels, updateLevels, type RosterCharacter } from "../src/lib/rosterText.ts";
+import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, charactersIn, defaultRoster, editInRoster, discordText, emojiName, findClasses, loadRosterCard, powerOf, readNumber, rosterUrl, sectionsOf, rosterTable, setLevels, updateLevels, type RosterCharacter, type RosterLine } from "../src/lib/rosterText.ts";
 import { onRequestGet as rosterLookup } from "../functions/api/roster.ts";
 import { refreshFromRosters } from "../src/lib/rosterSync.ts";
 import { configured, getSession, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
@@ -84,8 +84,8 @@ const COMMANDS = [
 ];
 /** Change this when COMMANDS changes. */
 const COMMANDS_VERSION = 5;
-/** The bot's emojis: one per class, and the combat power icons (red for DPS, green for supports). */
-const ICONS = [...CLASSES.map((c) => c.name), "cpdps", "cpsupport"];
+/** The bot's emojis: one per class, the combat power icons (red for DPS, green for supports) and an empty one. */
+const ICONS = [...CLASSES.map((c) => c.name), "cpdps", "cpsupport", "cpnone"];
 /** Uploads per run: the free plan allows 50 outside requests per run. */
 const ICONS_PER_RUN = 20;
 
@@ -147,12 +147,14 @@ interface Saved {
 interface Post {
   channel: string;
   message: string;
-  /** The text it shows, so nothing is sent when that stays the same. */
+  /** What it shows, so nothing is sent when that stays the same. */
   sent: string;
   /** "<id>/<token>" of the webhook it was posted with; without one, the bot posted it itself. */
   hook?: string;
   /** Set when the message is in a thread (webhooks belong to the channel above it). */
   thread?: true;
+  /** It shows the table. Older messages, and those of the bot itself without Embed Links, are plain text. */
+  card?: true;
 }
 const MAX_POSTS = 10;
 const MAX_MESSAGE = 2000;
@@ -168,6 +170,7 @@ function rosterText(data: Record<string, unknown>): string | null {
   return card && updateLevels(card.text, planner?.characters ?? []);
 }
 
+/** The roster as plain text, for where the table can't be shown. */
 export function rosterMessage(data: Record<string, unknown>, emojis: Record<string, string>): string | null {
   const text = rosterText(data);
   if (text === null) return null;
@@ -195,12 +198,69 @@ export function rosterMessage(data: Record<string, unknown>, emojis: Record<stri
   return (lines.join("\n") + (cut ? "\n…" : "")).trim() || "*Empty roster*";
 }
 
-const messageBody = (content: string) => ({
-  content,
-  allowed_mentions: { parse: [] },
-  flags: 4, // No link previews.
-  components: [], // Rosters posted by an older version had an Edit button that everyone could see.
-});
+const EMPTY = "\u200b"; // Discord wants some text everywhere.
+const MAX_FIELD = 1024;
+
+/** The roster as a card with three columns, one table per section; null when it doesn't fit in one. */
+export function rosterEmbed(data: Record<string, unknown>, emojis: Record<string, string>) {
+  const planner = plannerOf(data);
+  const blocks = rosterTable(rosterText(data) ?? "", planner?.characters ?? [], planner ? rosterUrl(planner) : "https://lostark.bible");
+  const icon = (key: string, or = "") => (emojis[key] ? `<:${emojiName(key)}:${emojis[key]}>` : or);
+  const show = (parts: RosterLine["parts"]) => parts.map((p) => (p.url ? `[${p.text}](${p.url})` : p.power ? `${icon(`cp${p.power}`)}${p.text}` : p.text)).join("");
+  // A line with an icon is a bit taller than one without. With one on every line, the columns stay level.
+  const none = icon("cpnone");
+  let description = "";
+  const fields: { name: string; value: string; inline: boolean }[] = [];
+  let headed = false;
+  for (const b of blocks) {
+    let title = b.title?.slice(0, 256);
+    if (!b.rows) {
+      const value = (b.text ?? []).map(show).join("\n").trim();
+      if (!title && !fields.length) description = value;
+      else fields.push({ name: title ?? EMPTY, value: value || EMPTY, inline: false });
+      continue;
+    }
+    let columns: string[][] = [[], [], []];
+    const done = () => {
+      const names = [title ?? (headed ? EMPTY : "Character"), headed ? EMPTY : "Item level", headed ? EMPTY : "Combat power"];
+      columns.forEach((c, n) => fields.push({ name: names[n], value: c.join("\n"), inline: true }));
+      columns = [[], [], []];
+      title = undefined;
+      headed = true;
+    };
+    for (const r of b.rows) {
+      const cells = [`${icon(r.className)} ${show(r.name)}`.trim(), `${r.ilvl ?? ""}${none}` || EMPTY, (r.power ? icon(`cp${r.power.role}`) + r.power.value : none) || EMPTY];
+      if (columns.some((c, n) => [...c, cells[n]].join("\n").length > MAX_FIELD)) done();
+      columns.forEach((c, n) => c.push(cells[n]));
+    }
+    done();
+  }
+  const size = description.length + fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
+  if (!size || size > 6000 || fields.length > 25 || fields.some((f) => !f.value || f.value.length > MAX_FIELD)) return null;
+  return { color: 0xe0b75a, ...(description ? { description } : {}), fields };
+}
+
+interface Body {
+  content: string;
+  embeds?: unknown[];
+  flags?: number;
+  allowed_mentions: object;
+  components: unknown[];
+}
+
+/** What a posted roster shows; null when there is no roster. */
+function messageBody(data: Record<string, unknown>, emojis: Record<string, string>, card: boolean): Body | null {
+  const content = rosterMessage(data, emojis);
+  if (content === null) return null;
+  const embed = card ? rosterEmbed(data, emojis) : null;
+  return {
+    content: embed ? "" : content,
+    ...(card ? { embeds: embed ? [embed] : [] } : { flags: 4 }), // 4: no link previews. It would hide the card too.
+    allowed_mentions: { parse: [] },
+    components: [], // Rosters posted by an older version had an Edit button that everyone could see.
+  };
+}
+const shows = (b: Body) => (b.embeds?.length ? JSON.stringify(b.embeds) : b.content);
 
 /** Changes or deletes a posted roster where it is. */
 function onPost(env: ReadyBot, p: Post, method: "PATCH" | "DELETE", body: unknown, deps: Deps): Promise<Response> {
@@ -217,20 +277,22 @@ export async function updatePosts(env: BotEnv, sub: string, data: Record<string,
   if (!botReady(env)) return;
   const posts = await postsOf(env, sub);
   if (!posts.length) return;
-  const content = rosterMessage(data, (await readSetup(env)).emojis);
-  if (content === null || posts.every((p) => p.sent === content)) return;
+  const { emojis } = await readSetup(env);
   const kept: Post[] = [];
+  let sent = false;
   for (const p of posts) {
-    if (p.sent === content) {
+    const body = messageBody(data, emojis, !!p.card);
+    if (!body || p.sent === shows(body)) {
       kept.push(p);
       continue;
     }
-    const res = await onPost(env, p, "PATCH", messageBody(content), deps);
+    sent = true;
+    const res = await onPost(env, p, "PATCH", body, deps);
     // 404: the message or its channel was deleted. Anything else is tried again at the next save.
-    if (res.status !== 404) kept.push(res.ok ? { ...p, sent: content } : p);
+    if (res.status !== 404) kept.push(res.ok ? { ...p, sent: shows(body) } : p);
     if (!res.ok && res.status !== 404) console.error("Roster post:", res.status);
   }
-  await savePosts(env, sub, kept);
+  if (sent) await savePosts(env, sub, kept);
 }
 
 /** Removes everything the bot keeps about an account, and its posted rosters. */
@@ -489,9 +551,8 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     if (post) return startPost(data);
     ctx.waitUntil(updatePosts(env, sub, data, deps));
     if (fromParts) return reply(7, characterList(data, setup.emojis, "Saved."));
-    // Opened from a posted roster: change that message right away.
     if (isPrivate) return reply(7, { content: "Saved. Your roster is up to date." });
-    return i.message ? reply(7, messageBody(rosterMessage(data, setup.emojis)!)) : whisper("Saved");
+    return i.message ? reply(6) : whisper("Saved");
   }
 
   // /roster, or "Post it again" from its answer
@@ -579,7 +640,7 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     if (!i.channel_id) return whisper("Something went wrong. Please try again.");
     if (!can(i, VIEW_CHANNEL)) return whisper("I can't see this channel, so I couldn't keep your roster up to date. Ask a server admin to give me View Channel here.");
     ctx.waitUntil(
-      postRoster(env, sub, i, user, rosterMessage(data, setup.emojis)!, again, origin, deps).catch((err) => {
+      postRoster(env, sub, i, user, (card) => messageBody(data, setup.emojis, card)!, again, origin, deps).catch((err) => {
         console.error("Roster post:", err instanceof Error ? err.message : err);
         return answerLater(env, i, { content: "Something went wrong. Please try again." }, deps);
       }),
@@ -631,6 +692,7 @@ async function removePosts(env: ReadyBot, sub: string, deps: Deps): Promise<void
 
 const VIEW_CHANNEL = 1n << 10n;
 const MANAGE_WEBHOOKS = 1n << 29n;
+const EMBED_LINKS = 1n << 14n;
 const ADMINISTRATOR = 1n << 3n;
 const can = (i: Interaction, permission: bigint) => !i.app_permissions || (BigInt(i.app_permissions) & (permission | ADMINISTRATOR)) !== 0n;
 
@@ -668,43 +730,48 @@ async function webhookIn(env: ReadyBot, channel: string, deps: Deps): Promise<st
 }
 
 /** Posts a roster under the user's name when possible, otherwise as the bot. Null when neither is allowed. */
-async function createPost(env: ReadyBot, i: Interaction, user: DiscordUser, content: string, deps: Deps): Promise<Post | null> {
+async function createPost(env: ReadyBot, i: Interaction, user: DiscordUser, bodyFor: (card: boolean) => Body, deps: Deps): Promise<Post | null> {
   const channel = i.channel_id!;
-  const body = messageBody(content);
+  const body = bodyFor(true);
   const thread = [10, 11, 12].includes(i.channel?.type ?? 0);
   const home = thread ? i.channel?.parent_id : channel;
   const hook = home && can(i, MANAGE_WEBHOOKS) ? await webhookIn(env, home, deps) : null;
   if (hook) {
     const res = await call(env, "POST", `/webhooks/${hook}?wait=true&with_components=true${thread ? `&thread_id=${channel}` : ""}`, { ...body, ...lookOf(i, user) }, deps.fetch);
     if (res.ok) {
-      const made = (await res.json()) as { id: string; content?: string };
-      const post: Post = { channel, message: made.id, sent: content, hook, ...(thread ? { thread } : {}) };
+      const answer = await res.text();
+      const made = JSON.parse(answer) as { id: string };
+      const post: Post = { channel, message: made.id, sent: shows(body), hook, card: true, ...(thread ? { thread } : {}) };
       // If Discord dropped the class icons from it, the bot's own message is the better one.
-      if (!content.includes("<:") || made.content?.includes("<:")) return post;
+      if (!shows(body).includes("<:") || answer.includes("<:")) return post;
       console.error("Roster post: no class icons through the webhook");
       await onPost(env, post, "DELETE", undefined, deps);
     } else console.error("Roster webhook:", res.status, (await res.text()).slice(0, 300));
   }
-  const res = await call(env, "POST", `/channels/${channel}/messages`, body, deps.fetch);
-  return res.ok ? { channel, message: ((await res.json()) as { id: string }).id, sent: content } : null;
+  const card = can(i, EMBED_LINKS);
+  const own = bodyFor(card);
+  const res = await call(env, "POST", `/channels/${channel}/messages`, own, deps.fetch);
+  return res.ok ? { channel, message: ((await res.json()) as { id: string }).id, sent: shows(own), ...(card ? { card } : {}) } : null;
 }
 
-async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: DiscordUser, content: string, again: boolean, origin: string, deps: Deps): Promise<void> {
+async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: DiscordUser, bodyFor: (card: boolean) => Body, again: boolean, origin: string, deps: Deps): Promise<void> {
   const channel = i.channel_id!;
   const posts = await postsOf(env, sub);
   const old = posts.find((p) => p.channel === channel);
   const others = posts.filter((p) => p.channel !== channel);
   // One the bot posted itself is replaced once it can be posted under the user's name.
-  if (old && !again && (old.hook || !can(i, MANAGE_WEBHOOKS))) {
-    const res = await onPost(env, old, "PATCH", messageBody(content), deps);
+  // So is a plain one that can be a table now: Discord doesn't let an old message change that much.
+  if (old && !again && (old.hook || !can(i, MANAGE_WEBHOOKS)) && (old.card || !(can(i, MANAGE_WEBHOOKS) || can(i, EMBED_LINKS)))) {
+    const body = bodyFor(!!old.card);
+    const res = await onPost(env, old, "PATCH", body, deps);
     if (res.ok) {
-      await savePosts(env, sub, [...others, { ...old, sent: content }]);
+      await savePosts(env, sub, [...others, { ...old, sent: shows(body) }]);
       const show = linkButton("Show it", `https://discord.com/channels/${i.guild_id}/${channel}/${old.message}`);
       await answerLater(env, i, { content: "Your roster is already in this channel. It's up to date.", components: [{ type: 1, components: [editButton(user), show, { type: 2, style: 2, label: "Post it again", custom_id: "again" }] }] }, deps);
       return;
     }
   }
-  const post = await createPost(env, i, user, content, deps);
+  const post = await createPost(env, i, user, bodyFor, deps);
   if (!post) return void (await answerLater(env, i, { content: "I'm not allowed to post here. Ask a server admin to give me Send Messages in this channel." }, deps));
   if (old) await onPost(env, old, "DELETE", undefined, deps);
   await savePosts(env, sub, [...others, post]);

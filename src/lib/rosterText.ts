@@ -14,8 +14,8 @@ export interface RosterCard {
   editedAt?: number;
 }
 
-/** What the bot asks for in a server: View Channels, Send Messages and Manage Webhooks (to post under the user's name). */
-export const BOT_PERMISSIONS = "536873984";
+/** What the bot asks for in a server: View Channels, Send Messages, Embed Links (for the table) and Manage Webhooks (to post under the user's name). */
+export const BOT_PERMISSIONS = "536890368";
 
 /** Discord's limit for one message. */
 export const MAX_TEXT = 2000;
@@ -162,6 +162,14 @@ export function parseRoster(text: string, chars: Chars, bible: string, columns =
     const className = typed ?? charOf(raw, chars)?.className;
     const line = cell ? cell.rest && ` ${cell.rest}` : typed ? raw.replace(TOKEN, "") : raw;
     const parts: RosterLine["parts"] = cell ? [{ text: cell.cell, code: true }] : [];
+    parts.push(...partsOf(line, bible));
+    return { ...(className ? { className } : {}), parts };
+  });
+}
+
+/** Links and combat power in a line. */
+function partsOf(line: string, bible: string): RosterLine["parts"] {
+    const parts: RosterLine["parts"] = [];
     let at = 0;
     const plain = (s: string) => {
       const m = POWER.exec(s);
@@ -176,8 +184,45 @@ export function parseRoster(text: string, chars: Chars, bible: string, columns =
       at = m.index + m[0].length;
     }
     plain(line.slice(at));
-    return { ...(className ? { className } : {}), parts };
+    return parts;
+}
+
+export interface RosterRow {
+  className: string;
+  /** The name, and anything else on the line. */
+  name: RosterLine["parts"];
+  ilvl?: string;
+  power?: Power;
+}
+/** A part of the roster below its heading: characters, or other text. */
+export interface RosterBlock {
+  title?: string;
+  rows?: RosterRow[];
+  text?: RosterLine["parts"][];
+}
+
+/** The text as tables of characters, one per section, with the other text around them. */
+export function rosterTable(text: string, chars: Chars, bible: string): RosterBlock[] {
+  const people = new Map(charactersIn(text, chars).map((c) => [c.line, c]));
+  const titles = new Map(sectionsOf(text).map((s) => [s.line, s.title]));
+  const blocks: RosterBlock[] = [];
+  text.split("\n").forEach((raw, n) => {
+    const title = titles.get(n);
+    if (title) return void blocks.push({ title });
+    let last = blocks.at(-1);
+    const c = people.get(n);
+    if (c) {
+      if (!last || last.text) blocks.push((last = {}));
+      const rest = onlySeparators(withPower(withLevel(afterName(raw, c.name), null), null)).trim();
+      const power = c.power?.value ? { ...c.power, value: whole(c.power.value) } : undefined;
+      (last.rows ??= []).push({ className: c.className, name: partsOf(c.name + (rest && ` ${rest}`), bible), ...(c.ilvl ? { ilvl: c.ilvl } : {}), ...(power ? { power } : {}) });
+    } else if (raw.trim() || last?.text) {
+      if (!last || last.rows) blocks.push((last = {}));
+      (last.text ??= []).push(partsOf(raw, bible));
+    }
   });
+  for (const b of blocks) while (b.text?.length && !b.text.at(-1)!.length) b.text.pop();
+  return blocks;
 }
 
 /** The text as a Discord message; `icon` gives the emoji of a class, or of combat power ("dps", "support"). Links go in <> so Discord doesn't add a preview below. */

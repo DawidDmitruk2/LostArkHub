@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./planner";
-import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterUrl, setLevels, updateLevels } from "./rosterText";
+import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterTable, rosterUrl, setLevels, updateLevels } from "./rosterText";
 
 const char = (name: string, className: string, ilvl: number, raids: unknown[] = []) => ({ id: name, name, className, ilvl, raids, extras: [] });
 const chars = [char("Snack", "Reaper", 1710.5), char("Lightsóut", "Breaker", 1780.8), char("Snackeater", "Souleater", 1720, [{ raidId: "serca", mode: 0 }])];
@@ -88,6 +88,16 @@ describe("roster text", () => {
       "<Bard>`Solo          `",
       "<Bard>[Ren](<https://x.example>) - 1650",
       "<Bard>`AVeryLongNameIndeed  1700`",
+    ]);
+  });
+
+  it("becomes a table per section, with the other text around it", () => {
+    const text = "Me\n\n[Full](bible)\n\n---MAIN---\nLights - 1780 (main) :dps: 4512.9\n\nnote\n---Bench---\n:bard: Solo";
+    expect(rosterTable(text, strong, "u")).toEqual([
+      { text: [[{ text: "Me" }], [], [{ text: "Full", url: "u" }]] },
+      { title: "MAIN", rows: [{ className: "Breaker", name: [{ text: "Lights (main)" }], ilvl: "1780", power: { role: "dps", value: "4512" } }] },
+      { text: [[{ text: "note" }]] },
+      { title: "Bench", rows: [{ className: "Bard", name: [{ text: "Solo" }] }] },
     ]);
   });
 
