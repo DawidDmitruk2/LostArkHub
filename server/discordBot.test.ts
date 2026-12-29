@@ -49,7 +49,7 @@ beforeEach(async () => {
     if (path.endsWith("/webhooks")) return m === "GET" ? ok([{ id: "1", application_id: "other", token: "x" }]) : ok({ id: "h", token: "ht" });
     return m === "POST" ? ok({ id: `msg${++n}`, content: calls.at(-1)!.body.content }) : ok();
   };
-  await kv.put("bot:setup", JSON.stringify({ commands: 1, emojis: Object.fromEntries(CLASSES.map((c) => [c.name, "9"])) }));
+  await kv.put("bot:setup", JSON.stringify({ commands: 2, emojis: Object.fromEntries(CLASSES.map((c) => [c.name, "9"])) }));
   await kv.put("data:discord:5", JSON.stringify({ data: { planner: planner(1770), notepad: "keep" }, updatedAt: "" }));
 });
 
@@ -72,15 +72,15 @@ describe("requests from Discord", () => {
 
   const made = () => calls.filter((c) => c.method === "POST" && c.body.content);
 
-  it("/roster posts the roster under the user's name, with icons and an Edit button", async () => {
+  it("/roster posts the roster under the user's name, with icons; only the private answer has Edit", async () => {
     expect(await send({ type: 2, data: { name: "roster" } })).toMatchObject({ type: 5, data: { flags: 64 } });
     const [post] = made();
     expect(post.path).toBe("/webhooks/h/ht?wait=true&with_components=true");
-    expect(post.body).toMatchObject({ username: "Dawid", avatar_url: "https://cdn.discordapp.com/avatars/5/av.png?size=128", allowed_mentions: { parse: [] }, components: [{ components: [{ label: "Edit", custom_id: "edit:5" }] }] });
+    expect(post.body).toMatchObject({ username: "Dawid", avatar_url: "https://cdn.discordapp.com/avatars/5/av.png?size=128", allowed_mentions: { parse: [] }, components: [] });
     expect(post.body.content).toContain("-----MAIN-----\n<:breaker:9> Lights - 1770");
     expect(post.body.content).toContain("[Full roster](<https://lostark.bible/character/CE/Lights/roster>)");
-    expect(await stored("rosterposts:discord:5")).toEqual([{ channel: "c1", message: "msg1", sent: post.body.content, owner: "5", hook: "h/ht" }]);
-    expect(calls.at(-1)).toMatchObject({ method: "DELETE", path: "/webhooks/77/tok/messages/@original" }); // No trace of the command.
+    expect(await stored("rosterposts:discord:5")).toEqual([{ channel: "c1", message: "msg1", sent: post.body.content, hook: "h/ht" }]);
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH", path: "/webhooks/77/tok/messages/@original", body: { components: [{ components: [{ label: "Edit", custom_id: "edit:5" }] }] } });
   });
 
   it("/roster again updates the message where it is, unless asked to post it again", async () => {
@@ -89,7 +89,7 @@ describe("requests from Discord", () => {
     await send({ type: 2, data: { name: "roster" } });
     expect(made()).toEqual([]);
     expect(calls[0]).toMatchObject({ method: "PATCH", path: "/webhooks/h/ht/messages/msg1?with_components=true" });
-    expect(calls[1].body.components[0].components[0].url).toBe("https://discord.com/channels/g/c1/msg1");
+    expect(calls[1].body.components[0].components[1].url).toBe("https://discord.com/channels/g/c1/msg1");
     expect((await send({ type: 3, data: { custom_id: "again" } })).type).toBe(6);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain("DELETE /webhooks/h/ht/messages/msg1?with_components=true");
     expect((await stored("rosterposts:discord:5")).map((p: any) => p.message)).toEqual(["msg2"]);
@@ -106,7 +106,7 @@ describe("requests from Discord", () => {
   it("posts as the bot without Manage Webhooks, and replaces that once it's allowed", async () => {
     await send({ type: 2, data: { name: "roster" }, app_permissions: "3072" });
     expect(made().map((c) => c.path)).toEqual(["/channels/c1/messages"]);
-    expect(calls.at(-1)!.body.components[0].components[0].url).toContain("permissions=536873984");
+    expect(calls.at(-1)!.body.components[0].components[1].url).toContain("permissions=536873984");
     calls = [];
     await send({ type: 2, data: { name: "roster" } });
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain("DELETE /channels/c1/messages/msg1");
@@ -148,11 +148,34 @@ describe("requests from Discord", () => {
     const { data } = await stored("data:discord:5");
     expect(data).toMatchObject({ notepad: "keep", rosterCard: { text: "Dawid\n:bard: Pal - 1700 @everyone" } });
     expect((await save("x")).data.content).toBe("Saved");
+    expect(await save("y", { message: { id: "answer", flags: 64 } })).toMatchObject({ type: 7, data: { content: "Saved. Your roster is up to date." } });
+    const menu = (target_id: string) => send({ type: 2, data: { name: "Edit roster", target_id } });
+    expect(await menu("msg2")).toMatchObject({ type: 9, data: { custom_id: "save" } });
+    expect((await menu("msg9")).data.flags).toBe(64);
   });
 
-  it("gives someone without a roster a link, which connects any account after confirming", async () => {
-    const res = await send({ type: 2, data: { name: "roster" }, member: { user: { id: "8", username: "new", global_name: "New" } } });
-    const url = new URL(res.data.components[0].components[0].url);
+  const guest = { member: { user: { id: "8", username: "new", global_name: "New" } } };
+
+  it("lets someone without an account write their own text, edit it and remove it", async () => {
+    const box = await send({ type: 2, data: { name: "roster" }, ...guest });
+    expect(box).toMatchObject({ type: 9, data: { custom_id: "post", title: "Write your roster" } });
+    expect(box.data.components[0].component.value).toContain(":bard: Character - 1750");
+    expect(box.data.components[0].description.length).toBeLessThanOrEqual(100);
+    const submit = (custom_id: string, value: string, extra = {}) => send({ type: 5, data: { custom_id, components: [{ component: { value } }] }, ...guest, ...extra });
+    expect((await submit("post", " ")).data.content).toContain("empty");
+    expect(await submit("post", ":bard: Pal - 1700")).toMatchObject({ type: 5, data: { flags: 64 } });
+    expect(made()[0].body).toMatchObject({ content: "<:bard:9> Pal - 1700", username: "New" });
+    expect((await send({ type: 3, data: { custom_id: "edit:8" }, ...guest })).data).toMatchObject({ custom_id: "save", components: [{ component: { value: ":bard: Pal - 1700" } }] });
+    expect(await submit("save", ":bard: Pal - 1710", { message: { id: "msg1" } })).toMatchObject({ type: 7, data: { content: "<:bard:9> Pal - 1710" } });
+    calls = [];
+    expect((await submit("save", "", { message: { id: "msg1" } })).type).toBe(6);
+    expect(calls.map((c) => c.method)).toEqual(["DELETE"]);
+    expect([...kv.map.keys()].filter((k) => k.includes("guest"))).toEqual([]);
+  });
+
+  it("a guest can connect any account after confirming; it takes over their text and posts", async () => {
+    await send({ type: 5, data: { custom_id: "post", components: [{ component: { value: "Mine\nLights - 1600" } }] }, ...guest });
+    const url = new URL(calls.at(-1)!.body.components[0].components[1].url);
     const code = url.searchParams.get("discord")!;
     await kv.put(`session:${SID}`, JSON.stringify({ user: { sub: "goog", email: "", name: "", picture: "" }, created: 0 }));
     await kv.put("data:goog", JSON.stringify({ data: { planner: planner(1700) }, updatedAt: "" }));
@@ -165,7 +188,9 @@ describe("requests from Discord", () => {
     expect((await link("POST")).status).toBe(404); // Works once.
     const posted = await send({ type: 2, data: { name: "roster" }, member: { user: { id: "8", username: "new" } } });
     expect(posted.type).toBe(5);
-    expect(made()[0].body.content).toContain("Lights - 1700");
+    expect(calls.find((c) => c.method === "PATCH" && c.path.startsWith("/webhooks/h/"))).toMatchObject({ path: "/webhooks/h/ht/messages/msg1?with_components=true", body: { content: "Mine\n<:breaker:9> Lights - 1700" } });
+    expect(await stored("rosterposts:goog")).toHaveLength(1);
+    expect([...kv.map.keys()].filter((k) => k.includes("guest"))).toEqual([]);
 
     // Deleting the account forgets the connection and the posts.
     await handleDeleteAccount(new Request(ORIGIN, { method: "DELETE", headers: { cookie: `lah_session=${SID}`, origin: ORIGIN } }), { ...env, DISCORD_BOT_TOKEN: "" } as never);
@@ -183,7 +208,7 @@ describe("changes on the site", () => {
     await updatePosts(env, "discord:5", { planner: planner(1780) }, deps);
     expect(calls).toHaveLength(1);
     expect(calls[0].body.content).toContain("Lights - 1780");
-    expect(calls[0].body.components[0].components[0].custom_id).toBe("edit:5"); // The Edit button stays.
+    expect(calls[0].body.components).toEqual([]);
     answer = () => new Response("", { status: 500 });
     await updatePosts(env, "discord:5", { planner: planner(1790) }, deps);
     expect(await stored("rosterposts:discord:5")).toHaveLength(1);

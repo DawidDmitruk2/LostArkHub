@@ -2,10 +2,14 @@
  * The Discord bot: posts a player's roster (the text from Share roster) as a normal message with class icons, and keeps
  * it up to date. It runs in the Worker: Discord calls /api/discord/interactions when someone uses it.
  *
- *   /roster       posts your roster in this channel, with an Edit button that only works for you. It goes through a
+ *   /roster       posts your roster in this channel. Discord shows buttons on a message to everyone, so Edit is only in
+ *                 the private answer to the command, and in the message's right-click menu (Apps, Edit roster). It goes through a
  *                 webhook of the bot, so it shows your name and picture; without Manage Webhooks the bot posts it itself.
  *                 Used again in the same channel, it updates the message where it is.
  *   /editroster   opens the text to edit; saving changes the site and every posted roster
+ *
+ * Without an account, /roster opens a text box to fill in. That text is kept like account data, for "guest:<discord id>",
+ * and moves to the account once there is one. Saving an empty text removes the posted rosters (and a guest's text).
  *
  * Changes on the site reach Discord through `updatePosts`, called after each save. The class icons are emojis of the bot
  * itself, so no server needs them. Both the icons and the commands are set up by `setupBot`.
@@ -55,12 +59,15 @@ async function read<T>(env: ReadyEnv, key: string): Promise<T | null> {
 
 // ---- Set-up: commands and class icons ----
 
+const EDIT_MENU = "Edit roster";
 const COMMANDS = [
   { name: "roster", type: 1, description: "Post your Lost Ark roster here. It stays up to date.", contexts: [0], integration_types: [0] },
   { name: "editroster", type: 1, description: "Edit your Lost Ark roster", contexts: [0], integration_types: [0] },
+  // In the right-click menu of a message.
+  { name: EDIT_MENU, type: 3, contexts: [0], integration_types: [0] },
 ];
 /** Change this when COMMANDS changes. */
-const COMMANDS_VERSION = 1;
+const COMMANDS_VERSION = 2;
 /** Uploads per run: the free plan allows 50 outside requests per run. */
 const ICONS_PER_RUN = 20;
 
@@ -126,8 +133,6 @@ interface Post {
   sent: string;
   /** "<id>/<token>" of the webhook it was posted with; without one, the bot posted it itself. */
   hook?: string;
-  /** Discord id of who the Edit button is for. */
-  owner?: string;
   /** Set when the message is in a thread (webhooks belong to the channel above it). */
   thread?: true;
 }
@@ -157,11 +162,11 @@ export function rosterMessage(data: Record<string, unknown>, emojis: Record<stri
   return (lines.join("\n") + (cut ? "\n…" : "")).trim() || "*Empty roster*";
 }
 
-const messageBody = (content: string, owner?: string) => ({
+const messageBody = (content: string) => ({
   content,
   allowed_mentions: { parse: [] },
   flags: 4, // No link previews.
-  ...(owner ? { components: [{ type: 1, components: [{ type: 2, style: 2, label: "Edit", custom_id: `edit:${owner}` }] }] } : {}),
+  components: [], // Rosters posted by an older version had an Edit button that everyone could see.
 });
 
 /** Changes or deletes a posted roster where it is. */
@@ -187,7 +192,7 @@ export async function updatePosts(env: BotEnv, sub: string, data: Record<string,
       kept.push(p);
       continue;
     }
-    const res = await onPost(env, p, "PATCH", messageBody(content, p.owner), deps);
+    const res = await onPost(env, p, "PATCH", messageBody(content), deps);
     // 404: the message or its channel was deleted. Anything else is tried again at the next save.
     if (res.status !== 404) kept.push(res.ok ? { ...p, sent: content } : p);
     if (!res.ok && res.status !== 404) console.error("Roster post:", res.status);
@@ -199,7 +204,7 @@ export async function updatePosts(env: BotEnv, sub: string, data: Record<string,
 export async function forgetRosterPosts(env: BotEnv, sub: string, deps: Deps = {}): Promise<void> {
   if (!env.LAH_KV) return;
   const ready = env as ReadyEnv;
-  if (botReady(env)) for (const p of await postsOf(ready, sub)) await onPost(env, p, "DELETE", undefined, deps).catch(() => undefined);
+  if (botReady(env)) await removePosts(env, sub, deps);
   await env.LAH_KV.delete(`rosterposts:${sub}`);
   for (const id of (await read<string[]>(ready, `dlinks:${sub}`)) ?? []) if ((await env.LAH_KV.get(`dlink:${id}`)) === sub) await env.LAH_KV.delete(`dlink:${id}`);
   await env.LAH_KV.delete(`dlinks:${sub}`);
@@ -216,8 +221,8 @@ interface Interaction {
   app_permissions?: string;
   member?: { user: DiscordUser; nick?: string | null; avatar?: string | null };
   user?: DiscordUser;
-  message?: { id: string; channel_id: string };
-  data?: { name?: string; custom_id?: string; components?: { component?: { value?: string } }[] };
+  message?: { id: string; channel_id: string; flags?: number };
+  data?: { name?: string; target_id?: string; custom_id?: string; components?: { component?: { value?: string } }[] };
 }
 interface DiscordUser {
   id: string;
@@ -242,19 +247,22 @@ async function fromDiscord(req: Request, body: string, publicKey: string): Promi
 
 const reply = (type: number, data?: unknown) => json(data === undefined ? { type } : { type, data });
 /** A message only the person who used the bot sees. */
-const whisper = (content: string, link?: { label: string; url: string }) =>
-  reply(4, { content, flags: 64, ...(link ? { components: [{ type: 1, components: [{ type: 2, style: 5, ...link }] }] } : {}) });
+const whisper = (content: string) => reply(4, { content, flags: 64 });
 
-const editor = (text: string) =>
+/** What someone without a roster on the site starts from. */
+const EXAMPLE = "Your name\n\n-----MAIN-----\n:bard: Character - 1750\n\n-----Gold earners-----\n:breaker: Character - 1730\n\n-----Bench-----\n:reaper: Character - 1700";
+
+/** The text box. `then` is what saving does: "save" changes the posted rosters, "post" also posts one here. */
+const editor = (text: string, then: "save" | "post", planner: boolean) =>
   reply(9, {
-    custom_id: "save",
-    title: "Edit your roster",
+    custom_id: then,
+    title: then === "post" ? "Write your roster" : "Edit your roster",
     components: [
       {
         type: 18,
         label: "Roster",
-        description: "Item levels follow your planner. Others: :bard: Name - 1710",
-        component: { type: 4, custom_id: "text", style: 2, value: text, max_length: MAX_TEXT, required: true },
+        description: planner ? "Item levels follow your planner. Others: :bard: Name - 1710" : "Start a line with the class for its icon, like :bard: Name - 1710",
+        component: { type: 4, custom_id: "text", style: 2, value: text, max_length: MAX_TEXT, required: false },
       },
     ],
   });
@@ -282,16 +290,12 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   const again = i.type === 3 && i.data?.custom_id === "again";
   if (i.type === 3 && !again && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
 
-  const sub = (await env.LAH_KV.get(`dlink:${user.id}`)) ?? `discord:${user.id}`;
-  const saved = await read<Saved>(env, `data:${sub}`);
-  const text = saved?.data ? rosterText(saved.data) : null;
-  if (!saved?.data || text === null) {
-    const code = randomId().slice(0, 24);
-    await env.LAH_KV.put(`dcode:${code}`, JSON.stringify({ id: user.id, name: user.global_name || user.username }), { expirationTtl: 900 });
-    return whisper("I don't have your roster yet. Open the planner, sign in and add your characters. Then use /roster again.", { label: "Open the planner", url: `${origin}/planner?discord=${code}` });
-  }
-
-  if ((i.type === 3 && !again) || (i.type === 2 && i.data?.name === "editroster")) return editor(text);
+  const { sub, saved } = await whose(env, user);
+  const text = rosterText(saved.data);
+  const hasPlanner = !!plannerOf(saved.data)?.characters.length;
+  if (i.type === 2 && i.data?.name === EDIT_MENU && !(await postsOf(env, sub)).some((p) => p.message === i.data?.target_id)) return whisper("This isn't your roster. Post your own with /roster.");
+  if (i.type === 2 && text === null) return editor(EXAMPLE, "post", false);
+  if ((i.type === 3 && !again) || (i.type === 2 && i.data?.name !== "roster")) return editor(text ?? EXAMPLE, "save", hasPlanner);
 
   const setup = await readSetup(env);
   if (!setupDone(setup)) ctx.waitUntil(setupBot(env, deps));
@@ -299,26 +303,67 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   if (i.type === 5) {
     const next = i.data?.components?.[0]?.component?.value?.slice(0, MAX_TEXT);
     if (typeof next !== "string") return whisper("Something went wrong. Please try again.");
+    const post = i.data?.custom_id === "post";
+    /** Opened from the bot's private answer, not from a posted roster. */
+    const isPrivate = !!((i.message?.flags ?? 0) & 64);
+    if (!next.trim()) {
+      if (post) return whisper("Nothing to post: the text was empty.");
+      ctx.waitUntil(removePosts(env, sub, deps));
+      if (sub.startsWith("guest:")) await env.LAH_KV.delete(`data:${sub}`);
+      return i.message && !isPrivate ? reply(6) : whisper("Your posted rosters are removed.");
+    }
     if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
     const data = { ...saved.data, rosterCard: { text: next, editedAt: Date.now() } };
     await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
+    if (post) return startPost(data);
     ctx.waitUntil(updatePosts(env, sub, data, deps));
     // Opened from a posted roster: change that message right away.
-    return i.message ? reply(7, messageBody(rosterMessage(data, setup.emojis)!, user.id)) : whisper("Saved");
+    if (isPrivate) return reply(7, { content: "Saved. Your roster is up to date." });
+    return i.message ? reply(7, messageBody(rosterMessage(data, setup.emojis)!)) : whisper("Saved");
   }
 
   // /roster, or "Post it again" from its answer
-  if ((i.type !== 2 && !again) || !i.channel_id) return whisper("Something went wrong. Please try again.");
-  if (!can(i, VIEW_CHANNEL)) return whisper("I can't see this channel, so I couldn't keep your roster up to date. Ask a server admin to give me View Channel here.");
+  if (i.type !== 2 && !again) return whisper("Something went wrong. Please try again.");
   if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
-  ctx.waitUntil(
-    postRoster(env, sub, i, user, rosterMessage(saved.data, setup.emojis)!, again, deps).catch((err) => {
-      console.error("Roster post:", err instanceof Error ? err.message : err);
-      return answerLater(env, i, { content: "Something went wrong. Please try again." }, deps);
-    }),
-  );
-  // "Thinking…", only for the person who asked; `postRoster` removes it or turns it into an answer.
-  return again ? reply(6) : reply(5, { flags: 64 });
+  return startPost(saved.data);
+
+  function startPost(data: Record<string, unknown>): Response {
+    if (!i.channel_id) return whisper("Something went wrong. Please try again.");
+    if (!can(i, VIEW_CHANNEL)) return whisper("I can't see this channel, so I couldn't keep your roster up to date. Ask a server admin to give me View Channel here.");
+    ctx.waitUntil(
+      postRoster(env, sub, i, user, rosterMessage(data, setup.emojis)!, again, origin, deps).catch((err) => {
+        console.error("Roster post:", err instanceof Error ? err.message : err);
+        return answerLater(env, i, { content: "Something went wrong. Please try again." }, deps);
+      }),
+    );
+    // "Thinking…", only for the person who asked; `postRoster` turns it into an answer.
+    return again ? reply(6) : reply(5, { flags: 64 });
+  }
+}
+
+/** The account a Discord user is connected to, or else their guest text. */
+async function whose(env: ReadyBot, user: DiscordUser): Promise<{ sub: string; saved: Saved }> {
+  const account = (await env.LAH_KV.get(`dlink:${user.id}`)) ?? `discord:${user.id}`;
+  const guest = `guest:${user.id}`;
+  const saved = await read<Saved>(env, `data:${account}`);
+  const text = await read<Saved>(env, `data:${guest}`);
+  if (!saved?.data) return { sub: guest, saved: text ?? { data: {}, updatedAt: "" } };
+  if (text) {
+    // They have an account now: it takes over the text, unless it has its own, and the posts.
+    if (!saved.data.rosterCard && text.data.rosterCard) {
+      saved.data.rosterCard = text.data.rosterCard;
+      await env.LAH_KV.put(`data:${account}`, JSON.stringify(saved));
+    }
+    await savePosts(env, account, [...(await postsOf(env, account)), ...(await postsOf(env, guest))]);
+    await savePosts(env, guest, []);
+    await env.LAH_KV.delete(`data:${guest}`);
+  }
+  return { sub: account, saved };
+}
+
+async function removePosts(env: ReadyBot, sub: string, deps: Deps): Promise<void> {
+  for (const p of await postsOf(env, sub)) await onPost(env, p, "DELETE", undefined, deps).catch(() => undefined);
+  await savePosts(env, sub, []);
 }
 
 const VIEW_CHANNEL = 1n << 10n;
@@ -329,9 +374,10 @@ const can = (i: Interaction, permission: bigint) => !i.app_permissions || (BigIn
 const inviteUrl = (env: ReadyBot) => `https://discord.com/oauth2/authorize?client_id=${env.DISCORD_CLIENT_ID}&scope=bot+applications.commands&permissions=${BOT_PERMISSIONS}`;
 const linkButton = (label: string, url: string) => ({ type: 2, style: 5, label, url });
 
-/** Fills in the "thinking" answer, or removes it. */
-const answerLater = (env: ReadyBot, i: Interaction, body: unknown | null, deps: Deps) =>
-  call(env, body ? "PATCH" : "DELETE", `/webhooks/${env.DISCORD_CLIENT_ID}/${i.token}/messages/@original`, body ?? undefined, deps.fetch);
+const editButton = (user: DiscordUser) => ({ type: 2, style: 1, label: "Edit", custom_id: `edit:${user.id}` });
+
+/** Fills in the "thinking" answer. */
+const answerLater = (env: ReadyBot, i: Interaction, body: unknown, deps: Deps) => call(env, "PATCH", `/webhooks/${env.DISCORD_CLIENT_ID}/${i.token}/messages/@original`, body, deps.fetch);
 
 /** Name and picture as they look in that server. */
 function lookOf(i: Interaction, user: DiscordUser): { username: string; avatar_url: string } {
@@ -361,7 +407,7 @@ async function webhookIn(env: ReadyBot, channel: string, deps: Deps): Promise<st
 /** Posts a roster under the user's name when possible, otherwise as the bot. Null when neither is allowed. */
 async function createPost(env: ReadyBot, i: Interaction, user: DiscordUser, content: string, deps: Deps): Promise<Post | null> {
   const channel = i.channel_id!;
-  const body = messageBody(content, user.id);
+  const body = messageBody(content);
   const thread = [10, 11, 12].includes(i.channel?.type ?? 0);
   const home = thread ? i.channel?.parent_id : channel;
   const hook = home && can(i, MANAGE_WEBHOOKS) ? await webhookIn(env, home, deps) : null;
@@ -369,7 +415,7 @@ async function createPost(env: ReadyBot, i: Interaction, user: DiscordUser, cont
     const res = await call(env, "POST", `/webhooks/${hook}?wait=true&with_components=true${thread ? `&thread_id=${channel}` : ""}`, { ...body, ...lookOf(i, user) }, deps.fetch);
     if (res.ok) {
       const made = (await res.json()) as { id: string; content?: string };
-      const post: Post = { channel, message: made.id, sent: content, owner: user.id, hook, ...(thread ? { thread } : {}) };
+      const post: Post = { channel, message: made.id, sent: content, hook, ...(thread ? { thread } : {}) };
       // If Discord dropped the class icons from it, the bot's own message is the better one.
       if (!content.includes("<:") || made.content?.includes("<:")) return post;
       console.error("Roster post: no class icons through the webhook");
@@ -377,21 +423,21 @@ async function createPost(env: ReadyBot, i: Interaction, user: DiscordUser, cont
     } else console.error("Roster webhook:", res.status, (await res.text()).slice(0, 300));
   }
   const res = await call(env, "POST", `/channels/${channel}/messages`, body, deps.fetch);
-  return res.ok ? { channel, message: ((await res.json()) as { id: string }).id, sent: content, owner: user.id } : null;
+  return res.ok ? { channel, message: ((await res.json()) as { id: string }).id, sent: content } : null;
 }
 
-async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: DiscordUser, content: string, again: boolean, deps: Deps): Promise<void> {
+async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: DiscordUser, content: string, again: boolean, origin: string, deps: Deps): Promise<void> {
   const channel = i.channel_id!;
   const posts = await postsOf(env, sub);
   const old = posts.find((p) => p.channel === channel);
   const others = posts.filter((p) => p.channel !== channel);
   // One the bot posted itself is replaced once it can be posted under the user's name.
   if (old && !again && (old.hook || !can(i, MANAGE_WEBHOOKS))) {
-    const res = await onPost(env, old, "PATCH", messageBody(content, user.id), deps);
+    const res = await onPost(env, old, "PATCH", messageBody(content), deps);
     if (res.ok) {
       await savePosts(env, sub, [...others, { ...old, sent: content }]);
       const show = linkButton("Show it", `https://discord.com/channels/${i.guild_id}/${channel}/${old.message}`);
-      await answerLater(env, i, { content: "Your roster is already in this channel. It's up to date.", components: [{ type: 1, components: [show, { type: 2, style: 2, label: "Post it again", custom_id: "again" }] }] }, deps);
+      await answerLater(env, i, { content: "Your roster is already in this channel. It's up to date.", components: [{ type: 1, components: [editButton(user), show, { type: 2, style: 2, label: "Post it again", custom_id: "again" }] }] }, deps);
       return;
     }
   }
@@ -399,14 +445,19 @@ async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: Disc
   if (!post) return void (await answerLater(env, i, { content: "I'm not allowed to post here. Ask a server admin to give me Send Messages in this channel." }, deps));
   if (old) await onPost(env, old, "DELETE", undefined, deps);
   await savePosts(env, sub, [...others, post]);
-  if (post.hook || can(i, MANAGE_WEBHOOKS)) await answerLater(env, i, null, deps);
-  else
-    await answerLater(
-      env,
-      i,
-      { content: "Posted. To show it under your own name and picture, a server admin has to allow me to manage webhooks. Then use /roster again.", components: [{ type: 1, components: [linkButton("Allow it", inviteUrl(env))] }] },
-      deps,
-    );
+  let note = "Posted. Only you see this message. To change your roster later, right-click it (hold it on a phone), then Apps, Edit roster. Or type /editroster.";
+  const buttons: unknown[] = [editButton(user)];
+  if (sub.startsWith("guest:")) {
+    const code = randomId().slice(0, 24);
+    await env.LAH_KV.put(`dcode:${code}`, JSON.stringify({ id: user.id, name: user.global_name || user.username }), { expirationTtl: 900 });
+    note += "\nIf you keep your characters in the site's planner, item levels update by themselves.";
+    buttons.push(linkButton("Connect the planner", `${origin}/planner?discord=${code}`));
+  }
+  if (!post.hook && !can(i, MANAGE_WEBHOOKS)) {
+    note += "\nTo show it under your own name and picture, a server admin has to allow me to manage webhooks. Then use /roster again.";
+    buttons.push(linkButton("Allow it", inviteUrl(env)));
+  }
+  await answerLater(env, i, { content: note, components: [{ type: 1, components: buttons }] }, deps);
 }
 
 /**

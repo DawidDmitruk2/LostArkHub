@@ -37,7 +37,8 @@ export function Privacy() {
           (raids, times and characters), until you stop sharing. Pictures of groups are made in your browser and not sent to us.
         </li>
         <li>
-          <strong>Discord bot:</strong> if you use it, your Discord ID and which messages it posted for you, to keep them up to date.
+          <strong>Discord bot:</strong> if you use it, your Discord ID, your roster text and which messages it posted for you, to keep them up to
+          date. Without an account, saving an empty text with /editroster deletes them.
         </li>
         <li>
           <strong>Abuse limits:</strong> daily counts of sign-ins, saves, friend changes and new links per account.
