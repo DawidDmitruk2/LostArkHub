@@ -137,8 +137,9 @@ export function setLevels(text: string, chars: Chars): string {
       const from = fold(line).indexOf(fold(c.name)) + c.name.length;
       const [name, rest] = [line.slice(0, from), line.slice(from)];
       const level = String(Math.floor(c.ilvl));
-      const old = /\b\d{4}(\.\d+)?\b/;
-      return name + (old.test(rest) ? rest.replace(old, level) : ` - ${level}${rest.replace(/^[\s:-]+$/, "")}`);
+      // The item level, or else whatever number is in its place (a typo like "- 17811").
+      const old = [/\b\d{4}([.,]\d+)?\b/, /(?<=^\s*[-–—:|·]\s*)\d+([.,]\d+)?(?![\p{L}\d])/u].find((r) => r.test(rest));
+      return name + (old ? rest.replace(old, level) : ` - ${level}${rest.replace(/^[\s:-]+$/, "")}`);
     })
     .join("\n");
 }

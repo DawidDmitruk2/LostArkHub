@@ -41,6 +41,16 @@ describe("roster text", () => {
     expect(setLevels(`${others}\nLightsóut\nLightsout - \nSnack - 1750\n:reaper: snack (alt)`, chars)).toBe(`${others}\nLightsóut - 1780\nLightsout - 1780\nSnack - 1710\n:reaper: snack - 1710 (alt)`);
   });
 
+  it("/sync replaces a mistyped number instead of adding one", () => {
+    const fix = (line: string) => setLevels(line, chars);
+    expect(fix(":breaker: Lightsóut - 1231231")).toBe(":breaker: Lightsóut - 1780");
+    expect(fix("Lightsóut - 178")).toBe("Lightsóut - 1780");
+    expect(fix("Lightsóut: 17800 (main)")).toBe("Lightsóut: 1780 (main)");
+    expect(fix("Lightsóut - 1770,5")).toBe("Lightsóut - 1780");
+    expect(fix("Lightsóut 2 - 1700")).toBe("Lightsóut 2 - 1780");
+    expect(fix(fix("Lightsóut - 1231231"))).toBe("Lightsóut - 1780");
+  });
+
   it("knows who isn't in the text yet", () => {
     expect(missingFrom("Snackeater - 1720", chars).map((c) => c.name)).toEqual(["Snack", "Lightsóut"]);
   });

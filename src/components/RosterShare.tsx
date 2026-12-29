@@ -53,6 +53,13 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
 
   /** The class being typed at the start of the cursor's line, like ":bre". */
   const [typing, setTyping] = useState<{ from: number; to: number; options: string[]; at: number } | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // Only when the highlight moves or the list changes, so scrolling through it isn't undone by a redraw.
+  const highlighted = typing?.options[typing.at];
+  const listed = typing?.options.length;
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [highlighted, listed]);
   const lookForClass = () => {
     const el = box.current;
     if (!el) return;
@@ -117,9 +124,9 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
               }}
             />
             {typing && (
-              <div className="rostershare__add rostershare__classes" role="listbox" aria-label="Classes" onMouseDown={(e) => e.preventDefault()}>
+              <div ref={list} className="rostershare__add rostershare__classes" role="listbox" aria-label="Classes" onMouseDown={(e) => e.preventDefault()}>
                 {typing.options.map((name, n) => (
-                  <button key={name} ref={n === typing.at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} role="option" aria-selected={n === typing.at} className="pill-link" onClick={() => pickClass(name)}>
+                  <button key={name} role="option" aria-selected={n === typing.at} className="pill-link" onClick={() => pickClass(name)}>
                     <ClassIcon className={name} /> {name}
                   </button>
                 ))}
