@@ -79,6 +79,18 @@ describe("roster text", () => {
     expect(addPower("Lights - 1700 (x)\nPala :dps: 1", strong)).toBe("Lights - 1700 :dps: 4512 (x)\nPala :dps: 1");
   });
 
+  it("lines up item levels and combat power", () => {
+    const text = "Me\nLights - 1780 :dps: 4512 (main)\n:bard: Bádragon - 312 :support: 7\n:bard: Solo\n:bard: [Ren](https://x.example) - 1650\n:bard: AVeryLongNameIndeed - 1700";
+    expect(discordText(text, strong, "", (n) => `<${n}>`, true).split("\n")).toEqual([
+      "Me",
+      "<Breaker>`Lights    1780` <dps>4512 (main)",
+      "<Bard>`Bádragon   312` <support>7",
+      "<Bard>`Solo          `",
+      "<Bard>[Ren](<https://x.example>) - 1650",
+      "<Bard>`AVeryLongNameIndeed  1700`",
+    ]);
+  });
+
   it("reads numbers of any size", () => {
     expect(["7", "45", "4,512.34", "4512,34", "12 345", "4512"].map(readNumber)).toEqual([7, 45, 4512.34, 4512.34, 12345, 4512]);
     expect(["", "0", "-5", "4k", "1.2.3"].map(readNumber)).toEqual([null, null, null, null, null]);

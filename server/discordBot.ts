@@ -175,12 +175,18 @@ export function rosterMessage(data: Record<string, unknown>, emojis: Record<stri
   const small: Record<string, string> = { dps: "⚔️ ", support: "🛡️ " };
   // These pictures are mostly empty, to look smaller than a class icon and keep their distance: no space after them.
   const power = (c: string) => (emojis[`cp${c}`] ? `<:cp${c}:${emojis[`cp${c}`]}>` : small[c]);
-  const show = (big: boolean) =>
-    discordText(text, planner?.characters ?? [], planner ? rosterUrl(planner) : "https://lostark.bible", (c) =>
-      small[c] ? (big ? power(c) : small[c]) : emojis[c] ? `<:${emojiName(c)}:${emojis[c]}> ` : "",
+  const show = (big: boolean, columns: boolean) =>
+    discordText(
+      text,
+      planner?.characters ?? [],
+      planner ? rosterUrl(planner) : "https://lostark.bible",
+      (c) => (small[c] ? (big ? power(c) : small[c]) : emojis[c] ? `<:${emojiName(c)}:${emojis[c]}> ` : ""),
+      columns,
     );
-  // Icons take up part of the 2,000 characters a message can have. In a long roster, combat power gets a normal emoji: those are short.
-  const lines = (show(true).length > MAX_MESSAGE ? show(false) : show(true)).split("\n");
+  // Icons take up part of the 2,000 characters a message can have. A long roster gets normal emojis for combat power
+  // (those are short), and then no columns.
+  const versions = [show(true, true), show(false, true), show(false, false)];
+  const lines = (versions.find((v) => v.length <= MAX_MESSAGE) ?? versions[2]).split("\n");
   let cut = false;
   while (lines.join("\n").length > MAX_MESSAGE - 2) {
     lines.pop();

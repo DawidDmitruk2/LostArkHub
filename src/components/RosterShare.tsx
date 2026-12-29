@@ -26,7 +26,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
   }, [levels]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bible = rosterUrl(state);
-  const lines = useMemo(() => parseRoster(card.text, chars, bible), [card.text, chars, bible]);
+  const lines = useMemo(() => parseRoster(card.text, chars, bible, true), [card.text, chars, bible]);
 
   const edit = (text: string) => setCard({ text, editedAt: Date.now() });
 
@@ -179,6 +179,8 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
                       <a key={k} href={part.url} target="_blank" rel="noopener noreferrer">
                         {part.text}
                       </a>
+                    ) : part.code ? (
+                      <code key={k}>{part.text}</code>
                     ) : part.power ? (
                       <span key={k} className={`cp cp--${part.power}`}>
                         <CombatPowerIcon size={12} support={part.power === "support"} />

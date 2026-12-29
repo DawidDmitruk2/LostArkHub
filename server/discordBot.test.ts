@@ -77,7 +77,7 @@ describe("requests from Discord", () => {
     const [post] = made();
     expect(post.path).toBe("/webhooks/h/ht?wait=true&with_components=true");
     expect(post.body).toMatchObject({ username: "Dawid", avatar_url: "https://cdn.discordapp.com/avatars/5/av.png?size=128", allowed_mentions: { parse: [] }, components: [] });
-    expect(post.body.content).toContain("-----MAIN-----\n<:breaker:9> Lights - 1770");
+    expect(post.body.content).toContain("-----MAIN-----\n<:breaker:9> `Lights  1770`");
     expect(post.body.content).toContain("[Full roster](<https://lostark.bible/character/CE/Lights/roster>)");
     expect(await stored("rosterposts:discord:5")).toEqual([{ channel: "c1", message: "msg1", sent: post.body.content, hook: "h/ht" }]);
     expect(calls.at(-1)).toMatchObject({ method: "PATCH", path: "/webhooks/77/tok/messages/@original", body: { components: [{ components: [{ label: "Edit", custom_id: "edit:5" }] }] } });
@@ -145,7 +145,7 @@ describe("requests from Discord", () => {
 
     calls = [];
     const res = await save("Dawid\n:bard: Pal - 1700 @everyone", { message: { id: "msg1", channel_id: "c1" } });
-    expect(res).toMatchObject({ type: 7, data: { content: "Dawid\n<:bard:9> Pal - 1700 @everyone", allowed_mentions: { parse: [] } } });
+    expect(res).toMatchObject({ type: 7, data: { content: "Dawid\n<:bard:9> `Pal  1700` @everyone", allowed_mentions: { parse: [] } } });
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.path)).toEqual(["/webhooks/h/ht/messages/msg1?with_components=true", "/webhooks/h/ht/messages/msg2?with_components=true"]);
     const { data } = await stored("data:discord:5");
     expect(data).toMatchObject({ notepad: "keep", rosterCard: { text: "Dawid\n:bard: Pal - 1700 @everyone" } });
@@ -166,9 +166,9 @@ describe("requests from Discord", () => {
     const submit = (custom_id: string, value: string, extra = {}) => send({ type: 5, data: { custom_id, components: [{ component: { value } }] }, ...guest, ...extra });
     expect((await submit("post", " ")).data.content).toContain("empty");
     expect(await submit("post", ":bard: Pal - 1700")).toMatchObject({ type: 5, data: { flags: 64 } });
-    expect(made()[0].body).toMatchObject({ content: "<:bard:9> Pal - 1700", username: "New" });
+    expect(made()[0].body).toMatchObject({ content: "<:bard:9> `Pal  1700`", username: "New" });
     expect((await send({ type: 3, data: { custom_id: "text" }, ...guest })).data).toMatchObject({ custom_id: "save", components: [{ component: { value: ":bard: Pal - 1700" } }] });
-    expect(await submit("save", ":bard: Pal - 1710", { message: { id: "msg1" } })).toMatchObject({ type: 7, data: { content: "<:bard:9> Pal - 1710" } });
+    expect(await submit("save", ":bard: Pal - 1710", { message: { id: "msg1" } })).toMatchObject({ type: 7, data: { content: "<:bard:9> `Pal  1710`" } });
     calls = [];
     expect((await submit("save", "", { message: { id: "msg1" } })).type).toBe(6);
     expect(calls.map((c) => c.method)).toEqual(["DELETE"]);
@@ -190,7 +190,7 @@ describe("requests from Discord", () => {
     expect((await link("POST")).status).toBe(404); // Works once.
     const posted = await send({ type: 2, data: { name: "roster" }, member: { user: { id: "8", username: "new" } } });
     expect(posted.type).toBe(5);
-    expect(calls.find((c) => c.method === "PATCH" && c.path.startsWith("/webhooks/h/"))).toMatchObject({ path: "/webhooks/h/ht/messages/msg1?with_components=true", body: { content: "Mine\n<:breaker:9> Lights - 1700" } });
+    expect(calls.find((c) => c.method === "PATCH" && c.path.startsWith("/webhooks/h/"))).toMatchObject({ path: "/webhooks/h/ht/messages/msg1?with_components=true", body: { content: "Mine\n<:breaker:9> `Lights  1700`" } });
     expect(await stored("rosterposts:goog")).toHaveLength(1);
     expect([...kv.map.keys()].filter((k) => k.includes("guest"))).toEqual([]);
 
@@ -241,7 +241,7 @@ describe("/addcharacter and /sync", () => {
     expect((await stored("data:discord:5")).data.rosterCard.text).toMatch(/:guardianknight: NoLevel$/);
     await save((await stored("data:discord:5")).data.rosterCard.text.replace("\n:guardianknight: NoLevel", ""));
     expect((await stored("data:discord:5")).data.rosterCard.text).toBe("-----MAIN-----\nLights - 1770\n:guardianknight: badragon - 1775\n\n-----Bench-----\n:bard: Pal - 1700\n:guardianknight: Late - 1650");
-    expect(calls.at(-1)!.body.content).toContain("<:guardianknight:9> badragon - 1775");
+    expect(calls.at(-1)!.body.content).toContain("<:guardianknight:9> `badragon  1775`");
   });
 
   it("/editroster edits a character in a form", async () => {
@@ -266,7 +266,7 @@ describe("/addcharacter and /sync", () => {
     const done = await submit(ids[1], { name: "Pal", ilvl: "1710", power: "7", role: "support", section: "keep" });
     expect(done).toMatchObject({ type: 7, data: { flags: 64 | 32768 } });
     expect(done.data.components[0].content).toContain("Saved **Pal**.");
-    expect(calls.at(-1)!.body.content).toContain("<:bard:9> Pal - 1710 <:cpsupport:9>7");
+    expect(calls.at(-1)!.body.content).toContain("<:bard:9> `Pal     1710` <:cpsupport:9>7");
     await submit(ids[0], { name: "Lights", ilvl: "1775", power: "4,512.3", section: "1" });
     expect(await text()).toBe("-----MAIN-----\n-----Bench-----\n:bard: Pal - 1710 :support: 7\nLights - 1775 :dps: 4512.3 (main)");
     // The list is older than the text: found by name.
@@ -307,14 +307,14 @@ describe("/addcharacter and /sync", () => {
     expect(await send({ type: 2, data: { name: "sync" } })).toMatchObject({ type: 5, data: { flags: 64 } });
     expect(looks).toEqual(["/api/roster?region=CE&name=Lights"]);
     expect(calls.at(-1)!.body.content).toBe("Updated:\nLights: 1770 → 1782");
-    expect(calls.at(-2)!.body.content).toContain("Lights - 1782");
+    expect(calls.at(-2)!.body.content).toContain("`Lights  1782`");
     expect((await stored("data:discord:5")).data).toMatchObject({ notepad: "keep", planner: { characters: [{ ilvl: 1782 }] } });
     await send({ type: 2, data: { name: "sync" } });
     expect(calls.at(-1)!.body.content).toBe("Everything is up to date.");
     await save("Lights\nPal - 1600");
     await send({ type: 2, data: { name: "sync" } });
     expect(calls.at(-1)!.body.content).toBe("Updated the numbers in your roster.");
-    expect(calls.at(-2)!.body.content).toBe("<:breaker:9> Lights - 1782\nPal - 1600");
+    expect(calls.at(-2)!.body.content).toBe("<:breaker:9> `Lights  1782`\nPal - 1600");
     expect((await stored("data:discord:5")).data.rosterCard.text).toBe("Lights - 1782\nPal - 1600");
     (deps as any).lookup = async () => new Response("", { status: 502 });
     await send({ type: 2, data: { name: "sync" } });
@@ -331,7 +331,7 @@ describe("changes on the site", () => {
     expect(calls).toEqual([]);
     await updatePosts(env, "discord:5", { planner: planner(1780) }, deps);
     expect(calls).toHaveLength(1);
-    expect(calls[0].body.content).toContain("Lights - 1780");
+    expect(calls[0].body.content).toContain("`Lights  1780`");
     expect(calls[0].body.components).toEqual([]);
     answer = () => new Response("", { status: 500 });
     await updatePosts(env, "discord:5", { planner: planner(1790) }, deps);

@@ -133,16 +133,35 @@ export function editInRoster(text: string, c: RosterCharacter, next: { name: str
 export interface RosterLine {
   className?: string;
   /** `power` marks combat power: its icon goes in front. */
-  parts: { text: string; url?: string; power?: Role }[];
+  /** `code` is shown in a fixed-width font, so columns line up. */
+  parts: { text: string; url?: string; power?: Role; code?: true }[];
 }
 
-/** The text as it is shown: class icons and links worked out, line by line. */
-export function parseRoster(text: string, chars: Chars, bible: string): RosterLine[] {
-  return text.split("\n").map((raw) => {
+/** Name and item level of every character line, padded to the same width, and what else is on the line. Links stay links, so those lines are left out. */
+function columnsOf(text: string, chars: Chars): Map<number, { cell: string; rest: string }> {
+  const lines = text.split("\n");
+  const all = charactersIn(text, chars).filter((c) => !/[[`]/.test(c.name));
+  const size = (s: string) => [...s.normalize("NFC")].length;
+  // Names in the game have 16 letters at most. A longer one doesn't push the others away.
+  const width = Math.max(0, ...all.map((c) => size(c.name)).filter((n) => n <= 16));
+  const levels = Math.max(0, ...all.map((c) => c.ilvl?.length ?? 0));
+  return new Map(
+    all.map((c) => {
+      const cell = c.name.normalize("NFC") + " ".repeat(Math.max(0, width - size(c.name))) + (levels ? `  ${(c.ilvl ?? "").padStart(levels)}` : "");
+      return [c.line, { cell, rest: onlySeparators(withLevel(afterName(lines[c.line], c.name), null)).trimStart() }];
+    }),
+  );
+}
+
+/** The text as it is shown: class icons and links worked out, line by line. With `columns`, item levels and combat power line up. */
+export function parseRoster(text: string, chars: Chars, bible: string, columns = false): RosterLine[] {
+  const cells = columns ? columnsOf(text, chars) : null;
+  return text.split("\n").map((raw, n) => {
     const typed = classByToken.get(squash(TOKEN.exec(raw)?.[1] ?? ""));
-    const line = typed ? raw.replace(TOKEN, "") : raw;
-    const className = typed ?? charOf(line, chars)?.className;
-    const parts: RosterLine["parts"] = [];
+    const cell = cells?.get(n);
+    const className = typed ?? charOf(raw, chars)?.className;
+    const line = cell ? cell.rest && ` ${cell.rest}` : typed ? raw.replace(TOKEN, "") : raw;
+    const parts: RosterLine["parts"] = cell ? [{ text: cell.cell, code: true }] : [];
     let at = 0;
     const plain = (s: string) => {
       const m = POWER.exec(s);
@@ -162,9 +181,9 @@ export function parseRoster(text: string, chars: Chars, bible: string): RosterLi
 }
 
 /** The text as a Discord message; `icon` gives the emoji of a class, or of combat power ("dps", "support"). Links go in <> so Discord doesn't add a preview below. */
-export function discordText(text: string, chars: Chars, bible: string, icon: (name: string) => string): string {
-  return parseRoster(text, chars, bible)
-    .map((l) => (l.className ? icon(l.className) : "") + l.parts.map((p) => (p.url ? `[${p.text}](<${p.url}>)` : p.power ? icon(p.power) + p.text : p.text)).join(""))
+export function discordText(text: string, chars: Chars, bible: string, icon: (name: string) => string, columns = false): string {
+  return parseRoster(text, chars, bible, columns)
+    .map((l) => (l.className ? icon(l.className) : "") + l.parts.map((p) => (p.url ? `[${p.text}](<${p.url}>)` : p.power ? icon(p.power) + p.text : p.code ? `\`${p.text}\`` : p.text)).join(""))
     .join("\n");
 }
 
