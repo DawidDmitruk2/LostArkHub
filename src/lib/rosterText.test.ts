@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./planner";
-import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterTable, rosterUrl, setLevels } from "./rosterText";
+import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterTable, rosterUrl, sectionsOf, setLevels } from "./rosterText";
 
 const char = (name: string, className: string, ilvl: number, raids: unknown[] = []) => ({ id: name, name, className, ilvl, raids, extras: [] });
 const chars = [char("Snack", "Reaper", 1710.5), char("Lightsóut", "Breaker", 1780.8), char("Snackeater", "Souleater", 1720, [{ raidId: "serca", mode: 0 }])];
@@ -92,6 +92,69 @@ describe("roster text", () => {
       { text: [[{ text: "note" }]] },
       { title: "Bench", rows: [{ className: "Bard", name: [{ text: "Solo" }] }] },
     ]);
+  });
+
+  const pasted = `Chris 🇸🇰 24, back to chill 
++- Sok's neighbour :MokokoJail: 
+playing from time to time ✨
+weird flex, but got all mokokos 🌱
+emotionally unstable :sus~1: 
+Grandfather of this static
+
+----- Main Pooper -----
+:shadowhunter: 1770,00 - Shadowkristofkoo 
+
+----- Alt Poopers -----
+:reaper: 1750,00 - Reaperkristofkoo 
+:slayer: 1733,33 - Slayerkristofkoo 
+:Valkyrie: 1750,00 - Valkyristofkoo 
+:souleater: 1733,33 - EatYourMommy (-> EatYourDaddy's stepsister)
+:deathblade: 1713,33 - Kristofkoooo
+ 
+----- Huh Poopers -----
+:arcana: 1700 Ladydelucy 
+:artist~1: 1700 Bubblykristofkoo
+:Aeromancer: 1600 Stormykristofkoo
+:berserker: 1590 Jumpykristofkoo 
+
+Cycle of playing: 
+May 2022 - September 2024
+May 2025 - November 2025
+✨beat Kazeros NM 1x, week 3 ✨ then quit xd
+June 2026 - `;
+
+  it("divides a roster pasted from Discord, with the item level first", () => {
+    const blocks = rosterTable(pasted, [], "");
+    const rows = (b: (typeof blocks)[number]) => b.rows?.map((r) => `${r.className}|${r.name.map((p) => p.text).join("")}|${r.ilvl}`);
+    expect(blocks.map((b) => b.title)).toEqual([undefined, "Main Pooper", "Alt Poopers", "Huh Poopers", undefined]);
+    expect(blocks[0].text).toHaveLength(6);
+    expect(rows(blocks[1])).toEqual(["Shadowhunter|Shadowkristofkoo|1770"]);
+    expect(rows(blocks[2])).toEqual(["Reaper|Reaperkristofkoo|1750", "Slayer|Slayerkristofkoo|1733", "Valkyrie|Valkyristofkoo|1750", "Souleater|EatYourMommy|1733", "Deathblade|Kristofkoooo|1713"]);
+    expect(blocks[2].notes).toEqual([[{ text: "EatYourMommy (-> EatYourDaddy's stepsister)" }]]);
+    expect(rows(blocks[3])).toEqual(["Arcanist|Ladydelucy|1700", "Artist|Bubblykristofkoo|1700", "Aeromancer|Stormykristofkoo|1600", "Berserker|Jumpykristofkoo|1590"]);
+    expect(blocks[4].text!.map((l) => l.map((p) => p.text).join("").trim())).toEqual(["Cycle of playing:", "May 2022 - September 2024", "May 2025 - November 2025", "✨beat Kazeros NM 1x, week 3 ✨ then quit xd", "June 2026 -"]);
+  });
+
+  it("edits, adds to and syncs a pasted roster without touching the rest", () => {
+    const lines = pasted.split("\n");
+    const changed = (next: string) => next.split("\n").filter((l) => !lines.includes(l));
+    const people = charactersIn(pasted, []);
+    expect(people).toHaveLength(10);
+    const eat = people.find((c) => c.name === "EatYourMommy")!;
+    expect(changed(editInRoster(pasted, eat, { name: "EatYourMommy", ilvl: "1740", power: { role: "dps", value: "5" } }))).toEqual([":souleater: EatYourMommy - 1740 :dps: 5 (-> EatYourDaddy's stepsister)"]);
+    const added = addToRoster(pasted, { name: "New", className: "Bard", ilvl: 1600 }).split("\n");
+    expect(added[added.indexOf(":bard: New - 1600") - 1]).toBe(":berserker: 1590 Jumpykristofkoo ");
+    expect(addToRoster(pasted, { name: "New", className: "Bard" }, 0).split("\n")[9]).toBe(":bard: New");
+    const mine = [char("Ladydelucy", "Arcanist", 1710), char("Reaperkristofkoo", "Reaper", 1755)];
+    expect(changed(setLevels(pasted, mine))).toEqual([":reaper: Reaperkristofkoo - 1755 ", ":arcana: Ladydelucy - 1710 "]);
+    expect(setLevels("In 24 Lights went out\n1770 - Lights", strong)).toBe("In 24 Lights went out\nLights - 1780 :dps: 4512");
+  });
+
+  it("knows other ways to write class emojis and headings", () => {
+    const names = (t: string) => charactersIn(t, []).map((c) => c.className);
+    expect(names("<:bard:123> A - 1\n:sorc: B\n:class_reaper: C\n:gl: D\n- :guardian_knight~2: E")).toEqual(["Bard", "Sorceress", "Reaper", "Gunlancer", "Guardian Knight"]);
+    expect(names(":smile: hi\n:art: x\n:soul: y\n:MokokoJail: z")).toEqual([]);
+    expect(sectionsOf("**My mains**\n:bard: A\n== Alts ==\n\n:bard: B\nBench:\n:bard: C\n**bold** text\nCycle:\nMay 2022 - June").map((s) => s.title)).toEqual(["My mains", "Alts", "Bench"]);
   });
 
   it("reads numbers of any size", () => {

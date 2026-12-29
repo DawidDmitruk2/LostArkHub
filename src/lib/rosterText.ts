@@ -26,11 +26,43 @@ export function loadRosterCard(v: unknown): RosterCard | null {
 }
 
 const LINK = /\[([^\]]+)\]\(<?(https?:\/\/[^\s)>]+|bible)>?\)/g;
-const TOKEN = /^\s*:([\w ]+):\s*/;
+/** The emoji a line starts with, as Discord copies it: ":bard:", ":bard~1:" or "<:bard:123>". */
+const TOKEN = /^\s*(?:[-•*]\s+)?(?::([\w ~-]+):|<a?:(\w+):\d+>)\s*/;
 const squash = (s: string) => s.toLowerCase().replace(/[\s_]/g, "");
 const classByToken = new Map(CLASSES.map((c) => [squash(c.name), c.name]));
 /** The name of a class's emoji in Discord, and of its picture in public/classes/emoji/. */
 export const emojiName = squash;
+
+/** What servers call their class emojis, when that isn't the class name or the start of it. */
+const ALIASES: Record<string, string> = {
+  arcana: "Arcanist", scouter: "Machinist", scout: "Machinist", glaive: "Glaivier", zerk: "Berserker", bers: "Berserker", pally: "Paladin", arty: "Artillerist", lancer: "Gunlancer",
+  wd: "Wardancer", sf: "Soulfist", se: "Souleater", db: "Deathblade", sh: "Shadowhunter", ss: "Sharpshooter", de: "Deadeye", gs: "Gunslinger", gl: "Gunlancer", gk: "Guardian Knight",
+};
+
+/** The class whose emoji a line starts with. */
+function classOn(line: string): string | undefined {
+  const m = TOKEN.exec(line);
+  const typed = (m?.[1] ?? m?.[2] ?? "").replace(/~\d+$/, "").toLowerCase();
+  if (!typed) return undefined;
+  for (const word of [typed, ...typed.split(/[_\s-]+/)]) {
+    const found = classByToken.get(squash(word)) ?? ALIASES[word];
+    if (found) return found;
+  }
+  const starts = typed.length < 4 ? [] : CLASSES.filter((c) => squash(c.name).startsWith(squash(typed)));
+  return starts.length === 1 ? starts[0].name : undefined;
+}
+
+/** ":bard: 1770,00 - Name (note)" as ":bard: Name - 1770,00 (note)". Names in the game have no spaces and no digits. Any other line stays as it is. */
+function tidy(line: string): string {
+  const token = TOKEN.exec(line)?.[0] ?? "";
+  const m = /^\s*(\d{1,4}(?:[.,]\d+)?)(?:\s*[-–—:|·]\s*|\s+)(\[[^\]]+\]\([^)]*\)|[^\s\d:(–—-][^\s(]*)/.exec(line.slice(token.length));
+  // Without a class, a small number is more likely part of a sentence.
+  if (!m || (!classOn(line) && !/^\d{3}/.test(m[1]))) return line;
+  return `${token}${m[2]} - ${m[1]}${line.slice(token.length + m[0].length)}`;
+}
+
+/** Whether a line looks like a character, without knowing the planner. */
+const looksLikeCharacter = (line: string) => !!classOn(line) || /^\s*[^\s\d].*[-–—]\s*\d{1,4}([.,]\d+)?(\s|$)/.test(line);
 
 /** For comparing names: "Lightsout" also finds Lightsóut. Keeps the length. */
 const fold = (s: string) => s.replace(/[\u00c0-\u024f]/g, (c) => c.normalize("NFD")[0]).toLowerCase();
@@ -38,11 +70,12 @@ const fold = (s: string) => s.replace(/[\u00c0-\u024f]/g, (c) => c.normalize("NF
 type Chars = Pick<Character, "name" | "className" | "ilvl" | "combatPower" | "cpByRole" | "role">[];
 
 /** The planner character a line starts with. */
-function charOf(line: string, chars: Chars): Chars[number] | undefined {
+function charOf(raw: string, chars: Chars): Chars[number] | undefined {
+  const line = tidy(raw);
   const typed = line.replace(TOKEN, "").trimStart();
   const s = fold(typed);
   /** ":bard: Lightsout" isn't the Breaker Lightsóut from the planner. */
-  const typedClass = classByToken.get(squash(TOKEN.exec(line)?.[1] ?? ""));
+  const typedClass = classOn(line);
   const exact = (c: Chars[number]) => Number(typed.toLowerCase().startsWith(c.name.toLowerCase()));
   return chars
     .filter((c) => c.name && s.startsWith(fold(c.name)) && !/^[\p{L}\p{N}]/u.test(s.slice(c.name.length)) && (exact(c) || !typedClass || !c.className || typedClass === c.className))
@@ -56,18 +89,33 @@ export function findClasses(typed: string): string[] {
   return [...names.filter((n) => squash(n).startsWith(q)), ...names.filter((n) => !squash(n).startsWith(q) && squash(n).includes(q))];
 }
 
-/** The headings, like "-----Bench-----", with the line they are on. */
-export const sectionsOf = (text: string): { title: string; line: number }[] =>
-  text.split("\n").flatMap((l, line) => {
+/**
+ * The headings, like "-----Bench-----", with the line they are on. "**Bench**", "== Bench ==", "# Bench" and "Bench:" are
+ * headings too when a character comes right after.
+ */
+export const sectionsOf = (text: string): { title: string; line: number }[] => {
+  const lines = text.split("\n");
+  return lines.flatMap((l, line) => {
     const title = /^\s*-{2,}\s*(.*?[^-\s].*?)\s*-{2,}\s*$/.exec(l)?.[1];
-    return title ? [{ title, line }] : [];
+    if (title) return [{ title, line }];
+    const other = /^\s*[-–—*_~#=]+\s*([^-–—*_~#=\s].*?)\s*[-–—*_~#=:]*\s*$/.exec(l)?.[1] ?? /^\s*(\S.{0,40}?)\s*:\s*$/.exec(l)?.[1];
+    const next = lines.slice(line + 1).find((x) => x.trim());
+    return other && next && !looksLikeCharacter(l) && looksLikeCharacter(next) ? [{ title: other, line }] : [];
   });
+};
 
-/** The end of the n-th section; without one, or for one that isn't there, the end of the text. */
+/** Below the last character of the n-th section (without a number, the last section). */
 function insertAt(lines: string[], section: number | undefined, line: string): void {
-  const next = section === undefined ? undefined : sectionsOf(lines.join("\n"))[section + 1];
-  let at = next ? next.line : lines.length;
-  while (at > 0 && !lines[at - 1].trim()) at--;
+  const sections = sectionsOf(lines.join("\n"));
+  const n = section !== undefined && section < sections.length ? section : sections.length - 1;
+  const start = sections[n] ? sections[n].line + 1 : 0;
+  const end = sections[n + 1]?.line ?? lines.length;
+  let at = end;
+  while (at > start && !looksLikeCharacter(lines[at - 1])) at--;
+  if (at === start) {
+    at = end;
+    while (at > 0 && !lines[at - 1].trim()) at--;
+  }
   lines.splice(at, 0, line);
 }
 
@@ -76,7 +124,7 @@ export function addToRoster(text: string, c: { name: string; className: string; 
   const lines = text.split("\n");
   const there = lines.findIndex((l) => charOf(l, [c]));
   // Without a new number, the old one stays.
-  const rest = there < 0 ? "" : afterName(lines[there], c.name);
+  const rest = there < 0 ? "" : afterName(tidy(lines[there]), c.name);
   const ilvl = c.ilvl ? Math.floor(c.ilvl) : levelIn(rest)?.value;
   const line = `:${squash(c.className)}: ${c.name}${withPower(withLevel("", ilvl ?? null), c.power ?? powerIn(rest) ?? null)}`;
   if (!text.trim()) return `My roster\n\n${line}`;
@@ -96,9 +144,12 @@ export interface RosterCharacter {
 
 /** The lines that are a character: they start with a class, or with someone from the planner. */
 export function charactersIn(text: string, chars: Chars): RosterCharacter[] {
-  return text.split("\n").flatMap((raw, line) => {
+  const titles = new Set(sectionsOf(text).map((s) => s.line));
+  return text.split("\n").flatMap((typedLine, line) => {
+    if (titles.has(line)) return [];
+    const raw = tidy(typedLine);
     const known = charOf(raw, chars);
-    const className = classByToken.get(squash(TOKEN.exec(raw)?.[1] ?? "")) ?? known?.className;
+    const className = classOn(raw) ?? known?.className;
     if (!className) return [];
     const typed = raw.replace(TOKEN, "").trimStart();
     const name = known ? typed.slice(0, known.name.length) : NAME.exec(typed)?.[0].trim();
@@ -120,7 +171,7 @@ export function editInRoster(text: string, c: RosterCharacter, next: { name: str
   const raw = lines[c.line];
   // A new name may no longer be the planner's, so the class has to be on the line.
   const token = TOKEN.exec(raw)?.[0] ?? (next.name === c.name ? "" : `:${squash(c.className)}: `);
-  const line = token + next.name + withPower(withLevel(afterName(raw, c.name), next.ilvl || null), next.power ?? null);
+  const line = token + next.name + withPower(withLevel(afterName(tidy(raw), c.name), next.ilvl || null), next.power ?? null);
   if (section === undefined) lines[c.line] = line;
   else {
     insertAt(lines, section, line);
@@ -139,8 +190,10 @@ export interface RosterLine {
 
 /** Name and item level of every character line, padded to the same width, and what else is on the line. Links stay links, so those lines are left out. */
 function columnsOf(text: string, chars: Chars): Map<number, { cell: string; rest: string }> {
-  const lines = text.split("\n");
-  const all = charactersIn(text, chars).filter((c) => !/[[`]/.test(c.name));
+  const lines = text.split("\n").map(tidy);
+  const all = charactersIn(text, chars)
+    .filter((c) => !/[[`]/.test(c.name))
+    .map((c) => ({ ...c, ilvl: c.ilvl && whole(c.ilvl) }));
   const size = (s: string) => [...s.normalize("NFC")].length;
   // Names in the game have 16 letters at most. A longer one doesn't push the others away.
   const width = Math.max(0, ...all.map((c) => size(c.name)).filter((n) => n <= 16));
@@ -157,7 +210,7 @@ function columnsOf(text: string, chars: Chars): Map<number, { cell: string; rest
 export function parseRoster(text: string, chars: Chars, bible: string, columns = false): RosterLine[] {
   const cells = columns ? columnsOf(text, chars) : null;
   return text.split("\n").map((raw, n) => {
-    const typed = classByToken.get(squash(TOKEN.exec(raw)?.[1] ?? ""));
+    const typed = classOn(raw);
     const cell = cells?.get(n);
     const className = typed ?? charOf(raw, chars)?.className;
     const line = cell ? cell.rest && ` ${cell.rest}` : typed ? raw.replace(TOKEN, "") : raw;
@@ -199,7 +252,11 @@ export interface RosterBlock {
   title?: string;
   rows?: RosterRow[];
   text?: RosterLine["parts"][];
+  /** Lines with a note that is too long for the table; they go below it. */
+  notes?: RosterLine["parts"][];
 }
+/** Letters that fit in the first column. */
+const NAME_COLUMN = 18;
 
 /** The text as tables of characters, one per section, with the other text around them. */
 export function rosterTable(text: string, chars: Chars, bible: string): RosterBlock[] {
@@ -213,9 +270,12 @@ export function rosterTable(text: string, chars: Chars, bible: string): RosterBl
     const c = people.get(n);
     if (c) {
       if (!last || last.text) blocks.push((last = {}));
-      const rest = onlySeparators(withPower(withLevel(afterName(raw, c.name), null), null)).trim();
+      const rest = onlySeparators(withPower(withLevel(afterName(tidy(raw), c.name), null), null).replace(/\(\s*\)|\[\s*\]/g, "")).trim();
       const power = c.power?.value ? { ...c.power, value: whole(c.power.value) } : undefined;
-      (last.rows ??= []).push({ className: c.className, name: partsOf(c.name + (rest && ` ${rest}`), bible), ...(c.ilvl ? { ilvl: c.ilvl } : {}), ...(power ? { power } : {}) });
+      const all = partsOf(c.name + (rest && ` ${rest}`), bible);
+      const long = !!rest && all.reduce((size, p) => size + p.text.length, 0) > NAME_COLUMN;
+      if (long) (last.notes ??= []).push(all);
+      (last.rows ??= []).push({ className: c.className, name: long ? partsOf(c.name, bible) : all, ...(c.ilvl ? { ilvl: whole(c.ilvl) } : {}), ...(power ? { power } : {}) });
     } else if (raw.trim() || last?.text) {
       if (!last || last.rows) blocks.push((last = {}));
       (last.text ??= []).push(partsOf(raw, bible));
@@ -286,7 +346,7 @@ export function readNumber(typed: string): number | null {
 
 export const characterLine = (c: Chars[number]) => c.name + withLevel("", c.ilvl ? Math.floor(c.ilvl) : null);
 
-/** Combat power is shown without decimals. */
+/** Item levels and combat power are shown without decimals. */
 function whole(typed: string): string {
   const n = readNumber(typed);
   return n && n >= 1 ? String(Math.floor(n)) : typed;
@@ -296,11 +356,13 @@ function whole(typed: string): string {
 const eachCharacter = (text: string, chars: Chars, change: (rest: string, c: Chars[number]) => string) =>
   text
     .split("\n")
-    .map((line) => {
-      const c = charOf(line, chars);
-      if (!c) return line;
+    .map((raw) => {
+      const c = charOf(raw, chars);
+      if (!c) return raw;
+      const line = tidy(raw);
       const rest = afterName(line, c.name);
-      return line.slice(0, line.length - rest.length) + change(rest, c);
+      const next = change(rest, c);
+      return next === rest ? raw : line.slice(0, line.length - rest.length) + next;
     })
     .join("\n");
 

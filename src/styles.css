@@ -1615,8 +1615,9 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .rostershare__preview table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .rostershare__preview :is(th, td) { padding: 0 6px 0 0; text-align: left; vertical-align: top; }
 .rostershare__preview th { font-size: 0.78rem; white-space: nowrap; }
-.rostershare__preview :is(th, td):first-child { width: 48%; }
-.rostershare__preview :is(th, td):nth-child(2) { width: 23%; }
+.rostershare__preview :is(th, td):first-child { width: 50%; }
+.rostershare__preview td:first-child { white-space: nowrap; }
+.rostershare__preview :is(th, td):nth-child(2) { width: 22%; }
 @media (max-width: 640px) { .rostershare__preview { padding: 10px; font-size: 0.85rem; } .rostershare__preview th { font-size: 0.72rem; } }
 .rostershare__preview .classicon { width: 20px; height: 20px; vertical-align: -5px; }
 .rostershare__preview .cp { font-size: inherit; font-weight: 400; }

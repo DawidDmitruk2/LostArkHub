@@ -5,9 +5,9 @@
  *   /roster       posts your roster in this channel. Discord shows buttons on a message to everyone, so Edit is only in
  *                 the private answer to the command, and in the message's right-click menu (Apps, Edit roster). It goes through a
  *                 webhook of the bot, so it shows your name and picture; without Manage Webhooks the bot posts it itself.
- *                 Used again in the same channel, it only says that it's there already.
+ *                 Used again in the same channel, it updates the message where it is.
  *   /editroster   a button per character that opens a form, and one for the whole text; saving changes the text on
- *                 the site too
+ *                 the site and every posted roster
  *   /addcharacter pick a class (its icon, or typed with suggestions), then name, item level and combat power
  *   /sync         reads item levels and combat power again, like opening the planner does, and puts the planner's
  *                 numbers in the roster; needs an account
@@ -15,8 +15,8 @@
  * Without an account, /roster opens a text box to fill in. That text is kept like account data, for "guest:<discord id>",
  * and moves to the account once there is one. Saving an empty text removes the posted rosters (and a guest's text).
  *
- * Only /sync changes posted rosters: edits on the site or in Discord are saved and wait for it. Someone without an account
- * can't use /sync, so their edits show up right away. The class icons are emojis of the bot
+ * Edits in Discord change the posted rosters right away. Edits on the site don't: they show up at the next command. Only
+ * /sync looks up item levels and combat power. The class icons are emojis of the bot
  * itself, so no server needs them. Both the icons and the commands are set up by `setupBot`.
  *
  * Stored: dlink:<discord id> -> account, dlinks:<account> -> its discord ids, rosterposts:<account> -> posted messages,
@@ -212,6 +212,18 @@ export function rosterEmbed(data: Record<string, unknown>, emojis: Record<string
   const none = icon("cpnone");
   let description = "";
   const fields: { name: string; value: string; inline: boolean }[] = [];
+  /** Text over the whole width, in as many fields as it needs. */
+  const addText = (value: string, title: string = EMPTY) => {
+    let part = "";
+    for (const line of value.split("\n")) {
+      if (part && part.length + 1 + line.length > MAX_FIELD) {
+        fields.push({ name: title, value: part, inline: false });
+        [part, title] = ["", EMPTY];
+      }
+      part += (part && "\n") + line;
+    }
+    fields.push({ name: title, value: part.trim() ? part : EMPTY, inline: false });
+  };
   let headed = false;
   const powers = blocks.some((b) => b.rows?.some((r) => r.power));
   for (const b of blocks) {
@@ -219,7 +231,7 @@ export function rosterEmbed(data: Record<string, unknown>, emojis: Record<string
     if (!b.rows) {
       const value = (b.text ?? []).map(show).join("\n").trim();
       if (!title && !fields.length) description = value;
-      else fields.push({ name: title ?? EMPTY, value: value || EMPTY, inline: false });
+      else addText(value, title);
       continue;
     }
     let columns: string[][] = [[], [], []];
@@ -236,6 +248,7 @@ export function rosterEmbed(data: Record<string, unknown>, emojis: Record<string
       columns.forEach((c, n) => c.push(cells[n]));
     }
     done();
+    if (b.notes) addText(b.notes.map(show).join("\n"));
   }
   const size = description.length + fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
   if (!size || size > 6000 || fields.length > 25 || fields.some((f) => !f.value || f.value.length > MAX_FIELD)) return null;
@@ -262,11 +275,6 @@ function messageBody(data: Record<string, unknown>, emojis: Record<string, strin
     components: [], // Rosters posted by an older version had an Edit button that everyone could see.
   };
 }
-/** What a posted roster shows now, as a message. */
-const sameBody = (p: Post): Body => {
-  const table = p.sent.startsWith('[{"color"');
-  return { content: table ? "" : p.sent, ...(p.card ? { embeds: table ? (JSON.parse(p.sent) as unknown[]) : [] } : { flags: 4 }), allowed_mentions: { parse: [] }, components: [] };
-};
 const shows = (b: Body) => (b.embeds?.length ? JSON.stringify(b.embeds) : b.content);
 
 /** Changes or deletes a posted roster where it is. */
@@ -606,10 +614,9 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     return { name, ilvl, section: field("section")?.values?.[0], ...(score ? { power: { role, value: String(score) } } : {}) };
   }
 
-  /** After an edit: says how it gets into the posted rosters. Only guests' posts change right away, because they can't use /sync. */
+  /** After an edit in Discord: shows it in the posted rosters. */
   async function publish(data: Record<string, unknown>, note: string): Promise<string> {
     if (!(await postsOf(env, sub)).length) return `${note} Type /roster to post your roster.`;
-    if (!sub.startsWith("guest:")) return `${note} Use /sync to update your posted roster.`;
     ctx.waitUntil(updatePosts(env, sub, data, deps));
     return note;
   }
@@ -774,14 +781,12 @@ async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: Disc
   // One the bot posted itself is replaced once it can be posted under the user's name.
   // So is a plain one that can be a table now: Discord doesn't let an old message change that much.
   if (old && !again && (old.hook || !can(i, MANAGE_WEBHOOKS)) && (old.card || !(can(i, MANAGE_WEBHOOKS) || can(i, EMBED_LINKS)))) {
-    // Only /sync changes it. Sending what it already shows tells whether the message still exists.
-    const guest = sub.startsWith("guest:");
-    const body = guest ? bodyFor(!!old.card) : sameBody(old);
+    const body = bodyFor(!!old.card);
     const res = await onPost(env, old, "PATCH", body, deps);
     if (res.ok) {
       await savePosts(env, sub, [...others, { ...old, sent: shows(body) }]);
       const show = linkButton("Show it", `https://discord.com/channels/${i.guild_id}/${channel}/${old.message}`);
-      await answerLater(env, i, { content: `Your roster is already in this channel.${guest ? "" : " Use /sync to update it."}`, components: [{ type: 1, components: [editButton(user), show, { type: 2, style: 2, label: "Post it again", custom_id: "again" }] }] }, deps);
+      await answerLater(env, i, { content: "Your roster is already in this channel. It shows your latest text.", components: [{ type: 1, components: [editButton(user), show, { type: 2, style: 2, label: "Post it again", custom_id: "again" }] }] }, deps);
       return;
     }
   }
@@ -790,7 +795,7 @@ async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: Disc
   if (old) await onPost(env, old, "DELETE", undefined, deps);
   await savePosts(env, sub, [...others, post]);
   let note = "Posted. Only you see this message. To change your roster later, right-click it (hold it on a phone), then Apps, Edit roster. Or type /editroster.";
-  if (!sub.startsWith("guest:")) note += " /sync then updates the posted one.";
+  if (!sub.startsWith("guest:")) note += " /sync updates the item levels and combat power.";
   const buttons: unknown[] = [editButton(user)];
   if (sub.startsWith("guest:")) {
     note += "\nIf you keep your characters in the site's planner, /sync can update your item levels.";

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
 import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, ROSTER_LINK, rosterTable, rosterUrl, type RosterCard, type RosterLine } from "../lib/rosterText";
@@ -184,7 +184,8 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
           <div className="rostershare__preview" aria-label="Preview">
             {blocks.map((b, n) =>
               b.rows ? (
-                <table key={n}>
+                <Fragment key={n}>
+                <table>
                   <thead>
                     <tr>
                       <th>{b.title ?? (n === first ? "Character" : "")}</th>
@@ -204,6 +205,12 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
                     ))}
                   </tbody>
                 </table>
+                {b.notes?.map((parts, k) => (
+                  <p key={k}>
+                    <Parts parts={parts} />
+                  </p>
+                ))}
+                </Fragment>
               ) : (
                 <div key={n}>
                   {b.title && <strong>{b.title}</strong>}
@@ -221,8 +228,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
           Type anything. Planner characters get their icon by themselves; for others, start the line with <code>:</code> and pick a class. A <code>:</code> after the item level adds combat power.
         </p>
         <p className="small">
-          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this table under your name. Changes here aren't sent to Discord until you use <code>/sync</code>, which also takes the newest item levels and combat power from your planner
-          {status === "signed-in" ? "." : ". It needs an account."}
+          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this table under your name. Changes here show up there when you use <code>/roster</code> again{status === "signed-in" ? "" : " (if you're signed in)"}. <code>/sync</code> also updates item levels and combat power from your planner.
         </p>
         <div className="sharebox__row">
           <a className="btn" href={BOT_INVITE} target="_blank" rel="noopener noreferrer">
