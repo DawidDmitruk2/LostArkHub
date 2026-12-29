@@ -13,6 +13,10 @@ describe("roster text", () => {
     );
   });
 
+  it("starts with combat power when the planner has it", () => {
+    expect(defaultRoster({ ...state, characters: strong } as unknown as PlannerState).text).toBe("My roster\n\n-----MAIN-----\nLights - 1780 :dps: 4512");
+  });
+
   it("replaces a first version from before, but nothing that was edited", () => {
     const old = "My roster\n\n[Full roster](bible)\n\n-----MAIN-----\nLightsóut - 1700 :dps: 5\n\n-----Gold earners-----\nSnackeater - 1720\n\n-----Bench-----\nSnack - 1700";
     expect(rosterOf({ text: old, editedAt: 5 }, state)).toEqual(defaultRoster(state));
@@ -65,7 +69,7 @@ describe("roster text", () => {
   ];
 
   it("shows combat power in the colour of the role", () => {
-    expect(characterLine(strong[0])).toBe("Lights - 1780");
+    expect(characterLine(strong[0])).toBe("Lights - 1780 :dps: 4512");
     expect(addPower("Pala - 1700", strong)).toBe("Pala - 1700 :support: 950");
     expect(parseRoster("Lights - 1780 :dps: 4,500.75 (main)", strong, "")[0].parts).toEqual([{ text: "Lights - 1780 " }, { text: "4500", power: "dps" }, { text: " (main)" }]);
     expect(discordText("Pala :support: 7", strong, "", (n) => `<${n}> `)).toBe("<Paladin> Pala <support> 7");

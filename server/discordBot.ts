@@ -360,7 +360,7 @@ const reply = (type: number, data?: unknown) => json(data === undefined ? { type
 const whisper = (content: string) => reply(4, { content, flags: 64 });
 
 /** What someone without a roster on the site starts from. */
-const EXAMPLE = "My roster\n\n-----MAIN-----\n:bard: Character - 1750\n\n-----Gold earners-----\n:breaker: Character - 1730\n:reaper: Character - 1700";
+const EXAMPLE = "My roster\n\n-----MAIN-----\n:bard: Character - 1750 :support: 1500\n\n-----Gold earners-----\n:breaker: Character - 1730 :dps: 3000\n:reaper: Character - 1700 :dps: 2500";
 
 /** Part of the id of a form, different when its contents are: Discord can bring back what was in a closed form with the same id. */
 const version = (text: string) => [...text].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7).toString(36);

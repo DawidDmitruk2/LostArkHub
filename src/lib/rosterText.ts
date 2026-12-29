@@ -361,7 +361,7 @@ export function readNumber(typed: string): number | null {
   return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? Number(s) : null;
 }
 
-export const characterLine = (c: Chars[number]) => c.name + withLevel("", c.ilvl ? Math.floor(c.ilvl) : null);
+export const characterLine = (c: Chars[number]) => c.name + withPower(withLevel("", c.ilvl ? Math.floor(c.ilvl) : null), powerOf(c) ?? null);
 
 /** Item levels and combat power are shown without decimals. */
 function whole(typed: string): string {
