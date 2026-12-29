@@ -1,82 +1,181 @@
 import { useEffect, useRef, useState } from "react";
+import { api, useAuth } from "../lib/auth";
 import { drawShareImage, type ImageGroup } from "../lib/shareImage";
 import { Modal } from "./Modal";
+import { SignInNote } from "./SignInNote";
 
-/**
- * Creates a share link for some raid groups, copies it straight away and shows it with a Copy button.
- * `payload` is what gets saved on the server (see server/share.ts). A preview picture of the groups is drawn here
- * and saved with it, so Discord and other apps show the groups as a card instead of plain text.
- */
-export function ShareDialog({ title, payload, onClose }: { title: string; payload: { region: string; groups: ImageGroup[] }; onClose: () => void }) {
-  const [state, setState] = useState<{ url?: string; error?: string; copied?: boolean; autoFailed?: boolean; image?: string }>({});
+const linkUrl = (id: string) => `${window.location.origin}/share/${id}`;
+
+/** A link that always shows the group as it is now. Only for signed-in people: it reads the group from their account. */
+function LiveLink({ group }: { group: string }) {
+  const { status, providers, startSignIn, saveNow } = useAuth();
+  /** undefined while we look up whether this group already has a link. */
+  const [id, setId] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const started = useRef(false);
 
-  const copy = async (url: string, auto = false) => {
+  useEffect(() => {
+    if (status !== "signed-in") return;
+    let alive = true;
+    api<{ links: Record<string, string> }>("/api/share")
+      .then((d) => alive && setId(d.links[group] ?? null))
+      .catch(() => alive && setId(null));
+    return () => {
+      alive = false;
+    };
+  }, [status, group]);
+
+  const copy = async (link: string) => {
     try {
-      await navigator.clipboard.writeText(url);
-      setState((s) => ({ ...s, copied: true, autoFailed: false }));
+      await navigator.clipboard.writeText(linkUrl(link));
+      setCopied(true);
     } catch {
-      // Some browsers only allow copying right after a click; select the text so Ctrl+C works.
-      input.current?.select();
-      setState((s) => ({ ...s, copied: false, autoFailed: auto }));
+      input.current?.select(); // Copying isn't allowed here; Ctrl+C works on the selected text.
+      setCopied(false);
     }
   };
+  const run = async (job: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await job();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const create = () =>
+    run(async () => {
+      if (!(await saveNow())) throw new Error("Couldn't save your groups to your account. Please try again.");
+      const d = await api<{ id: string }>("/api/share", { method: "POST", body: JSON.stringify({ group }) });
+      setId(d.id);
+      await copy(d.id);
+    });
+  const stop = () =>
+    run(async () => {
+      await api(`/api/share/${id}`, { method: "DELETE" });
+      setId(null);
+      setCopied(false);
+    });
+
+  if (status === "unavailable") return null;
+  return (
+    <section className="sharebox__part">
+      <h3>Live link</h3>
+      {status === "signed-out" ? (
+        <>
+          <p className="muted small">Shows the group as it is now, also after you change it. Live links only work with an account, because the group has to be saved to it. Opening one doesn't need an account.</p>
+          <div className="sharebox__row">
+            {providers.google && (
+              <button className="btn" onClick={() => startSignIn("google")}>
+                Sign in with Google
+              </button>
+            )}
+            {providers.discord && (
+              <button className="btn btn--ghost" onClick={() => startSignIn("discord")}>
+                Sign in with Discord
+              </button>
+            )}
+          </div>
+          <SignInNote />
+        </>
+      ) : id ? (
+        <>
+          <div className="sharebox__row">
+            <input ref={input} readOnly value={linkUrl(id)} aria-label="Live link" onFocus={(e) => e.currentTarget.select()} />
+            <button className="btn" onClick={() => void copy(id)}>
+              {copied ? "Copied ✓" : "Copy"}
+            </button>
+          </div>
+          <p className="muted small">Anyone with the link sees your changes a few seconds after you make them, until you stop sharing.</p>
+          <div className="sharebox__row">
+            <a className="pill-link" href={linkUrl(id)} target="_blank" rel="noopener noreferrer">
+              Open the page ↗
+            </a>
+            <button className="pill-link" onClick={() => void stop()} disabled={busy}>
+              Stop sharing
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="muted small">Shows the group as it is now, also after you change it. Anyone with the link can open it.</p>
+          <div className="sharebox__row">
+            <button className="btn" onClick={() => void create()} disabled={busy || id === undefined}>
+              {busy ? "Creating…" : "Create live link"}
+            </button>
+          </div>
+        </>
+      )}
+      {error && <p className="roster__error">{error}</p>}
+    </section>
+  );
+}
+
+/** The groups as a picture, made in the browser: nothing is uploaded. */
+function Picture({ groups }: { groups: ImageGroup[] }) {
+  const [image, setImage] = useState<{ blob: Blob; url: string } | null | undefined>(undefined);
+  const [note, setNote] = useState<string | null>(null);
+  const started = useRef(false);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    (async () => {
-      try {
-        // The picture is a nice-to-have: if drawing fails the link still works, with a text preview.
-        const image = await drawShareImage(payload.groups).catch(() => null);
-        const res = await fetch("/api/share", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(image ? { ...payload, image } : payload),
-        });
-        const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-        if (!res.ok || !body.id) throw new Error(body.error ?? `Couldn't create the link (${res.status})`);
-        const url = `${window.location.origin}/share/${body.id}`;
-        setState({ url, ...(image ? { image } : {}) });
-        void copy(url, true);
-      } catch (e) {
-        setState({ error: e instanceof Error ? e.message : "Couldn't create the link" });
-      }
-    })();
-  }, [payload]);
+    drawShareImage(groups)
+      .then((blob) => setImage(blob && { blob, url: URL.createObjectURL(blob) }))
+      .catch(() => setImage(null));
+  }, [groups]);
+  const url = image?.url;
+  useEffect(() => (url ? () => URL.revokeObjectURL(url) : undefined), [url]);
 
+  if (image === undefined) return <p className="muted small">Drawing the picture…</p>;
+  if (image === null) return <p className="roster__error">This browser can't draw the picture.</p>;
+  const file = new File([image.blob], "raid-groups.png", { type: "image/png" });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": image.blob })]);
+      setNote("Copied. Paste it with Ctrl+V, for example in Discord.");
+    } catch {
+      setNote("This browser doesn't allow copying pictures. Use Download instead.");
+    }
+  };
+  return (
+    <section className="sharebox__part">
+      <h3>Picture</h3>
+      <div className="sharebox__preview">
+        <img src={image.url} alt="Your raid groups" />
+      </div>
+      <div className="sharebox__row">
+        <button className="btn" onClick={() => void copy()}>
+          Copy image
+        </button>
+        <a className="btn btn--ghost" href={image.url} download="raid-groups.png">
+          Download
+        </a>
+        {navigator.canShare?.({ files: [file] }) && (
+          <button className="btn btn--ghost" onClick={() => void navigator.share({ files: [file] }).catch(() => undefined)}>
+            Share…
+          </button>
+        )}
+      </div>
+      <p className="muted small" role="status">
+        {note ?? "Shows the group as it is right now. No account needed."}
+      </p>
+    </section>
+  );
+}
+
+/** Share one raid group, or all of them (`group` is "all"): as a live link or as a picture. */
+export function ShareDialog({ title, group, groups, onClose }: { title: string; group: string; groups: ImageGroup[]; onClose: () => void }) {
   return (
     <Modal label={title} eyebrow="Share" title={title} onClose={onClose} wide>
-      {!state.url && !state.error && <p className="muted">Creating link…</p>}
-      {state.error && <p className="roster__error">{state.error}</p>}
-      {state.url && (
-        <div className="sharebox">
-          <div className="sharebox__row">
-            <input ref={input} readOnly value={state.url} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
-            <button className="btn" onClick={() => void copy(state.url!)}>
-              {state.copied ? "Copied ✓" : "Copy"}
-            </button>
-          </div>
-          <p className={`small ${state.copied ? "sharebox__ok" : "muted"}`}>
-            {state.copied
-              ? "Link copied. Paste it anywhere: it opens a page with these groups, and names link to lostark.bible."
-              : state.autoFailed
-                ? "Press Copy (or Ctrl+C) to copy the link."
-                : "Anyone with the link can see these groups. It stays up for 180 days."}
-          </p>
-          {state.image && (
-            <figure className="sharebox__preview">
-              <img src={state.image} alt="Preview picture of the shared groups" />
-              <figcaption className="small muted">What Discord and other apps show for this link</figcaption>
-            </figure>
-          )}
-          <a className="pill-link" href={state.url} target="_blank" rel="noopener noreferrer">
-            Open the page ↗
-          </a>
-        </div>
-      )}
+      <div className="sharebox">
+        <LiveLink group={group} />
+        <Picture groups={groups} />
+      </div>
     </Modal>
   );
 }

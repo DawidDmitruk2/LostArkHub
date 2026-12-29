@@ -924,6 +924,8 @@ button.linkrow { width: 100%; font: inherit; text-align: left; cursor: pointer; 
   background: rgb(0 0 0 / 0.22); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 .groupcard__when:focus { border-color: var(--gold); outline: none; }
+.groupcard__time { display: flex; align-items: center; gap: 7px; margin: 6px 0 0; color: var(--gold-2); font-size: 1.2rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.groupcard__time svg { flex: none; }
 .groupcard__size { flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
 .party { display: flex; flex-direction: column; gap: 6px; }
 .party__head { display: flex; justify-content: space-between; }
@@ -934,6 +936,7 @@ button.linkrow { width: 100%; font: inherit; text-align: left; cursor: pointer; 
 .slot--member { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .slot--member.is-dragging { opacity: 0.4; }
 li[data-over] > .slot--empty, .slot[data-over] { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 0 0 2px rgb(224 183 90 / 0.25); }
+.classicon { flex: none; width: 26px; height: 26px; object-fit: contain; }
 .slot__grip { flex: none; margin: -6px -4px -6px -4px; padding: 6px 4px; color: var(--muted); opacity: 0.6; font-size: 0.8rem; letter-spacing: -2px; cursor: grab; touch-action: none; }
 .slot__remove { flex: none; width: 26px; height: 26px; font-size: 1.1rem; opacity: 0.55; transition: opacity 0.15s, color 0.15s; }
 .slot__remove:hover, .slot__remove:focus-visible { opacity: 1; color: var(--red); }
@@ -1467,7 +1470,10 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 }
 
 /* ---------- Guides: owner editing ---------- */
-.guides__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.guides__head { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.guides__head > .btn { flex: none; }
+/* Phones: the edit button sits beside the title, so the text below keeps the full width. */
+@media (max-width: 560px) { .guides__head > .btn { position: absolute; top: 0; right: 0; } }
 .guidetile { position: relative; display: flex; }
 .guidetile > .linkrow { flex: 1; min-width: 0; }
 .guides__del {
@@ -1528,6 +1534,8 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 /* ---------- Sign-in menu ---------- */
 .signinbox { position: relative; }
 .signinmenu { width: 280px; gap: 8px; }
+.signinnote { margin: 0; }
+.signinnote a { text-decoration: underline; }
 .signinmenu__item { white-space: nowrap; }
 .signinmenu__item {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; cursor: pointer; border-radius: 10px;
@@ -1564,17 +1572,24 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .groups__head { position: relative; }
 .groups__shareall { float: right; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
 .groupcard__share { color: var(--muted); }
+/* The raid line gets its own row under the name and the buttons. */
+.groupcard .charcard__head { flex-wrap: wrap; row-gap: 0; }
+.groupcard__raid { flex: 0 0 100%; margin: 0; }
 .groupcard__share:hover { color: var(--gold-2); background: var(--surface-3); }
-.sharebox { display: flex; flex-direction: column; gap: 10px; }
-.sharebox__row { display: flex; gap: 8px; }
+.sharebox { display: grid; gap: 14px; }
+.sharebox__part { display: grid; gap: 10px; }
+.sharebox__part + .sharebox__part { padding-top: 14px; border-top: 1px solid var(--border); }
+.sharebox__part h3 { margin: 0; font-size: 1rem; }
+.sharebox__part p { margin: 0; }
+.sharebox__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sharebox__row input {
-  flex: 1; min-width: 0; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  flex: 1 1 200px; min-width: 0; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
   background: rgb(0 0 0 / 0.3); color: var(--text); font: inherit; font-size: 0.9rem;
 }
-.sharebox__ok { color: var(--green); }
-.sharebox__preview { margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.sharebox__preview img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; }
-.sharebox .pill-link { align-self: flex-start; }
+.sharebox__row button.pill-link { background: none; font: inherit; font-size: 0.85rem; cursor: pointer; }
+/* Many groups make a tall picture: scroll it instead of the whole window. */
+.sharebox__preview { max-height: 42vh; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border); }
+.sharebox__preview img { width: 100%; display: block; }
 .slot__link { color: var(--text); text-decoration: none; }
 .slot__link:hover { color: var(--gold-2); text-decoration: underline; }
 .slot__link span { font-size: 0.75em; color: var(--muted); }

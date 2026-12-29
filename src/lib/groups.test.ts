@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockReason, isSupport, loadGroups, moveMember, newGroup, parties, requiredIlvl, resize, setSlot, type GroupMember } from "./groups";
+import { duplicateGroup, blockReason, isSupport, loadGroups, moveMember, newGroup, parties, requiredIlvl, resize, setSlot, type GroupMember } from "./groups";
 
 const m = (name: string, className?: string) => ({ name, className, source: "typed" as const });
 
@@ -103,5 +103,16 @@ describe("member roles", () => {
     expect(memberIsSupport({ className: "Bard" })).toBe(true);
     expect(memberIsSupport({ className: "Bard", role: "dps" })).toBe(false);
     expect(memberIsSupport({ className: "Deadeye" })).toBe(false);
+  });
+});
+
+describe("duplicateGroup", () => {
+  it("puts a separate copy right after the group", () => {
+    const a = { ...newGroup("a", "serca", 0), when: "Wed 20:00", title: "Static" };
+    a.slots[0] = { name: "Pal", source: "typed" };
+    const out = duplicateGroup([a, newGroup("b", "serca", 0)], "a", "c");
+    expect(out.map((g) => g.id)).toEqual(["a", "c", "b"]);
+    expect(out[1]).toEqual({ ...a, id: "c" });
+    expect(out[1].slots[0]).not.toBe(a.slots[0]);
   });
 });

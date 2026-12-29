@@ -24,6 +24,8 @@ interface AuthState {
   providers: { google: boolean; discord: boolean };
   /** Go to Google's or Discord's sign-in page; the browser comes back to /auth/callback. */
   startSignIn: (provider?: Provider) => void;
+  /** Saves waiting edits to the account right away; false if that didn't work. */
+  saveNow: () => Promise<boolean>;
   signOut: () => Promise<void>;
   /** Permanently deletes the account and its synced data on the server, then signs out. Throws if it fails. */
   deleteAccount: () => Promise<void>;
@@ -79,6 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const base = useRef<string | null>(null);
   /** What the account holds, as far as this tab knows: an edit that changes nothing isn't saved again. */
   const lastSaved = useRef<string | null>(null);
+  /** Whether the account's data has been loaded; before that, saving could overwrite it. */
+  const loaded = useRef(false);
 
   // Discover whether sign-in exists and whether we already have a session.
   useEffect(() => {
@@ -106,13 +110,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const push = useCallback(async (closing = false) => {
+  const push = useCallback(async (closing = false): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const body = JSON.stringify({ data: snapshot() });
     if (body === lastSaved.current) {
       markSaved();
-      return setSync("synced");
+      setSync("synced");
+      return true;
     }
     setSync("syncing");
     try {
@@ -122,8 +127,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       markSaved();
       setLastSynced(saved.updatedAt ? new Date(saved.updatedAt) : new Date());
       setSync(timer.current ? "syncing" : "synced");
+      return true;
     } catch {
       setSync("error");
+      return false;
     }
 
     /** Edits made while the save was running are still waiting. */
@@ -138,11 +145,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (status !== "signed-in") return;
     let alive = true;
     lastSaved.current = null;
+    loaded.current = false;
     setSync("syncing");
     api<Stored>("/api/data")
       .then((stored) => {
         if (!alive) return;
         base.current = stored.updatedAt;
+        loaded.current = true;
         if (hasUnsaved(stored.updatedAt)) {
           void push();
         } else if (stored.data && Object.keys(stored.data).length) {
@@ -209,6 +218,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.assign(provider === "discord" ? "/api/auth/discord/start" : "/api/auth/google/start");
   }, []);
 
+  const saveNow = useCallback(async () => loaded.current && (await push()), [push]);
+
   const signOut = useCallback(async () => {
     if (timer.current) await push();
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -230,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, providers, startSignIn, signOut, deleteAccount, error }}>
+    <AuthContext.Provider value={{ status, user, sync, lastSynced, clientId, providers, startSignIn, saveNow, signOut, deleteAccount, error }}>
       {children}
     </AuthContext.Provider>
   );

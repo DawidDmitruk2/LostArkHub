@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type SubmitEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { ClassIcon } from "../components/ClassIcon";
 import { Modal } from "../components/Modal";
 import { CLASSES } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
 import { useAuth } from "../lib/auth";
 import { periodsNow, useFriends } from "../lib/friends";
-import { blockReason, loadGroups, memberIsSupport, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
+import { blockReason, duplicateGroup, loadGroups, memberIsSupport, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
 import { canSwitchRole, loadPlanner, raidsLeft, roleOf, rollover, type PlannerState } from "../lib/planner";
 import { RoleToggle } from "../components/RoleToggle";
 import { ShareDialog } from "../components/ShareDialog";
 import type { ImageGroup } from "../lib/shareImage";
-import { getValue } from "../lib/store";
 import { useStored } from "../lib/store";
 
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -88,7 +88,7 @@ function MemberPicker(props: { group: RaidGroup; index: number; onPick: (m: Grou
           return (
             <li key={c.key}>
               <button className={`pickerlist__btn ${c.ready && !blocked ? "" : "is-dim"}`} disabled={here || blocked} onClick={() => props.onPick(member)}>
-                <span className={`dot ${memberIsSupport(c) ? "dot--support" : ""}`} />
+                <ClassIcon className={c.className} />
                 <span className="pickerlist__name">{c.name}</span>
                 <span className="muted small">
                   {[c.className, c.ilvl].filter(Boolean).join(" · ")}
@@ -215,7 +215,7 @@ function Slot(props: {
       >
         ⋮⋮
       </span>
-      <span className={`dot ${memberIsSupport(m) ? "dot--support" : ""}`} />
+      <ClassIcon className={m.className} />
       <div className="slot__main">
         <span className="slot__name">{m.name}</span>
         <span className="muted small">
@@ -241,24 +241,24 @@ const ShareIcon = (
   </svg>
 );
 
-/** What a share link saves: the groups plus the lostark.bible region (from the planner) for the name links. */
-const sharePayload = (groups: RaidGroup[]): { region: string; groups: ImageGroup[] } => ({
-  region: (getValue("planner") as { region?: string } | undefined)?.region === "CE" ? "CE" : "NA",
-  // Only what the shared page shows: no friend codes or where a player came from.
-  groups: groups.map((g) => ({
-    raidId: g.raidId,
-    mode: g.mode,
-    size: g.size,
-    title: g.title,
-    when: g.when,
-    slots: g.slots.map((m) => (m ? { name: m.name, className: m.className, ilvl: m.ilvl, role: memberIsSupport(m) ? ("support" as const) : canSwitchRole(m.className) ? ("dps" as const) : undefined } : null)),
-  })),
+const CopyIcon = (
+  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+    <rect x="7" y="7" width="10" height="10" rx="2" />
+    <path d="M13 4.5V4.5A1.5 1.5 0 0 0 11.5 3H4.5A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13" />
+  </svg>
+);
+
+/** What the picture of a group shows. */
+const forImage = (g: RaidGroup): ImageGroup => ({
+  ...g,
+  slots: g.slots.map((m) => (m ? { name: m.name, className: m.className, ilvl: m.ilvl, role: memberIsSupport(m) ? ("support" as const) : canSwitchRole(m.className) ? ("dps" as const) : undefined } : null)),
 });
 
 function GroupCard(props: {
   group: RaidGroup;
   onChange: (g: RaidGroup) => void;
   onDelete: () => void;
+  onDuplicate: () => void;
   onShare: () => void;
   onDragStart: StartDrag;
   drag: { from: SlotRef; over: SlotRef | null } | null;
@@ -283,9 +283,6 @@ function GroupCard(props: {
             aria-label="Group name"
             onChange={(e) => onChange({ ...group, title: e.target.value })}
           />
-          <p className="muted small">
-            {raid?.name} · {mode?.label} · {mode?.ilvl}
-          </p>
         </div>
         <span className={`charcard__count ${filled === group.size ? "is-done" : ""}`}>
           {filled}/{group.size}
@@ -293,9 +290,15 @@ function GroupCard(props: {
         <button className="iconbtn groupcard__share" onClick={props.onShare} aria-label="Share this group" title="Share this group">
           {ShareIcon}
         </button>
+        <button className="iconbtn groupcard__share groupcard__copy" onClick={props.onDuplicate} aria-label="Duplicate group" title="Duplicate group">
+          {CopyIcon}
+        </button>
         <button className="iconbtn" onClick={onDelete} aria-label="Delete group" title="Delete group">
           ×
         </button>
+        <p className="groupcard__raid muted small">
+          {raid?.name} · {mode?.label} · {mode?.ilvl}
+        </p>
       </header>
       <div className="groupcard__meta">
         <input className="groupcard__when" value={group.when} placeholder="When? e.g. Wed 20:00" maxLength={40} aria-label="When" onChange={(e) => onChange({ ...group, when: e.target.value })} />
@@ -352,7 +355,7 @@ export function Groups() {
 
   const [drag, setDrag] = useState<{ from: SlotRef; member: GroupMember; over: SlotRef | null; x: number; y: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<{ title: string; payload: ReturnType<typeof sharePayload> } | null>(null);
+  const [sharing, setSharing] = useState<{ title: string; group: string; groups: ImageGroup[] } | null>(null);
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
 
@@ -407,7 +410,7 @@ export function Groups() {
     <section className="page">
       <header className="page__head groups__head">
         {groups.length > 0 && (
-          <button className="btn btn--ghost groups__shareall" onClick={() => setSharing({ title: "Share all raid groups", payload: sharePayload(groups) })}>
+          <button className="btn btn--ghost groups__shareall" onClick={() => setSharing({ title: "Share all raid groups", group: "all", groups: groups.map(forImage) })}>
             {ShareIcon} Share all
           </button>
         )}
@@ -425,9 +428,10 @@ export function Groups() {
             group={g}
             onChange={(next) => setGroups((gs) => gs.map((x) => (x.id === g.id ? next : x)))}
             onDelete={() => setGroups((gs) => gs.filter((x) => x.id !== g.id))}
+            onDuplicate={() => setGroups((gs) => duplicateGroup(gs, g.id, uid()))}
             onDragStart={startDrag}
             drag={drag}
-            onShare={() => setSharing({ title: `Share ${g.title || raidById(g.raidId)?.name || "group"}`, payload: sharePayload([g]) })}
+            onShare={() => setSharing({ title: `Share ${g.title || raidById(g.raidId)?.name || "group"}`, group: g.id, groups: [forImage(g)] })}
           />
         ))}
         <button className="bigplus" onClick={() => setCreating(true)} aria-label="New raid group" title="New raid group">
@@ -437,10 +441,10 @@ export function Groups() {
       </div>
 
       {creating && <NewGroupDialog onCreate={create} onClose={() => setCreating(false)} />}
-      {sharing && <ShareDialog title={sharing.title} payload={sharing.payload} onClose={() => setSharing(null)} />}
+      {sharing && <ShareDialog title={sharing.title} group={sharing.group} groups={sharing.groups} onClose={() => setSharing(null)} />}
       {drag && (
         <div className="dragghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
-          <span className={`dot ${memberIsSupport(drag.member) ? "dot--support" : ""}`} />
+          <ClassIcon className={drag.member.className} />
           {drag.member.name}
         </div>
       )}

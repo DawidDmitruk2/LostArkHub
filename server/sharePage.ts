@@ -6,8 +6,8 @@
  * title, Open Graph and theme-color tags. Browsers then load the app as usual.
  */
 import { raidById } from "../src/data/plannerRaids.ts";
-import type { Env } from "./api";
-import { SHARE_ID, type SharedGroup, type SharedMember, type SharePayload } from "./share.ts";
+import { configured, type Env } from "./api.ts";
+import { liveShare, type SharedGroup, type SharedMember, type SharePayload } from "./share.ts";
 import type { TldrNote } from "./social.ts";
 
 interface Fetcher {
@@ -61,7 +61,7 @@ function clip(text: string): string {
 }
 
 /** Swap the page's title/description/theme-color for the share's, and add Open Graph tags. */
-export function withPreview(html: string, meta: { title: string; description: string; url: string; image?: string }): string {
+export function withPreview(html: string, meta: { title: string; description: string; url: string }): string {
   const t = escapeHtml(meta.title);
   // Newlines are kept as &#10; so the preview shows one line per party / group.
   const d = escapeHtml(meta.description).replace(/\n/g, "&#10;");
@@ -74,18 +74,7 @@ export function withPreview(html: string, meta: { title: string; description: st
     `<meta property="og:title" content="${t}" />`,
     `<meta property="og:description" content="${d}" />`,
     `<meta property="og:url" content="${escapeHtml(meta.url)}" />`,
-    ...(meta.image
-      ? [
-          // A big picture of the groups, drawn when the link was made. Discord shows it under the title.
-          `<meta property="og:image" content="${escapeHtml(meta.image)}" />`,
-          `<meta property="og:image:type" content="image/png" />`,
-          `<meta property="og:image:width" content="1200" />`,
-          `<meta property="og:image:height" content="630" />`,
-          `<meta property="og:image:alt" content="${t}" />`,
-          `<meta name="twitter:card" content="summary_large_image" />`,
-          `<meta name="twitter:image" content="${escapeHtml(meta.image)}" />`,
-        ]
-      : [`<meta name="twitter:card" content="summary" />`]),
+    `<meta name="twitter:card" content="summary" />`,
   ].join("\n    ");
   return html
     .replace(/<title>[\s\S]*?<\/title>\s*/i, "")
@@ -98,22 +87,9 @@ export function withPreview(html: string, meta: { title: string; description: st
 export async function handleSharePage(req: Request, env: Env & { ASSETS: Fetcher }): Promise<Response> {
   const page = await env.ASSETS.fetch(req);
   const id = new URL(req.url).pathname.split("/")[2]?.toLowerCase() ?? "";
-  const type = page.headers.get("content-type") ?? "";
-  if (!page.ok || !type.includes("text/html") || !SHARE_ID.test(id) || !env.LAH_KV) return page;
-  const raw = await env.LAH_KV.get(`share:${id}`);
-  if (!raw) return page;
-  let data: SharePayload;
-  try {
-    data = JSON.parse(raw) as SharePayload;
-  } catch {
-    return page;
-  }
-  if (!Array.isArray(data.groups) || data.groups.length === 0) return page;
-  const summary = shareSummary(data);
-  const image = data.image ? new URL(`/api/share/${id}/image.png`, req.url).toString() : undefined;
-  // With a picture, keep the text short (the picture shows the groups); without one, the text lists them.
-  const description = image ? summary.description.split("\n")[0] : summary.description;
-  return previewPage(page, { title: summary.title, description, url: req.url, image });
+  if (!page.ok || !page.headers.get("content-type")?.includes("text/html") || !configured(env)) return page;
+  const live = await liveShare(env, id);
+  return live ? previewPage(page, { ...shareSummary(live), url: req.url }) : page;
 }
 
 /** The app page with its preview tags replaced. */

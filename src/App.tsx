@@ -25,11 +25,11 @@ const EXTRAS = [
   { path: "/extras/transfer", label: "Transfer checklist", hint: "Get ready for Part 2 and Smilegate" },
 ];
 
-/** The Part 1 versions of these tabs, shown only to the site owner (ADMIN_EMAILS). Hidden, not secret: the site's code is public. */
+/** The Part 1 versions of these tabs. No menu links to them; the site owner (ADMIN_EMAILS) can open them by address. Hidden, not secret: the site's code is public. */
 const PART1 = [
-  { path: "/old/raids", label: "Raids", hint: "Part 1 raid guides" },
-  { path: "/old/builds", label: "Builds", hint: "Part 1 class builds" },
-  { path: "/old/guides", label: "Guides", hint: "Part 1 system guides" },
+  { path: "/old/raids", label: "Raids" },
+  { path: "/old/builds", label: "Builds" },
+  { path: "/old/guides", label: "Guides" },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -103,7 +103,8 @@ export default function App({ initialPath }: { initialPath?: string }) {
   const path = initialPath ?? livePath;
   const active = TABS.find((t) => (t.path === "/" ? path === "/" : path.startsWith(t.path) || (t.path === "/guides" && path === "/builds")));
   const inExtras = path === "/extras" || path.startsWith("/extras/");
-  const title = path.startsWith("/share/") ? "Shared raid groups" : PAGE_TITLES[path] ?? (active && active.path !== "/" ? active.label : inExtras ? EXTRAS[0].label : null);
+  const shared = path.startsWith("/share/");
+  const title = shared ? "Shared raid groups" : PAGE_TITLES[path] ?? (active && active.path !== "/" ? active.label : inExtras ? EXTRAS[0].label : null);
 
   const { user } = useAuth();
   // Checks for new news on every page load; red dots on the News tab and its sections until they're visited.
@@ -137,23 +138,27 @@ export default function App({ initialPath }: { initialPath?: string }) {
             </svg>
             <span>Lost Ark Hub</span>
           </a>
-          <nav className="tabs" aria-label="Main">
-            {TABS.map((t) => (
-              <a
-                key={t.path}
-                href={t.path}
-                onClick={linkHandler(t.path)}
-                className="tab"
-                aria-current={active?.path === t.path ? "page" : undefined}
-              >
-                {t.label}
-                {t.path === "/news" && newsDots.nav && <span className="newdot" role="img" aria-label="New news" />}
-              </a>
-            ))}
-            <TabMenu label="Extras" items={EXTRAS} path={path} active={inExtras} />
-            {user?.admin && <TabMenu label="Part 1" items={PART1} path={path} active={path.startsWith("/old/")} />}
-          </nav>
-          <Account />
+          {/* A shared group is a page of its own: friends see just the group. */}
+          {!shared && (
+            <>
+              <nav className="tabs" aria-label="Main">
+                {TABS.map((t) => (
+                  <a
+                    key={t.path}
+                    href={t.path}
+                    onClick={linkHandler(t.path)}
+                    className="tab"
+                    aria-current={active?.path === t.path ? "page" : undefined}
+                  >
+                    {t.label}
+                    {t.path === "/news" && newsDots.nav && <span className="newdot" role="img" aria-label="New news" />}
+                  </a>
+                ))}
+                <TabMenu label="Extras" items={EXTRAS} path={path} active={inExtras} />
+              </nav>
+              <Account />
+            </>
+          )}
         </div>
       </header>
 

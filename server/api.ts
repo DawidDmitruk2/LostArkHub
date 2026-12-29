@@ -3,6 +3,7 @@
  * the Pages Functions in functions/api/ and the tests. Storage is env.LAH_KV; the Worker keeps user data in D1 behind it (userDb.ts).
  */
 import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google.ts";
+import { stopAllShares } from "./share.ts";
 import { underDailyLimit, type D1 } from "./userDb.ts";
 
 export interface KV {
@@ -220,8 +221,7 @@ export async function handleLogout(req: Request, env: Env): Promise<Response> {
 
 /**
  * DELETE /api/account: deletes the signed-in account and everything stored with it (synced data, profile, friend code,
- * friends list) and ends every remembered session. Shared raid group links aren't tied to an account, so they stay
- * until they expire.
+ * friends list, live links) and ends every remembered session.
  */
 export async function handleDeleteAccount(req: Request, env: Env): Promise<Response> {
   if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
@@ -239,6 +239,7 @@ export async function handleDeleteAccount(req: Request, env: Env): Promise<Respo
   }
   if (typeof code === "string" && code && (await env.LAH_KV.get(`code:${code}`)) === sub) await env.LAH_KV.delete(`code:${code}`);
 
+  await stopAllShares(env, sub);
   const sessions = new Set([...(await sessionIds(env, sub)), s.id]);
   const keys = [`data:${sub}`, `profile:${sub}`, `friends:${sub}`, `sessions:${sub}`, ...[...sessions].map((id) => `session:${id}`)];
   for (const k of keys) await env.LAH_KV.delete(k);

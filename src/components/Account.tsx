@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { Modal } from "./Modal";
+import { SignInNote } from "./SignInNote";
 import { linkHandler } from "../lib/router";
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -82,6 +83,7 @@ function SignInButton({ disabled }: { disabled?: boolean }) {
             </span>
             Continue with Discord
           </button>
+          <SignInNote onNavigate={() => setOpen(false)} />
         </div>
       )}
     </div>

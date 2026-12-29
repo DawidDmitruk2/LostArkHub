@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { ClassIcon } from "../components/ClassIcon";
 import { raidById } from "../data/plannerRaids";
+import { api, useAuth } from "../lib/auth";
+import { reportUrl } from "../lib/contact";
 import { memberIsSupport, parties, requiredIlvl, type RaidGroup } from "../lib/groups";
 import { canSwitchRole } from "../lib/planner";
 import { ROSTER_ORIGIN } from "../lib/roster";
@@ -14,25 +17,66 @@ interface SharedMember {
 
 interface SharedPayload {
   region: "NA" | "CE";
-  createdAt: string;
+  updatedAt: string | null;
   groups: (Pick<RaidGroup, "raidId" | "mode" | "size" | "title" | "when"> & { slots: (SharedMember | null)[] })[];
 }
 
-const dateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const REFRESH = 120_000;
+const timeFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const bibleUrl = (region: string, name: string) => `${ROSTER_ORIGIN}/character/${region}/${encodeURIComponent(name)}`;
 
-/** Read-only page for a shared raid group link (/share/<id>). Names open the character on lostark.bible. */
+/** Read-only page for a live raid group link (/share/<id>): the group as its owner has it now. Names open the character on lostark.bible. */
 export function Shared({ id }: { id: string }) {
+  const { user } = useAuth();
   const [data, setData] = useState<SharedPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    fetch(`/api/share/${encodeURIComponent(id)}`)
-      .then((r) => r.json().then((b) => (r.ok ? b : Promise.reject(new Error(b?.error ?? "Not found")))))
-      .then((d: SharedPayload) => setData(d))
-      .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load these groups"));
+    let alive = true;
+    let last = 0;
+    let shown = false;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      last = Date.now();
+      try {
+        const r = await fetch(`/api/share/${encodeURIComponent(id)}`);
+        const b = (await r.json()) as SharedPayload & { error?: string };
+        if (!alive) return;
+        if (r.ok) {
+          shown = true;
+          setData(b);
+          setError(null);
+        } else if (r.status === 404) {
+          setData(null); // Sharing was stopped or the group deleted.
+          setError(b.error ?? "Not found");
+        } else throw new Error();
+      } catch {
+        // Keep showing what we have; only the first load reports a failure.
+        if (alive && !shown) setError("Couldn't load these groups");
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), REFRESH);
+    const onShow = () => Date.now() - last > 10_000 && void refresh();
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onShow);
+    };
   }, [id]);
+
+  const remove = async () => {
+    if (!window.confirm("Remove this link for everyone?")) return;
+    try {
+      await api(`/api/share/${encodeURIComponent(id)}`, { method: "DELETE" });
+      setData(null);
+      setError("Link removed");
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Couldn't remove it");
+    }
+  };
 
   return (
     <section className="page">
@@ -40,7 +84,7 @@ export function Shared({ id }: { id: string }) {
         <p className="eyebrow">Shared raid {data && data.groups.length === 1 ? "group" : "groups"}</p>
         <h1>{data && data.groups.length === 1 ? data.groups[0].title || raidById(data.groups[0].raidId)?.name || "Raid group" : "Raid groups"}</h1>
         <p className="muted">
-          {data ? `Shared ${dateFmt.format(new Date(data.createdAt))}. ` : ""}Click a name to open that character on lostark.bible.{" "}
+          {data?.updatedAt ? `Updates by itself · last change ${timeFmt.format(new Date(data.updatedAt))}. ` : ""}Click a name to open that character on lostark.bible.{" "}
           <a href="/extras/groups" onClick={linkHandler("/extras/groups")}>
             Plan your own groups →
           </a>
@@ -64,8 +108,16 @@ export function Shared({ id }: { id: string }) {
                     <h2>{g.title || raid?.name || "Raid group"}</h2>
                     <p className="muted small">
                       {[raid?.name, mode?.label, mode?.ilvl].filter(Boolean).join(" · ")}
-                      {g.when ? ` · ${g.when}` : ""}
                     </p>
+                    {g.when && (
+                      <p className="groupcard__time">
+                        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                          <circle cx="10" cy="10" r="7.5" />
+                          <path d="M10 5.8V10l2.8 1.8" />
+                        </svg>
+                        {g.when}
+                      </p>
+                    )}
                   </div>
                   <span className={`charcard__count ${filled === g.size ? "is-done" : ""}`}>
                     {filled}/{g.size}
@@ -85,7 +137,7 @@ export function Shared({ id }: { id: string }) {
                         {party.map((m, i) =>
                           m ? (
                             <li key={i} className={`slot ${memberIsSupport(m) ? "slot--support" : ""}`}>
-                              <span className={`dot ${memberIsSupport(m) ? "dot--support" : ""}`} />
+                              <ClassIcon className={m.className} />
                               <div className="slot__main">
                                 <a className="slot__name slot__link" href={bibleUrl(data.region, m.name)} target="_blank" rel="noopener noreferrer" title={`Open ${m.name} on lostark.bible`}>
                                   {m.name} <span aria-hidden="true">↗</span>
@@ -113,6 +165,19 @@ export function Shared({ id }: { id: string }) {
             );
           })}
         </div>
+      )}
+      {data && (
+        <p className="muted small">
+          Something wrong here? <a href={reportUrl(`${window.location.origin}/share/${id}`)}>Report this {data.groups.length === 1 ? "group" : "page"}</a>
+          {user?.admin && (
+            <>
+              {" · "}
+              <button className="linkbtn" onClick={() => void remove()}>
+                Remove link
+              </button>
+            </>
+          )}
+        </p>
       )}
     </section>
   );

@@ -144,7 +144,9 @@ function subscribe(l: () => void) {
  */
 export function useNewsDots(path: string, admin: boolean): NewsDots {
   const dots = useSyncExternalStore(subscribe, snapshot, () => NO_DOTS);
-  useEffect(startCheck, []);
+  useEffect(() => {
+    if (!path.startsWith("/share/")) startCheck(); // Shared groups don't show the News tab.
+  }, [path]);
   useEffect(() => {
     if (admin && TEST_DOTS_FOR_ADMINS) forceTestDots();
   }, [admin]);

@@ -33,12 +33,11 @@ export function Privacy() {
           This can include other players' public character names, classes and item levels.
         </li>
         <li>
-          <strong>Shared raid groups:</strong> the raids, times, characters and a preview picture. Anyone with the link can see
-          them.
+          <strong>Live links:</strong> if you share a raid group by link, anyone with the link sees it as it is in your account
+          (raids, times and characters), until you stop sharing. Pictures of groups are made in your browser and not sent to us.
         </li>
         <li>
-          <strong>Abuse limits:</strong> daily counts of sign-ins, saves and friend changes per account, and of shared groups per
-          IP address.
+          <strong>Abuse limits:</strong> daily counts of sign-ins, saves, friend changes and new links per account.
         </li>
         <li>
           <strong>Emails you send us:</strong> kept in Gmail until they're no longer needed.
@@ -69,8 +68,8 @@ export function Privacy() {
 
       <h2>How long</h2>
       <p>
-        Account data: until you delete your account. Sign-ins: 30 days. Shared links: 180 days. Daily counts: deleted after a
-        day.
+        Account data: until you delete your account. Sign-ins: 30 days. Live links: until you stop sharing, or delete the group or
+        your account. Daily counts: deleted after a day.
       </p>
 
       <h2>Your rights</h2>
@@ -114,6 +113,10 @@ export function Terms() {
         <li>Don't attack, overload or scrape the site, or get around its limits.</li>
         <li>Don't use it to harass others or share their personal information. Shared links are public to anyone who has them.</li>
         <li>We may remove content or accounts that break these rules.</li>
+        <li>
+          To report a shared group, use the link on its page or email <Mail /> with its address and what's wrong. A person reads
+          every report. You can write in English or Polish.
+        </li>
       </ul>
 
       <h2>No guarantees</h2>

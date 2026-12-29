@@ -1,3 +1,4 @@
+import { SignInNote } from "../components/SignInNote";
 import { useState, type SubmitEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { useFriends, type Friend } from "../lib/friends";
@@ -127,6 +128,7 @@ export function Friends() {
             )}
           </div>
         )}
+        {status === "signed-out" && <SignInNote />}
       </section>
     );
   }

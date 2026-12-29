@@ -41,6 +41,11 @@ export function newGroup(id: string, raidId: string, mode: number): RaidGroup {
   return { id, raidId, mode, size, title: "", when: "", slots: Array.from({ length: size }, () => null) };
 }
 
+/** Adds a copy of a group (players, time and name included) right after it. */
+export function duplicateGroup(groups: RaidGroup[], id: string, newId: string): RaidGroup[] {
+  return groups.flatMap((g) => (g.id === id ? [g, { ...g, id: newId, slots: g.slots.map((m) => m && { ...m }) }] : [g]));
+}
+
 const sameMember = (a: GroupMember, b: GroupMember) => a.name.toLowerCase() === b.name.toLowerCase();
 
 /** The roster a member belongs to, or null for typed-in names (each counts as its own roster). */

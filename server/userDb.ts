@@ -2,7 +2,7 @@
  * User data (sign-ins, planners, friends, shared groups) and daily usage counters, kept in Cloudflare D1.
  *
  * KV's free plan allows 1,000 writes a day, D1's 100,000. `withUserDb` swaps env.LAH_KV for a store with the same interface
- * that keeps user data in D1 and everything else (site content, share pictures) in KV, so the handlers don't change.
+ * that keeps user data in D1 and everything else (site content) in KV, so the handlers don't change.
  * Data saved before D1 is still read from KV until its next save, which goes to D1: accounts move over as they're used.
  */
 import type { Env, KV } from "./api.ts";
@@ -16,7 +16,7 @@ export interface D1 {
   prepare(sql: string): D1Statement;
 }
 
-const USER_KEY = /^(session|sessions|data|profile|code|friends|share):/;
+const USER_KEY = /^(session|sessions|data|profile|code|friends|share|shares):/;
 const TABLES = [
   "CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER)",
   "CREATE TABLE IF NOT EXISTS usage (day TEXT, key TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, key)) WITHOUT ROWID",
@@ -65,10 +65,8 @@ export const DAILY = {
   friend: 60,
   /** Sign-ins per account. */
   signin: 20,
-  /** Shared raid groups per IP address. */
-  share: 20,
-  /** Share preview pictures for the whole site: they're the one thing visitors still write to KV. */
-  sharePicture: 300,
+  /** New live links to raid groups per account. */
+  share: 30,
 } as const;
 
 const today = (now: number) => new Date(now).toISOString().slice(0, 10);

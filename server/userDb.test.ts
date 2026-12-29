@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { KV } from "./api";
-import { handleShare } from "./share";
 import { sqliteD1 } from "./sqliteD1";
 import { cleanUp, DAILY, ipKey, underDailyLimit, userStore } from "./userDb";
 import worker, { type WorkerEnv } from "./worker";
@@ -74,22 +73,8 @@ describe("daily limits", () => {
     expect(ipKey(from("2001:db8::1"))).toBe("2001:db8:0:0");
   });
 
-  it("refuse the 21st share of the day; saves over the limit are refused too", async () => {
+  it("refuse saves over the limit", async () => {
     const env = { LAH_KV: new MemKV(), DB: sqliteD1() };
-    const share = () =>
-      handleShare(
-        new Request("https://x/api/share", {
-          method: "POST",
-          headers: { origin: "https://x", "cf-connecting-ip": "1.1.1.1" },
-          body: JSON.stringify({ region: "CE", groups: [{ raidId: "serca", mode: 0, size: 4, title: "t", slots: [{ name: "Abc" }] }] }),
-        }),
-        env,
-      );
-    const codes = [];
-    for (let i = 0; i <= DAILY.share; i++) codes.push((await share()).status);
-    expect(codes.slice(0, -1).every((c) => c === 201)).toBe(true);
-    expect(codes.at(-1)).toBe(429);
-
     const sid = "a".repeat(64);
     const w: WorkerEnv = { ...env, GOOGLE_CLIENT_ID: "c", ASSETS: { fetch: async () => new Response("") } };
     env.LAH_KV.map.set(`session:${sid}`, JSON.stringify({ user: { sub: "7", name: "", email: "", picture: "" }, created: 0 }));

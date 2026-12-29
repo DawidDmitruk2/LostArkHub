@@ -40,30 +40,15 @@ describe("shared group link previews", () => {
 
   it("serves the app page with the preview for a saved share, and the plain page otherwise", async () => {
     const kv: KV = {
-      get: async (k) => (k === "share:0123456789ab" ? JSON.stringify({ groups: [group], region: "NA", createdAt: "" }) : null),
+      get: async (k) => (k === "share:0123456789ab" ? JSON.stringify({ sub: "1", group: "g" }) : k === "data:1" ? JSON.stringify({ data: { groups: [{ ...group, id: "g" }] } }) : null),
       put: async () => undefined,
       delete: async () => undefined,
     };
-    const env = { LAH_KV: kv, ASSETS: { fetch: async () => new Response(INDEX, { headers: { "content-type": "text/html; charset=utf-8" } }) } };
+    const env = { LAH_KV: kv, GOOGLE_CLIENT_ID: "c", ASSETS: { fetch: async () => new Response(INDEX, { headers: { "content-type": "text/html; charset=utf-8" } }) } };
     const hit = await (await handleSharePage(new Request("https://x/share/0123456789ab"), env)).text();
     expect(hit).toContain('content="Static &lt;Wed&gt; · raid group"');
     const miss = await (await handleSharePage(new Request("https://x/share/ffffffffffff"), env)).text();
     expect(miss).toBe(INDEX);
-  });
-});
-
-describe("preview with a picture", () => {
-  it("adds og:image as a large card and keeps the text to one line", async () => {
-    const kv: KV = {
-      get: async (k) => (k === "share:0123456789ab" ? JSON.stringify({ groups: [group], region: "NA", createdAt: "", image: true }) : null),
-      put: async () => undefined,
-      delete: async () => undefined,
-    };
-    const env = { LAH_KV: kv, ASSETS: { fetch: async () => new Response(INDEX, { headers: { "content-type": "text/html" } }) } };
-    const html = await (await handleSharePage(new Request("https://hub.example/share/0123456789ab"), env)).text();
-    expect(html).toContain('<meta property="og:image" content="https://hub.example/api/share/0123456789ab/image.png" />');
-    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
-    expect(html).toContain('<meta property="og:description" content="⚔ Belgardin Hard (1770) · 🗓 Wed 20:00 · 👥 2/8" />');
   });
 });
 

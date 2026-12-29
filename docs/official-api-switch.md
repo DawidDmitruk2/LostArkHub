@@ -43,7 +43,7 @@ An item level typed in by hand is the user's own input and can be saved. Mark it
 1. **Lookup:** `/siblings` gives class and item level for a whole roster in one request. `fetchOfficialRoster` also asks for up to 12 profiles for combat power, so add a version without them and use that for the planner. Combat power only on request, if at all.
 2. **Planner:** `Character` in `src/lib/planner.ts` loses `className`, `ilvl`, `combatPower` and `cpByRole`. Pages join the live answer by region and name. Without one (API down, maintenance), show names, raids and progress, and the typed item level if there is one.
 3. **Raid groups:** the same for `GroupMember` in `src/lib/groups.ts`. Needs one request per different roster in the groups. Members need their region saved.
-4. **Shared links:** `server/share.ts` stops saving `className` and `ilvl` (`SharedMember`, `cleanMember`); the shared page looks them up. The preview picture (`src/lib/shareImage.ts`) is a saved copy too, so it shows only names, roles, raids and times.
+4. **Live links:** they show the owner's saved groups (`server/share.ts`), so once groups save only names, the shared page looks up class and item level itself.
 5. **Clear old data:** remove the class, item level and combat power already saved from lostark.bible, when loading from the browser and when reading or saving an account (`server/api.ts`), so an old tab can't put them back. Imported and typed item levels look the same today, so both go. Old shared links expire by themselves after 180 days, or can be deleted.
 6. **Cache:** 10 minutes on the server (`TTL` in `server/officialRoster.ts`), nothing longer.
 

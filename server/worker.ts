@@ -38,8 +38,6 @@ export interface WorkerEnv extends Env {
   AI?: Ai;
   /** Saves and edits (any non-GET /api request): 60 per minute per IP address. Accounts also have daily limits, see userDb.ts. */
   WRITE_LIMITER?: RateLimiter;
-  /** Sharing a raid group, which needs no account: 5 per minute per IP address. */
-  SHARE_LIMITER?: RateLimiter;
   /** Lookups that call other sites (lostark.bible, sign-in redirects): 20 per minute per IP. */
   LOOKUP_LIMITER?: RateLimiter;
 }
@@ -51,8 +49,7 @@ export function limitFor(req: Request, path: string, env: WorkerEnv): { limiter:
   // Always by address, never by the session cookie: anyone can send a made-up cookie.
   const ip = ipKey(req);
   if (req.method !== "GET" && req.method !== "HEAD") {
-    const limiter = path === "/api/share" ? (env.SHARE_LIMITER ?? env.WRITE_LIMITER) : env.WRITE_LIMITER;
-    return limiter ? { limiter, key: `ip:${ip}` } : null;
+    return env.WRITE_LIMITER ? { limiter: env.WRITE_LIMITER, key: `ip:${ip}` } : null;
   }
   if (LOOKUP_PATHS.has(path) && env.LOOKUP_LIMITER) return { limiter: env.LOOKUP_LIMITER, key: `ip:${ip}` };
   return null;
@@ -104,8 +101,7 @@ export default {
       }
     }
     if (pathname.startsWith("/api/tldr/images")) return handleTldrImage(request, env);
-    if (pathname.startsWith("/api/share/")) return handleShare(request, env);
-    const route = ROUTES[pathname.replace(/\/+$/, "")];
+    const route = ROUTES[pathname.startsWith("/api/share/") ? "/api/share" : pathname.replace(/\/+$/, "")];
     if (route) {
       const method = request.method === "HEAD" ? "GET" : request.method;
       const handler = route[method] ?? route["*"];
