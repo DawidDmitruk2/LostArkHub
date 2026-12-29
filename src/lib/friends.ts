@@ -51,7 +51,7 @@ export function toFriends(r: FriendsResponse, nicknames: Nicknames): Friend[] {
   });
 }
 
-const FRIENDS_POLL = 60_000;
+const FRIENDS_POLL = 120_000;
 
 /** The signed-in user's friend code and friends. Does nothing while signed out. */
 export function useFriends() {
@@ -90,7 +90,7 @@ export function useFriends() {
     if (status === "signed-in") void refresh();
   }, [status, refresh]);
 
-  // Keep friends' progress current: re-check quietly every minute while the tab is visible, and when you come back to it.
+  // Keep friends' progress current: re-check quietly every 2 minutes while the tab is visible, and when you come back to it.
   useEffect(() => {
     if (status !== "signed-in") return;
     let last = Date.now();

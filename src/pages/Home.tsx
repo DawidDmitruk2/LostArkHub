@@ -144,7 +144,7 @@ let earlyStatus: Promise<ServerStatusPayload> | null =
   typeof window !== "undefined" && window.location.pathname === "/" ? fetchStatus() : null;
 earlyStatus?.catch(() => {});
 
-/** NA / CE server status from the official site, refreshed every minute. */
+/** NA / CE server status from the official site, refreshed every 3 minutes while the tab is visible. */
 function ServerStatus() {
   const [regions, setRegions] = useState<ServerStatusPayload["regions"] | null>(null);
   useEffect(() => {
@@ -159,7 +159,7 @@ function ServerStatus() {
     };
     void load(earlyStatus);
     earlyStatus = null;
-    const id = setInterval(() => void load(), 60_000);
+    const id = setInterval(() => document.visibilityState === "visible" && void load(), 180_000);
     return () => {
       alive = false;
       clearInterval(id);

@@ -1,7 +1,7 @@
 /**
  * Friends (follow by friend code, read-only view of a friend's planner) and the admin-written TL;DR notes.
  *
- * KV layout:
+ * Storage layout (profile, code and friends are in D1, the rest in KV; see userDb.ts):
  *   profile:<sub>  { code, name, picture }   public profile shown to people who added you
  *   code:<CODE>    <sub>                     friend code lookup
  *   friends:<sub>  string[] of subs          people this user added
@@ -16,6 +16,7 @@
 import { configured, getSession, isAdmin, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
 import { readAutoTldrs } from "./autoTldr.ts";
 import type { GoogleUser } from "./google";
+import { underDailyLimit } from "./userDb.ts";
 import { imageLimitText, MAX_TLDR_BYTES, maxImageBytes } from "../src/lib/tldrLimit.ts";
 
 export const MAX_FRIENDS = 50;
@@ -118,6 +119,7 @@ export async function handleFriends(req: Request, env: Env, deps: { newId?: () =
 
   if (req.method === "GET") return listResponse(env, me.sub, profile.code);
   if (!sameOrigin(req)) return json({ error: "Bad origin" }, 403);
+  if (!(await underDailyLimit(env, "friend", me.sub))) return json({ error: "Too many friend changes today. Please try again tomorrow." }, 429);
 
   if (req.method === "POST") {
     let body: { code?: unknown };
@@ -180,6 +182,9 @@ function cleanNotes(input: unknown, now: string): TldrNote[] | null {
   }
   return out;
 }
+
+/** When the notes last changed, for the "new" dots. */
+export const tldrUpdated = async (env: Env) => (configured(env) ? ((await readJson<{ updatedAt?: string }>(env, "tldr"))?.updatedAt ?? undefined) : undefined);
 
 /** GET (anyone) / PUT { notes } (admins only)  /api/tldr */
 export async function handleTldr(req: Request, env: Env, deps: { now?: () => number } = {}): Promise<Response> {

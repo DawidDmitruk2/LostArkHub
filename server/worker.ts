@@ -2,6 +2,7 @@
  * Cloudflare Workers entry point. Static files in dist/ are served by the ASSETS binding;
  * wrangler.jsonc sends /api/* here first (run_worker_first), everything else goes straight to assets.
  */
+import { checks } from "../functions/api/checks.ts";
 import { balance, liveStreams, streams } from "../functions/api/feeds.ts";
 import { onRequestGet as character } from "../functions/api/character.ts";
 import { onRequestGet as logs } from "../functions/api/logs.ts";
@@ -11,9 +12,10 @@ import { onRequestGet as serverStatus } from "../functions/api/status.ts";
 import { NEWS_SOURCE, parseNews } from "../src/lib/news.ts";
 import { fetchPage, updateAutoTldrs, type Ai } from "./autoTldr.ts";
 import { handleGlobalBalance, updateGlobalBalance } from "./globalBalance.ts";
-import { COOKIE, handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api.ts";
+import { handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api.ts";
 import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
-import { handleFriends, handleGuides, handleNewsTldr, handlePages, handleRaidGuides, handleTldr, handleTldrImage } from "./social.ts";
+import { handleFriends, handleGuides, handleNewsTldr, handlePages, handleRaidGuides, handleTldr, handleTldrImage, tldrUpdated } from "./social.ts";
+import { cleanUp, ipKey, withUserDb } from "./userDb.ts";
 import { handleShare } from "./share.ts";
 import { handleNotePage, handleSharePage } from "./sharePage.ts";
 
@@ -34,30 +36,23 @@ export interface WorkerEnv extends Env {
   ASSETS: Fetcher;
   /** Workers AI, used to write TL;DRs of new official posts. */
   AI?: Ai;
-  /** Saves and edits (any non-GET /api request): 30 per minute per signed-in user, or per IP when signed out. */
+  /** Saves and edits (any non-GET /api request): 60 per minute per IP address. Accounts also have daily limits, see userDb.ts. */
   WRITE_LIMITER?: RateLimiter;
+  /** Sharing a raid group, which needs no account: 5 per minute per IP address. */
+  SHARE_LIMITER?: RateLimiter;
   /** Lookups that call other sites (lostark.bible, sign-in redirects): 20 per minute per IP. */
   LOOKUP_LIMITER?: RateLimiter;
 }
 
 const LOOKUP_PATHS = new Set(["/api/roster", "/api/logs", "/api/character", "/api/auth/google/start", "/api/auth/discord/start", "/api/auth/discord/callback"]);
 
-function cookieValue(req: Request, name: string): string | null {
-  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
-    const [k, ...v] = part.trim().split("=");
-    if (k === name) return v.join("=") || null;
-  }
-  return null;
-}
-
 /** Which limiter (and key) a request counts against, or null when it isn't limited. */
 export function limitFor(req: Request, path: string, env: WorkerEnv): { limiter: RateLimiter; key: string } | null {
-  const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
+  // Always by address, never by the session cookie: anyone can send a made-up cookie.
+  const ip = ipKey(req);
   if (req.method !== "GET" && req.method !== "HEAD") {
-    if (!env.WRITE_LIMITER) return null;
-    // Limit per account when signed in, so people sharing an IP don't block each other.
-    const session = cookieValue(req, COOKIE);
-    return { limiter: env.WRITE_LIMITER, key: session ? `s:${session.slice(0, 16)}` : `ip:${ip}` };
+    const limiter = path === "/api/share" ? (env.SHARE_LIMITER ?? env.WRITE_LIMITER) : env.WRITE_LIMITER;
+    return limiter ? { limiter, key: `ip:${ip}` } : null;
   }
   if (LOOKUP_PATHS.has(path) && env.LOOKUP_LIMITER) return { limiter: env.LOOKUP_LIMITER, key: `ip:${ip}` };
   return null;
@@ -67,6 +62,7 @@ type Handler = (req: Request, env: WorkerEnv, ctx: ExecutionContext) => Response
 
 /** path -> method -> handler ("*" matches any method). */
 const ROUTES: Record<string, Record<string, Handler>> = {
+  "/api/checks": { GET: (request, env, ctx) => checks({ request, waitUntil: (p) => ctx.waitUntil(p), tldrUpdated: () => tldrUpdated(env) }) },
   "/api/news": { GET: (request, _env, ctx) => news({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/streams": { GET: (request, _env, ctx) => streams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
   "/api/streams/live": { GET: (request, _env, ctx) => liveStreams({ request, waitUntil: (p) => ctx.waitUntil(p) }) },
@@ -82,6 +78,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/pages": { "*": (req, env) => handlePages(req, env) },
   "/api/raidguides": { "*": (req, env) => handleRaidGuides(req, env) },
   "/api/newstldr": { "*": (req, env) => handleNewsTldr(req, env) },
+  "/api/share": { "*": (req, env) => handleShare(req, env) },
   "/api/auth/config": { GET: (_req, env) => handleConfig(env) },
   "/api/auth/google": { POST: (req, env) => handleLogin(req, env) },
   "/api/auth/google/start": { GET: (req, env) => handleLoginStart(req, env) },
@@ -97,7 +94,8 @@ const json = (body: unknown, status: number, headers: Record<string, string> = {
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 
 export default {
-  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, rawEnv: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
+    const env = withUserDb(rawEnv);
     const { pathname } = new URL(request.url);
     if (pathname.startsWith("/api/")) {
       const rule = limitFor(request, pathname.replace(/\/+$/, ""), env);
@@ -106,23 +104,31 @@ export default {
       }
     }
     if (pathname.startsWith("/api/tldr/images")) return handleTldrImage(request, env);
-    if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return handleShare(request, env);
+    if (pathname.startsWith("/api/share/")) return handleShare(request, env);
     const route = ROUTES[pathname.replace(/\/+$/, "")];
     if (route) {
       const method = request.method === "HEAD" ? "GET" : request.method;
       const handler = route[method] ?? route["*"];
       if (!handler) return json({ error: "Method not allowed" }, 405, { allow: Object.keys(route).join(", ") });
-      return handler(request, env, ctx);
+      try {
+        return await handler(request, env, ctx);
+      } catch (err) {
+        // Most likely a used-up daily storage limit.
+        console.error(`${request.method} ${pathname} failed:`, err instanceof Error ? err.message : err);
+        return json({ error: "The server is busy. Please try again later." }, 503, { "cache-control": "no-store" });
+      }
     }
     if (pathname.startsWith("/api/")) return json({ error: "Not found" }, 404);
     // Shared raid group pages get link-preview tags (Discord etc.) filled in from the saved groups.
-    if (pathname.startsWith("/share/") && (request.method === "GET" || request.method === "HEAD")) return handleSharePage(request, env);
+    if (pathname.startsWith("/share/") && (request.method === "GET" || request.method === "HEAD")) return handleSharePage(request, env).catch(() => env.ASSETS.fetch(request));
     if (pathname === "/news/tldr" && (request.method === "GET" || request.method === "HEAD")) return handleNotePage(request, env);
     return env.ASSETS.fetch(request);
   },
 
   /** Cron trigger (wrangler.jsonc): checks a new official post for a Korean balance patch, then writes its TL;DR. */
-  async scheduled(_event: unknown, env: WorkerEnv): Promise<void> {
+  async scheduled(event: { scheduledTime?: number } | undefined, env: WorkerEnv): Promise<void> {
+    const at = new Date(event?.scheduledTime ?? Date.now());
+    if (env.DB && at.getUTCHours() === 0 && at.getUTCMinutes() < 30) await cleanUp(env.DB).catch((err) => console.error("Clean-up failed:", err));
     const items = parseNews(await fetchPage(NEWS_SOURCE));
     try {
       const checked = await updateGlobalBalance(env, items);

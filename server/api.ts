@@ -1,8 +1,9 @@
 /**
  * Request handlers for sign-in, session and user data, used by the Worker (server/worker.ts),
- * the Pages Functions in functions/api/ and the tests. Storage is a Cloudflare KV namespace bound as LAH_KV.
+ * the Pages Functions in functions/api/ and the tests. Storage is env.LAH_KV; the Worker keeps user data in D1 behind it (userDb.ts).
  */
 import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google.ts";
+import { underDailyLimit, type D1 } from "./userDb.ts";
 
 export interface KV {
   get(key: string): Promise<string | null>;
@@ -12,6 +13,8 @@ export interface KV {
 
 export interface Env {
   LAH_KV?: KV;
+  /** D1 database for user data and daily limits. */
+  DB?: D1;
   GOOGLE_CLIENT_ID?: string;
   /** Comma-separated Google account emails allowed to edit site-wide content (the TL;DR page). */
   ADMIN_EMAILS?: string;
@@ -80,8 +83,9 @@ export function configured(env: Env): env is ReadyEnv {
 
 const googleReady = (env: Env): env is ReadyEnv & { GOOGLE_CLIENT_ID: string } => !!env.LAH_KV && !!env.GOOGLE_CLIENT_ID;
 
-/** Store a new session and return headers that set its cookie (used by every sign-in provider). */
+/** Store a new session and return headers that set its cookie (used by every sign-in provider). Throws an AuthError over the daily limit. */
 export async function sessionHeaders(env: ReadyEnv, id: string, session: Session, req: Request): Promise<Headers> {
+  if (!(await underDailyLimit(env, "signin", session.user.sub))) throw new AuthError("Too many sign-ins today. Please try again tomorrow.");
   await env.LAH_KV.put(`session:${id}`, JSON.stringify(session), { expirationTtl: SESSION_TTL });
   await rememberSession(env, session.user.sub, id);
   const headers = new Headers({ "cache-control": "no-store" });
@@ -125,14 +129,14 @@ export async function getSession(req: Request, env: ReadyEnv): Promise<{ id: str
   }
 }
 
+const authConfig = (env: Env) => ({
+  enabled: configured(env),
+  googleClientId: googleReady(env) ? env.GOOGLE_CLIENT_ID : null,
+  discord: !!env.LAH_KV && hasDiscord(env),
+});
+
 /** GET /api/auth/config: tells the client whether sign-in is available. */
-export function handleConfig(env: Env): Response {
-  return json({
-    enabled: configured(env),
-    googleClientId: googleReady(env) ? env.GOOGLE_CLIENT_ID : null,
-    discord: !!env.LAH_KV && hasDiscord(env),
-  });
-}
+export const handleConfig = (env: Env): Response => json(authConfig(env));
 
 /**
  * GET /api/auth/google/start: sends the browser to Google's sign-in page (full-page redirect, no popup).
@@ -192,7 +196,13 @@ export async function handleLogin(req: Request, env: Env, deps: Deps = {}): Prom
 
   const id = deps.newId?.() ?? randomId();
   const session: Session = { user, created: deps.now?.() ?? Date.now() };
-  const headers = await sessionHeaders(env, id, session, req);
+  let headers: Headers;
+  try {
+    headers = await sessionHeaders(env, id, session, req);
+  } catch (e) {
+    if (e instanceof AuthError) return json({ error: e.message }, 429);
+    throw e;
+  }
   headers.set("content-type", "application/json; charset=utf-8");
   if (state !== undefined) headers.append("set-cookie", `${OAUTH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
   return new Response(JSON.stringify({ user: publicUser(user) }), { status: 200, headers });
@@ -246,11 +256,12 @@ export function isAdmin(env: Env, user: GoogleUser | undefined): boolean {
   return admins.includes(user.email.toLowerCase());
 }
 
-/** GET /api/auth/me */
+/** GET /api/auth/me: who is signed in, plus the sign-in config so a page load needs one request for both. */
 export async function handleMe(req: Request, env: Env): Promise<Response> {
-  if (!configured(env)) return json({ user: null });
+  const config = authConfig(env);
+  if (!configured(env)) return json({ user: null, config });
   const s = await getSession(req, env);
-  return json({ user: s ? { ...publicUser(s.session.user), admin: isAdmin(env, s.session.user) } : null });
+  return json({ config, user: s ? { ...publicUser(s.session.user), admin: isAdmin(env, s.session.user) } : null });
 }
 
 /** GET / PUT /api/data: the signed-in user's saved planner + builds. */
@@ -277,6 +288,8 @@ export async function handleData(req: Request, env: Env, deps: Deps = {}): Promi
     }
     const input = body.data;
     if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Expected { data: {...} }" }, 400);
+
+    if (!(await underDailyLimit(env, "save", s.session.user.sub, deps.now?.()))) return json({ error: "Too many saves today. Your changes stay in this browser and sync tomorrow." }, 429);
 
     const data: Record<string, unknown> = {};
     for (const f of SYNC_FIELDS) if (f in input) data[f] = (input as Record<string, unknown>)[f];

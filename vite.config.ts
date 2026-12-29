@@ -3,6 +3,7 @@ import { defineConfig, type Connect, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { KV } from "./server/api";
+import { sqliteD1 } from "./server/sqliteD1.ts";
 import worker from "./server/worker.ts";
 
 /** GOOGLE_CLIENT_ID from the environment, else from wrangler.jsonc "vars". */
@@ -47,8 +48,10 @@ function fileKV(path: string): KV {
 
 /** Runs the Worker's /api/* routes (news, feeds, roster, logs, sign-in, account data, friends) inside the Vite server. */
 function apiHandler(): Connect.NextHandleFunction {
+  mkdirSync(".wrangler", { recursive: true });
   const env = {
     LAH_KV: fileKV(".wrangler/vite-dev-kv.json"),
+    DB: sqliteD1(".wrangler/vite-dev.sqlite"),
     GOOGLE_CLIENT_ID: devClientId(),
     ADMIN_EMAILS: process.env.ADMIN_EMAILS ?? devVars().ADMIN_EMAILS,
     ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },

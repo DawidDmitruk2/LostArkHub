@@ -1,7 +1,7 @@
 /**
  * Red "new" dots for the News tab and its sections.
  *
- * Every page load (from any page) checks each news section once. A section has news when its newest item differs from
+ * Every page load (from any page) asks /api/checks once for the newest item of each section. A section has news when its newest item differs from
  * the one this browser last saw. The top News tab's dot clears when the user opens any News page; a section's dot
  * clears when that section is opened. The first check in a browser only records what's there (no dots).
  */
@@ -22,6 +22,8 @@ const TAB_SEEN_KEY = "lah.newsSeen";
 const NAV_SEEN_KEY = "lah.newsSeen.nav";
 
 type Keys = Partial<Record<NewsSection, string>>;
+/** What /api/checks returns; a section is missing when it couldn't be checked. */
+export type NewsChecks = Keys;
 
 /** Newest-item key per section, from this page load's check. */
 let latest: Keys = {};
@@ -57,35 +59,28 @@ export function loadOfficialNews(signal?: AbortSignal): Promise<NewsPayload> {
   });
 }
 
-const getJson = (path: string) => fetch(path, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
-
-const CHECKS: Record<NewsSection, () => Promise<string | undefined>> = {
-  "/news": () => loadOfficialNews().then((d) => d.items[0]?.url),
-  "/news/korea-live": () => getJson("/api/streams").then((d) => d.items?.[0]?.id),
-  "/news/tldr": () => getJson("/api/tldr").then((d) => d.updatedAt ?? undefined),
-  "/news/balance": () => getJson("/api/balance").then((d) => d.items?.[0]?.url),
-};
-
 let started = false;
 
 /** Runs the check once per page load. */
 function startCheck() {
   if (started || typeof window === "undefined") return;
   started = true;
-  for (const section of NEWS_SECTIONS) {
-    CHECKS[section]()
-      .then((key) => {
-        if (!key) return;
+  fetch("/api/checks")
+    .then((r) => (r.ok ? (r.json() as Promise<NewsChecks>) : Promise.reject(new Error(String(r.status)))))
+    .then((keys) => {
+      for (const section of NEWS_SECTIONS) {
+        const key = keys[section];
+        if (!key) continue;
         latest = { ...latest, [section]: key };
         // First time this browser sees the section: record it without a dot.
         for (const storeKey of [TAB_SEEN_KEY, NAV_SEEN_KEY]) {
           const seen = load<Keys>(storeKey, {});
           if (!seen[section]) save(storeKey, { ...seen, [section]: key });
         }
-        emit();
-      })
-      .catch(() => {});
-  }
+      }
+      emit();
+    })
+    .catch(() => {});
 }
 
 /** Marks what the user has now seen: opening News clears the top dot, opening a section clears its dot. */

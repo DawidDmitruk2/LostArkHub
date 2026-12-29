@@ -20,12 +20,10 @@ const env = (w: RateLimiter, l: RateLimiter): WorkerEnv => ({ ASSETS: { fetch: a
 const ctx = { waitUntil: () => undefined };
 
 describe("rate limiting", () => {
-  it("limits writes per session (or IP) and lookups per IP; plain reads are never limited", () => {
+  it("limits writes and lookups per IP, whatever cookie is sent; plain reads are never limited", () => {
     const e = env(fakeLimiter(1), fakeLimiter(1));
     const ip = { "cf-connecting-ip": "1.2.3.4" };
-    expect(limitFor(new Request("https://x/api/data", { method: "PUT", headers: { ...ip, cookie: `lah_session=${"a".repeat(64)}` } }), "/api/data", e)?.key).toBe(
-      `s:${"a".repeat(16)}`,
-    );
+    expect(limitFor(new Request("https://x/api/data", { method: "PUT", headers: { ...ip, cookie: `lah_session=${"a".repeat(64)}` } }), "/api/data", e)?.key).toBe("ip:1.2.3.4");
     expect(limitFor(new Request("https://x/api/friends", { method: "POST", headers: ip }), "/api/friends", e)?.key).toBe("ip:1.2.3.4");
     expect(limitFor(new Request("https://x/api/logs", { headers: ip }), "/api/logs", e)?.limiter).toBe(e.LOOKUP_LIMITER);
     expect(limitFor(new Request("https://x/api/tldr"), "/api/tldr", e)).toBeNull();

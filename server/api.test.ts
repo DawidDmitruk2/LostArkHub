@@ -116,7 +116,7 @@ describe("auth + data API", () => {
 
     const me = await handleMe(req("/api/auth/me", { cookie: `${COOKIE}=${SID}` }), e);
     expect((await me.json()).user.name).toBe("Mokoko Fan");
-    expect(await (await handleMe(req("/api/auth/me"), e)).json()).toEqual({ user: null });
+    expect(await (await handleMe(req("/api/auth/me"), e)).json()).toMatchObject({ user: null, config: { enabled: true } });
   });
 
   it("redirect sign-in: start sends the browser to Google and the callback checks state and nonce", async () => {
@@ -196,7 +196,7 @@ describe("auth + data API", () => {
     const res = await handleLogout(req("/api/auth/logout", { method: "POST", cookie: `${COOKIE}=${SID}` }), e);
     expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
     expect(e.LAH_KV.map.has(`session:${SID}`)).toBe(false);
-    expect(await (await handleMe(req("/api/auth/me", { cookie: `${COOKIE}=${SID}` }), e)).json()).toEqual({ user: null });
+    expect(await (await handleMe(req("/api/auth/me", { cookie: `${COOKIE}=${SID}` }), e)).json()).toMatchObject({ user: null, config: { enabled: true } });
   });
 
   it("delete account removes data, profile, friend code, friends and every session", async () => {

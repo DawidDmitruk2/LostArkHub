@@ -9,6 +9,7 @@
  * item level and role. Friend codes and where a player came from are dropped. Links expire after 180 days.
  */
 import { json, randomId, sameOrigin, type Env, type KV } from "./api.ts";
+import { ipKey, underDailyLimit } from "./userDb.ts";
 
 export const SHARE_ID = /^[0-9a-f]{12}$/;
 const TTL = 60 * 60 * 24 * 180;
@@ -128,11 +129,14 @@ export async function handleShare(req: Request, env: Env, deps: { newId?: () => 
     }
     const clean = cleanShare(body);
     if (!clean) return json({ error: "Nothing to share" }, 400);
-    // The picture is optional: a share still works (with a text preview) if it's missing or not a valid PNG.
-    const image = pngFromDataUrl((body as { image?: unknown }).image);
+    const now = deps.now?.();
+    if (!(await underDailyLimit(env, "share", ipKey(req), now))) return json({ error: "You've shared a lot of groups today. Please try again tomorrow." }, 429);
+    // The picture is optional: a share still works (with a text preview) if it's missing, not a valid PNG or can't be saved.
+    let image = pngFromDataUrl((body as { image?: unknown }).image);
+    if (image && !(await underDailyLimit(env, "sharePicture", "all", now))) image = null;
     const newId = (deps.newId ?? randomId)().slice(0, 12);
+    if (image) await kv.put(`shareimg:${newId}`, image, { expirationTtl: TTL }).catch(() => (image = null));
     const payload: SharePayload = { ...clean, createdAt: new Date(deps.now?.() ?? Date.now()).toISOString(), ...(image ? { image: true } : {}) };
-    if (image) await kv.put(`shareimg:${newId}`, image, { expirationTtl: TTL });
     await kv.put(`share:${newId}`, JSON.stringify(payload), { expirationTtl: TTL });
     return json({ id: newId }, 201);
   }
