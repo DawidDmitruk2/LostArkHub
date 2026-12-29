@@ -231,7 +231,6 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
                   <li key={d.icon} className={`p2item ${inMode.has(d.icon) ? "" : "p2off"}`}>
                     <ItemIcon icon={d.icon} />
                     {d.name}
-                    {!inMode.has(d.icon) && <small>Party only</small>}
                   </li>
                 ))}
               </ul>
