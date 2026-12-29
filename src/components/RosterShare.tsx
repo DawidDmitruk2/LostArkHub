@@ -181,7 +181,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
                       </a>
                     ) : part.power ? (
                       <span key={k} className={`cp cp--${part.power}`}>
-                        <CombatPowerIcon size={15} support={part.power === "support"} />
+                        <CombatPowerIcon size={12} support={part.power === "support"} />
                         {part.text}
                       </span>
                     ) : (

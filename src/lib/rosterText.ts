@@ -148,7 +148,7 @@ export function parseRoster(text: string, chars: Chars, bible: string): RosterLi
       const m = POWER.exec(s);
       if (!m) return void (s && parts.push({ text: s }));
       if (m.index) parts.push({ text: s.slice(0, m.index) });
-      parts.push({ text: m[2] ?? "", power: m[1].toLowerCase() as Role });
+      parts.push({ text: whole(m[2] ?? ""), power: m[1].toLowerCase() as Role });
       plain(s.slice(m.index + m[0].length));
     };
     for (const m of line.matchAll(LINK)) {
@@ -211,7 +211,7 @@ function withPower(rest: string, power: Power | null): string {
 /** Combat power of a planner character, for the role typed on the line or else the one they play. */
 export function powerOf(c: Chars[number], role?: Role): Power | undefined {
   const cp = combatPowerFor(role ? { ...c, role } : c);
-  return cp && cp.score > 0 ? { role: cp.support ? "support" : "dps", value: String(Math.round(cp.score * 100) / 100) } : undefined;
+  return cp && cp.score >= 1 ? { role: cp.support ? "support" : "dps", value: String(Math.floor(cp.score)) } : undefined;
 }
 
 /** What someone typed as a number: "4,512.3" and "4512,3" are both 4512.3. Null when it isn't one. */
@@ -221,6 +221,12 @@ export function readNumber(typed: string): number | null {
 }
 
 export const characterLine = (c: Chars[number]) => c.name + withPower(withLevel("", c.ilvl ? Math.floor(c.ilvl) : null), powerOf(c) ?? null);
+
+/** Combat power is shown without decimals. */
+function whole(typed: string): string {
+  const n = readNumber(typed);
+  return n && n >= 1 ? String(Math.floor(n)) : typed;
+}
 
 /** Changes what follows the name on every line of these characters. */
 const eachCharacter = (text: string, chars: Chars, change: (rest: string, c: Chars[number]) => string) =>

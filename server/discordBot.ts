@@ -85,7 +85,7 @@ const COMMANDS = [
 /** Change this when COMMANDS changes. */
 const COMMANDS_VERSION = 5;
 /** The bot's emojis: one per class, and the combat power icons (red for DPS, green for supports). */
-const ICONS = [...CLASSES.map((c) => c.name), "dps", "support"];
+const ICONS = [...CLASSES.map((c) => c.name), "cpdps", "cpsupport"];
 /** Uploads per run: the free plan allows 50 outside requests per run. */
 const ICONS_PER_RUN = 20;
 
@@ -173,8 +173,12 @@ export function rosterMessage(data: Record<string, unknown>, emojis: Record<stri
   if (text === null) return null;
   const planner = plannerOf(data);
   const small: Record<string, string> = { dps: "⚔️ ", support: "🛡️ " };
+  // These pictures are mostly empty, to look smaller than a class icon and keep their distance: no space after them.
+  const power = (c: string) => (emojis[`cp${c}`] ? `<:cp${c}:${emojis[`cp${c}`]}>` : small[c]);
   const show = (big: boolean) =>
-    discordText(text, planner?.characters ?? [], planner ? rosterUrl(planner) : "https://lostark.bible", (c) => (emojis[c] && (big || !small[c]) ? `<:${emojiName(c)}:${emojis[c]}> ` : (small[c] ?? "")));
+    discordText(text, planner?.characters ?? [], planner ? rosterUrl(planner) : "https://lostark.bible", (c) =>
+      small[c] ? (big ? power(c) : small[c]) : emojis[c] ? `<:${emojiName(c)}:${emojis[c]}> ` : "",
+    );
   // Icons take up part of the 2,000 characters a message can have. In a long roster, combat power gets a normal emoji: those are short.
   const lines = (show(true).length > MAX_MESSAGE ? show(false) : show(true)).split("\n");
   let cut = false;

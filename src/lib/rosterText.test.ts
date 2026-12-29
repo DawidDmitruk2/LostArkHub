@@ -63,20 +63,20 @@ describe("roster text", () => {
   ];
 
   it("shows combat power in the colour of the role", () => {
-    expect(characterLine(strong[0])).toBe("Lights - 1780 :dps: 4512.35");
+    expect(characterLine(strong[0])).toBe("Lights - 1780 :dps: 4512");
     expect(characterLine(strong[1])).toBe("Pala - 1700 :support: 950");
-    expect(parseRoster("Lights - 1780 :dps: 4500 (main)", strong, "")[0].parts).toEqual([{ text: "Lights - 1780 " }, { text: "4500", power: "dps" }, { text: " (main)" }]);
+    expect(parseRoster("Lights - 1780 :dps: 4,500.75 (main)", strong, "")[0].parts).toEqual([{ text: "Lights - 1780 " }, { text: "4500", power: "dps" }, { text: " (main)" }]);
     expect(discordText("Pala :support: 7", strong, "", (n) => `<${n}> `)).toBe("<Paladin> Pala <support> 7");
   });
 
   it("keeps combat power up to date without mixing it up with the item level", () => {
     expect(updateLevels("Lights :dps: 4000\nLights - 1700 :dps: 9999\nPala - 1700 :dps: 5 (alt)\nPala :support:\nPal :dps: 1", strong)).toBe(
-      "Lights :dps: 4512.35\nLights - 1780 :dps: 9999\nPala - 1700 :dps: 2000 (alt)\nPala :support: 950\nPal :dps: 1",
+      "Lights :dps: 4512\nLights - 1780 :dps: 9999\nPala - 1700 :dps: 2000 (alt)\nPala :support: 950\nPal :dps: 1",
     );
     const synced = setLevels("Lights :dps: 9999\nLights (main)\nPala - 1\nPal - 1 :dps: 1", strong);
-    expect(synced).toBe("Lights - 1780 :dps: 4512.35\nLights - 1780 :dps: 4512.35 (main)\nPala - 1700 :support: 950\nPal - 1 :dps: 1");
+    expect(synced).toBe("Lights - 1780 :dps: 4512\nLights - 1780 :dps: 4512 (main)\nPala - 1700 :support: 950\nPal - 1 :dps: 1");
     expect(setLevels(synced, strong)).toBe(synced);
-    expect(addPower("Lights - 1700 (x)\nPala :dps: 1", strong)).toBe("Lights - 1700 :dps: 4512.35 (x)\nPala :dps: 1");
+    expect(addPower("Lights - 1700 (x)\nPala :dps: 1", strong)).toBe("Lights - 1700 :dps: 4512 (x)\nPala :dps: 1");
   });
 
   it("reads numbers of any size", () => {

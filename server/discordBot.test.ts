@@ -49,7 +49,7 @@ beforeEach(async () => {
     if (path.endsWith("/webhooks")) return m === "GET" ? ok([{ id: "1", application_id: "other", token: "x" }]) : ok({ id: "h", token: "ht" });
     return m === "POST" ? ok({ id: `msg${++n}`, content: calls.at(-1)!.body.content }) : ok();
   };
-  await kv.put("bot:setup", JSON.stringify({ commands: 5, emojis: Object.fromEntries([...CLASSES.map((c) => c.name), "dps", "support"].map((n) => [n, "9"])) }));
+  await kv.put("bot:setup", JSON.stringify({ commands: 5, emojis: Object.fromEntries([...CLASSES.map((c) => c.name), "cpdps", "cpsupport"].map((n) => [n, "9"])) }));
   await kv.put("data:discord:5", JSON.stringify({ data: { planner: planner(1770), notepad: "keep" }, updatedAt: "" }));
 });
 
@@ -266,7 +266,7 @@ describe("/addcharacter and /sync", () => {
     const done = await submit(ids[1], { name: "Pal", ilvl: "1710", power: "7", role: "support", section: "keep" });
     expect(done).toMatchObject({ type: 7, data: { flags: 64 | 32768 } });
     expect(done.data.components[0].content).toContain("Saved **Pal**.");
-    expect(calls.at(-1)!.body.content).toContain("<:bard:9> Pal - 1710 <:support:9> 7");
+    expect(calls.at(-1)!.body.content).toContain("<:bard:9> Pal - 1710 <:cpsupport:9>7");
     await submit(ids[0], { name: "Lights", ilvl: "1775", power: "4,512.3", section: "1" });
     expect(await text()).toBe("-----MAIN-----\n-----Bench-----\n:bard: Pal - 1710 :support: 7\nLights - 1775 :dps: 4512.3 (main)");
     // The list is older than the text: found by name.
@@ -290,8 +290,8 @@ describe("/addcharacter and /sync", () => {
     (deps as any).lookup = async () => ok({ region: "CE", name: "Lights", members: [{ name: "Lights", className: "Breaker", ilvl: 1770, combatPower: { score: 4500.5 } }] });
     await save("Lights - 1770\nPal - 1600");
     await send({ type: 2, data: { name: "sync" } });
-    expect(calls.at(-1)!.body.content).toBe("Updated:\nLights: combat power ? → 4500.5");
-    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("Lights - 1770 :dps: 4500.5\nPal - 1600");
+    expect(calls.at(-1)!.body.content).toBe("Updated:\nLights: combat power ? → 4500");
+    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("Lights - 1770 :dps: 4500\nPal - 1600");
   });
 
   it("/sync says it needs an account", async () => {
@@ -385,7 +385,7 @@ describe("bot set-up", () => {
   });
 
   it("has a picture for every class", () => {
-    for (const role of ["dps", "support"]) expect(existsSync(`public/classes/emoji/${role}.png`)).toBe(true);
+    for (const role of ["cpdps", "cpsupport"]) expect(existsSync(`public/classes/emoji/${role}.png`)).toBe(true);
     for (const c of CLASSES) {
       expect(existsSync(`public/classes/emoji/${emojiName(c.name)}.png`), c.name).toBe(true);
       expect(emojiName(c.name)).toMatch(/^\w{2,32}$/);
@@ -395,10 +395,10 @@ describe("bot set-up", () => {
   it("uses short combat power icons when a roster gets too long", () => {
     const text = Array.from({ length: 24 }, (_, i) => `:guardianknight: Character${i} - 1700 :dps: 4500`).join("\n");
     const id = "1234567890123456789";
-    const out = rosterMessage({ rosterCard: { text } }, { "Guardian Knight": id, dps: id })!;
+    const out = rosterMessage({ rosterCard: { text } }, { "Guardian Knight": id, cpdps: id })!;
     expect(out).toContain("⚔️ 4500");
     expect(out.endsWith("…")).toBe(false);
-    expect(rosterMessage({ rosterCard: { text: "a :dps: 5" } }, { dps: id })).toBe(`a <:dps:${id}> 5`);
+    expect(rosterMessage({ rosterCard: { text: "a :dps: 5" } }, { cpdps: id })).toBe(`a <:cpdps:${id}>5`);
   });
 
   it("keeps long rosters within Discord's limit", () => {
