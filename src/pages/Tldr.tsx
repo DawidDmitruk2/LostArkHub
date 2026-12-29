@@ -1,3 +1,4 @@
+import { CloseIcon } from "../components/CloseIcon";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, useAuth } from "../lib/auth";
@@ -204,7 +205,7 @@ function Lightbox({ images, index, onIndex, onClose }: { images: NoteImage[]; in
     <div className="lightbox" role="dialog" aria-modal="true" aria-label={`Image ${index + 1} of ${count}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <img src={imageUrl(images[index].id)} alt={`Image ${index + 1} of ${count}`} />
       <button className="lightbox__close" onClick={onClose} aria-label="Close" autoFocus>
-        ×
+        <CloseIcon />
       </button>
       {count > 1 && (
         <>
@@ -530,7 +531,7 @@ function NoteEditor(props: { note: Note; onSave: (n: Note) => void; onCancel: ()
                   aria-label={`Remove image ${i + 1}`}
                   title="Remove image"
                 >
-                  ×
+                  <CloseIcon />
                 </button>
               </div>
             )}

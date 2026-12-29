@@ -1,3 +1,4 @@
+import { CloseIcon } from "../components/CloseIcon";
 import { useState, type MouseEvent, type ReactNode, type SubmitEvent } from "react";
 import { Category, LinkRow } from "../components/Category";
 import { EntryEditor, EntryTools, toLines, type EntryField, type EntryValues } from "../components/EntryEditor";
@@ -98,7 +99,7 @@ function MyBuilds() {
               </a>
               <span className="muted small">{b.className}</span>
               <button className="iconbtn" onClick={() => setMine((m) => m.filter((x) => x.id !== b.id))} aria-label={`Remove ${b.name}`}>
-                ×
+                <CloseIcon />
               </button>
             </li>
           ))}

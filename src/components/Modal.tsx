@@ -1,3 +1,4 @@
+import { CloseIcon } from "./CloseIcon";
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -33,7 +34,7 @@ export function Modal(props: {
             <h3>{props.title}</h3>
           </div>
           <button className="iconbtn" onClick={onClose} aria-label="Close" autoFocus>
-            ×
+            <CloseIcon />
           </button>
         </header>
         {props.children}

@@ -172,11 +172,12 @@ main > .page:not(.page--home, .page--narrow) { width: 100%; max-width: 1120px; m
 .btn--ghost:hover { background: var(--surface-2); color: var(--text); }
 .btn--danger:hover { color: var(--red); border-color: rgb(255 112 112 / 0.4); }
 .iconbtn {
-  display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none;
+  display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; flex: none;
   background: transparent; border: 0; border-radius: 8px; color: var(--muted);
   font-size: 1.2rem; line-height: 1; cursor: pointer;
 }
 .iconbtn:hover { background: var(--surface-3); color: var(--red); }
+.closeicon { display: block; width: 0.55em; height: 0.55em; flex: none; }
 
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field--grow { flex: 1 1 200px; }
@@ -1167,7 +1168,7 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 }
 .lightbox img { max-width: 100%; max-height: calc(100vh - 96px); border-radius: 12px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.6); object-fit: contain; }
 .lightbox__close, .lightbox__nav {
-  position: absolute; display: grid; place-items: center; cursor: pointer; color: #fff;
+  position: absolute; display: grid; place-items: center; padding: 0; cursor: pointer; color: #fff;
   background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.18); border-radius: 50%; transition: background 0.15s;
 }
 .lightbox__close:hover, .lightbox__nav:hover { background: rgb(255 255 255 / 0.18); }

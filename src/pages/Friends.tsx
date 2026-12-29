@@ -1,3 +1,4 @@
+import { CloseIcon } from "../components/CloseIcon";
 import { SignInNote } from "../components/SignInNote";
 import { useState, type SubmitEvent } from "react";
 import { useAuth } from "../lib/auth";
@@ -70,7 +71,7 @@ function FriendCard({ friend, onRemove, onRename }: { friend: Friend; onRemove: 
           {totalLeft} left
         </span>
         <button className="iconbtn" onClick={onRemove} aria-label={`Remove ${friend.displayName}`} title="Remove friend">
-          ×
+          <CloseIcon />
         </button>
       </header>
       {chars.length === 0 ? (

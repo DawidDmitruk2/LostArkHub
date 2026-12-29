@@ -1,3 +1,4 @@
+import { CloseIcon } from "../components/CloseIcon";
 import { useEffect, useRef, useState, type SubmitEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ClassIcon } from "../components/ClassIcon";
 import { Modal } from "../components/Modal";
@@ -226,7 +227,7 @@ function Slot(props: {
       </div>
       {canSwitchRole(m.className) && <RoleToggle role={memberIsSupport(m) ? "support" : "dps"} name={m.name} onChange={props.onRole} />}
       <button className="iconbtn slot__remove" onClick={props.onRemove} aria-label={`Remove ${m.name}`} title="Remove from group">
-        ×
+        <CloseIcon />
       </button>
     </li>
   );
@@ -294,7 +295,7 @@ function GroupCard(props: {
           {CopyIcon}
         </button>
         <button className="iconbtn" onClick={onDelete} aria-label="Delete group" title="Delete group">
-          ×
+          <CloseIcon />
         </button>
         <p className="groupcard__raid muted small">
           {raid?.name} · {mode?.label} · {mode?.ilvl}

@@ -1,3 +1,4 @@
+import { CloseIcon } from "./CloseIcon";
 import { useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from "react";
 import type { GuideText } from "../lib/raidGuideText";
 
@@ -33,7 +34,7 @@ function Lines(props: { label: string; lines: string[]; onChange: (l: string[]) 
             onChange={(e) => props.onChange(props.lines.map((l, j) => (j === i ? e.target.value : l)))}
           />
           <button type="button" className="iconbtn" onClick={() => props.onChange(props.lines.filter((_, j) => j !== i))} aria-label="Remove line" title="Remove line">
-            ×
+            <CloseIcon />
           </button>
         </div>
       ))}
@@ -123,7 +124,7 @@ export function GuideEditor(props: {
                     ↓
                   </button>
                   <button type="button" className="iconbtn" onClick={() => setGate(gi, (x) => ({ ...x, hard: x.hard.filter((_, j) => j !== mi) }))} aria-label="Remove mechanic" title="Remove mechanic">
-                    ×
+                    <CloseIcon />
                   </button>
                 </div>
                 <AutoText

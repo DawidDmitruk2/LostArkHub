@@ -1,3 +1,4 @@
+import { CloseIcon } from "../components/CloseIcon";
 import { useCallback, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { Category, LinkRow } from "../components/Category";
 import type { CategoryIconName } from "../components/CategoryIcon";
@@ -330,7 +331,7 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
                         aria-label={`Delete ${l.title}`}
                         title="Delete"
                       >
-                        ×
+                        <CloseIcon />
                       </button>
                     )}
                   </div>

@@ -51,6 +51,9 @@ describe("planner", () => {
     let s = withChar();
     s = toggleGate(s, "c1", "serca", 1);
     expect(s.done[progressKey("c1", "serca")]).toEqual([0, 1]);
+    // G1 with G2 also cleared: only G2 unticks. Clicking G1 again then unticks G1.
+    s = toggleGate(s, "c1", "serca", 0);
+    expect(s.done[progressKey("c1", "serca")]).toEqual([0]);
     s = toggleGate(s, "c1", "serca", 0);
     expect(s.done[progressKey("c1", "serca")]).toEqual([]);
     s = toggleGate(s, "c1", "serca", 0);

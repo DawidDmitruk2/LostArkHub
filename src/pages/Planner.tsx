@@ -1,3 +1,4 @@
+import { CloseIcon } from "../components/CloseIcon";
 import { DiscordConnect } from "../components/DiscordConnect";
 import { RosterShare } from "../components/RosterShare";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type SubmitEvent, type ReactNode } from "react";
@@ -105,7 +106,7 @@ function Row(props: {
           {props.metaExtra && <span className="activity__gold">{props.metaExtra}</span>}
         </div>
         <button className="iconbtn activity__remove" onClick={props.onRemove} aria-label={`Remove ${props.label}`} title="Remove">
-          ×
+          <CloseIcon />
         </button>
         {props.aside}
       </div>
@@ -206,7 +207,7 @@ function RaidPicker(props: { char: Character; slot: RaidSlot; onPick: (slot: Rai
                   <h3>Choose raid &amp; difficulty</h3>
                 </div>
                 <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Close" autoFocus>
-                  ×
+                  <CloseIcon />
                 </button>
               </header>
               <RaidList
@@ -260,7 +261,7 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
           Custom
         </button>
         <button className="iconbtn minitabs__close" onClick={close} aria-label="Cancel">
-          ×
+          <CloseIcon />
         </button>
       </div>
       {open === "raid" ? (
@@ -385,7 +386,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           title="Remove character"
           onClick={() => setState((s) => removeCharacter(s, char.id))}
         >
-          ×
+          <CloseIcon />
         </button>
       </header>
 
