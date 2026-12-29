@@ -7,6 +7,8 @@
  *                 webhook of the bot, so it shows your name and picture; without Manage Webhooks the bot posts it itself.
  *                 Used again in the same channel, it updates the message where it is.
  *   /editroster   opens the text to edit; saving changes the site and every posted roster
+ *   /addcharacter pick a class (from a menu with icons, or typed with suggestions), then name and item level
+ *   /sync         reads item levels again, like opening the planner does; needs an account
  *
  * Without an account, /roster opens a text box to fill in. That text is kept like account data, for "guest:<discord id>",
  * and moves to the account once there is one. Saving an empty text removes the posted rosters (and a guest's text).
@@ -19,7 +21,9 @@
  */
 import { CLASSES } from "../src/data/classes.ts";
 import { loadPlanner, type PlannerState } from "../src/lib/planner.ts";
-import { BOT_PERMISSIONS, MAX_TEXT, defaultRoster, discordText, emojiName, loadRosterCard, rosterUrl, updateLevels } from "../src/lib/rosterText.ts";
+import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, defaultRoster, discordText, emojiName, findClasses, loadRosterCard, rosterUrl, sectionsOf, updateLevels } from "../src/lib/rosterText.ts";
+import { onRequestGet as rosterLookup } from "../functions/api/roster.ts";
+import { refreshFromRosters } from "../src/lib/rosterSync.ts";
 import { configured, getSession, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
 import { underDailyLimit } from "./userDb.ts";
 
@@ -36,6 +40,8 @@ interface Ctx {
 }
 interface Deps {
   fetch?: typeof fetch;
+  /** Stands in for /api/roster in tests. */
+  lookup?: typeof fetch;
 }
 
 const API = "https://discord.com/api/v10";
@@ -63,11 +69,20 @@ const EDIT_MENU = "Edit roster";
 const COMMANDS = [
   { name: "roster", type: 1, description: "Post your Lost Ark roster here. It stays up to date.", contexts: [0], integration_types: [0] },
   { name: "editroster", type: 1, description: "Edit your Lost Ark roster", contexts: [0], integration_types: [0] },
+  {
+    name: "addcharacter",
+    type: 1,
+    description: "Add a character to your roster",
+    contexts: [0],
+    integration_types: [0],
+    options: [{ name: "class", type: 3, description: "Start typing a class, or leave it out to pick from a menu", required: false, autocomplete: true }],
+  },
+  { name: "sync", type: 1, description: "Update your item levels now (needs a Lost Ark Hub account)", contexts: [0], integration_types: [0] },
   // In the right-click menu of a message.
   { name: EDIT_MENU, type: 3, contexts: [0], integration_types: [0] },
 ];
 /** Change this when COMMANDS changes. */
-const COMMANDS_VERSION = 2;
+const COMMANDS_VERSION = 3;
 /** Uploads per run: the free plan allows 50 outside requests per run. */
 const ICONS_PER_RUN = 20;
 
@@ -140,6 +155,8 @@ const MAX_POSTS = 10;
 const MAX_MESSAGE = 2000;
 
 const plannerOf = (data: Record<string, unknown>): PlannerState | null => loadPlanner(data.planner);
+
+const hasCharacters = (data: Record<string, unknown>) => !!plannerOf(data)?.characters.length;
 
 /** The roster text as last edited, with item levels that went up since; null when there is nothing to show yet. */
 function rosterText(data: Record<string, unknown>): string | null {
@@ -222,7 +239,7 @@ interface Interaction {
   member?: { user: DiscordUser; nick?: string | null; avatar?: string | null };
   user?: DiscordUser;
   message?: { id: string; channel_id: string; flags?: number };
-  data?: { name?: string; target_id?: string; custom_id?: string; components?: { component?: { value?: string } }[] };
+  data?: { name?: string; target_id?: string; custom_id?: string; values?: string[]; options?: { name: string; value?: string; focused?: boolean }[]; components?: { component?: { custom_id?: string; value?: string; values?: string[] } }[] };
 }
 interface DiscordUser {
   id: string;
@@ -267,6 +284,69 @@ const editor = (text: string, then: "save" | "post", planner: boolean) =>
     ],
   });
 
+/** Every class with its icon. A menu holds 25 at most, so there are two. */
+function classMenus(emojis: Record<string, string>): Response {
+  const names = findClasses("");
+  const half = Math.ceil(names.length / 2);
+  const menu = (part: string[], n: number) => ({
+    type: 1,
+    components: [
+      {
+        type: 3,
+        custom_id: `add${n}`,
+        placeholder: `${part[0]} to ${part.at(-1)}`,
+        options: part.map((name) => ({ label: name, value: name, ...(emojis[name] ? { emoji: { id: emojis[name], name: emojiName(name) } } : {}) })),
+      },
+    ],
+  });
+  return reply(4, { content: "Pick a class", flags: 64, components: [menu(names.slice(0, half), 1), menu(names.slice(half), 2)] });
+}
+
+/** Name, item level and, when the roster has several, the section to add it to. */
+function characterBox(className: string, text: string): Response {
+  const sections = sectionsOf(text).slice(0, 25);
+  return reply(9, {
+    custom_id: `add:${className}`,
+    title: `Add a ${className}`,
+    components: [
+      { type: 18, label: "Name", component: { type: 4, custom_id: "name", style: 1, max_length: 24, required: true } },
+      { type: 18, label: "Item level", component: { type: 4, custom_id: "ilvl", style: 1, max_length: 7, required: false, placeholder: "1710" } },
+      ...(sections.length > 1
+        ? [{ type: 18, label: "Section", component: { type: 3, custom_id: "section", options: sections.map((s, n) => ({ label: s.title.slice(0, 100), value: String(n), default: n === sections.length - 1 })) } }]
+        : []),
+    ],
+  });
+}
+
+/** Reads item levels from lostark.bible like the planner does when it opens, saves them and says what changed. */
+async function syncLevels(env: ReadyBot, sub: string, saved: Saved, origin: string, deps: Deps): Promise<string> {
+  const changes: ((s: PlannerState) => PlannerState)[] = [];
+  const lookup = deps.lookup ?? (((path: string) => rosterLookup({ request: new Request(origin + path) })) as unknown as typeof fetch);
+  await refreshFromRosters(plannerOf(saved.data)!, (fn) => void changes.push(fn), lookup);
+  if (!changes.length) return "Couldn't find your characters on lostark.bible right now. Please try again later.";
+  // The lookups take a moment: use what's saved now, not what was saved before them.
+  const now = (await read<Saved>(env, `data:${sub}`)) ?? saved;
+  const before = plannerOf(now.data);
+  if (!before) return "Your planner is empty.";
+  const planner = changes.reduce((s, fn) => fn(s), before);
+  const level = (n?: number) => Math.floor(n ?? 0);
+  const changed = planner.characters.flatMap((c) => {
+    const old = before.characters.find((b) => b.id === c.id)?.ilvl;
+    return level(old) === level(c.ilvl) ? [] : [`${c.name}: ${old ? level(old) : "?"} → ${level(c.ilvl)}`];
+  });
+  const data = { ...now.data, planner };
+  if (changed.length) await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
+  await updatePosts(env, sub, data, deps);
+  return changed.length ? `Updated:\n${changed.join("\n")}`.slice(0, MAX_MESSAGE) : "Everything is up to date.";
+}
+
+/** A link that connects this Discord user to the account they sign in to. */
+async function connectUrl(env: ReadyBot, user: DiscordUser, origin: string): Promise<string> {
+  const code = randomId().slice(0, 24);
+  await env.LAH_KV.put(`dcode:${code}`, JSON.stringify({ id: user.id, name: user.global_name || user.username }), { expirationTtl: 900 });
+  return `${origin}/planner?discord=${code}`;
+}
+
 export async function handleInteraction(req: Request, env: BotEnv, ctx: Ctx, deps: Deps = {}): Promise<Response> {
   if (!botReady(env) || !env.DISCORD_PUBLIC_KEY) return json({ error: "The bot isn't set up on this server" }, 503);
   const body = await req.text();
@@ -288,11 +368,17 @@ export async function handleInteraction(req: Request, env: BotEnv, ctx: Ctx, dep
 
 async function answer(i: Interaction, user: DiscordUser, origin: string, env: ReadyBot, ctx: Ctx, deps: Deps): Promise<Response> {
   const again = i.type === 3 && i.data?.custom_id === "again";
-  if (i.type === 3 && !again && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
+  /** The class menus of /addcharacter ("add"), and the box they open ("add:<class>"). */
+  const adding = /^add(:|\d|$)/.test(i.data?.custom_id ?? "");
+  if (i.type === 3 && !again && !adding && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
+
+  if (i.type === 4) return reply(8, { choices: findClasses(String(i.data?.options?.find((o) => o.focused)?.value ?? "")).slice(0, 25).map((name) => ({ name, value: name })) });
 
   const { sub, saved } = await whose(env, user);
   const text = rosterText(saved.data);
-  const hasPlanner = !!plannerOf(saved.data)?.characters.length;
+  if (i.data?.name === "sync") return startSync();
+  if (i.data?.name === "addcharacter" || adding) return addCharacter();
+  const hasPlanner = hasCharacters(saved.data);
   if (i.type === 2 && i.data?.name === EDIT_MENU && !(await postsOf(env, sub)).some((p) => p.message === i.data?.target_id)) return whisper("This isn't your roster. Post your own with /roster.");
   if (i.type === 2 && text === null) return editor(EXAMPLE, "post", false);
   if ((i.type === 3 && !again) || (i.type === 2 && i.data?.name !== "roster")) return editor(text ?? EXAMPLE, "save", hasPlanner);
@@ -327,6 +413,49 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
   return startPost(saved.data);
 
+  async function addCharacter(): Promise<Response> {
+    if (i.type !== 5) {
+      const typed = i.data?.values?.[0] ?? i.data?.options?.find((o) => o.name === "class")?.value;
+      const className = typed && CLASSES.find((c) => emojiName(c.name) === emojiName(typed))?.name;
+      return className ? characterBox(className, text ?? "") : classMenus((await readSetup(env)).emojis);
+    }
+    const field = (id: string) => i.data?.components?.find((c) => c.component?.custom_id === id)?.component;
+    const className = i.data!.custom_id!.slice(4);
+    const name = field("name")?.value?.trim() ?? "";
+    const level = field("ilvl")?.value?.trim().replace(",", ".") ?? "";
+    if (!CLASSES.some((c) => c.name === className) || !name) return whisper("Something went wrong. Please try again.");
+    if (level && !/^\d{3,4}(\.\d+)?$/.test(level)) return whisper(`"${level}" isn't an item level. Use a number like 1710.`);
+    const known = plannerOf(saved.data)?.characters.find((c) => c.name.toLowerCase() === name.toLowerCase())?.ilvl;
+    const section = field("section")?.values?.[0];
+    const next = addToRoster(text ?? "", { name, className, ilvl: level ? Number(level) : known }, section === undefined ? undefined : Number(section));
+    if (next.length > MAX_TEXT) return whisper("Your roster is full: a Discord message can't be longer.");
+    if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
+    const data = { ...saved.data, rosterCard: { text: next, editedAt: Date.now() } };
+    await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
+    const posted = (await postsOf(env, sub)).length > 0;
+    ctx.waitUntil(updatePosts(env, sub, data, deps));
+    const done = { content: `Saved **${name}**.${posted ? "" : " Type /roster to post your roster."}`, allowed_mentions: { parse: [] } };
+    return i.message ? reply(7, { ...done, components: [] }) : reply(4, { ...done, flags: 64 });
+  }
+
+  async function startSync(): Promise<Response> {
+    if (sub.startsWith("guest:")) {
+      const url = await connectUrl(env, user, origin);
+      return reply(4, { content: "/sync needs a Lost Ark Hub account: it reads the characters in your planner there. Sign in, add them, then try again.", flags: 64, components: [{ type: 1, components: [linkButton("Open the planner", url)] }] });
+    }
+    if (!hasCharacters(saved.data)) return reply(4, { content: "Your planner is empty. Add your characters there, then try again.", flags: 64, components: [{ type: 1, components: [linkButton("Open the planner", `${origin}/planner`)] }] });
+    if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
+    ctx.waitUntil(
+      syncLevels(env, sub, saved, origin, deps)
+        .catch((err) => {
+          console.error("Bot sync:", err instanceof Error ? err.message : err);
+          return "Something went wrong. Please try again.";
+        })
+        .then((content) => answerLater(env, i, { content, allowed_mentions: { parse: [] } }, deps)),
+    );
+    return reply(5, { flags: 64 });
+  }
+
   function startPost(data: Record<string, unknown>): Response {
     if (!i.channel_id) return whisper("Something went wrong. Please try again.");
     if (!can(i, VIEW_CHANNEL)) return whisper("I can't see this channel, so I couldn't keep your roster up to date. Ask a server admin to give me View Channel here.");
@@ -346,19 +475,34 @@ async function whose(env: ReadyBot, user: DiscordUser): Promise<{ sub: string; s
   const account = (await env.LAH_KV.get(`dlink:${user.id}`)) ?? `discord:${user.id}`;
   const guest = `guest:${user.id}`;
   const saved = await read<Saved>(env, `data:${account}`);
+  if (!saved?.data) return { sub: guest, saved: (await read<Saved>(env, `data:${guest}`)) ?? { data: {}, updatedAt: "" } };
+  return { sub: account, saved: await takeOverGuest(env, account, user.id, saved) };
+}
+
+/** Moves what someone wrote in Discord before they had an account to that account. The newest roster text wins. */
+async function takeOverGuest(env: ReadyEnv, account: string, discordId: string, saved: Saved): Promise<Saved> {
+  const guest = `guest:${discordId}`;
   const text = await read<Saved>(env, `data:${guest}`);
-  if (!saved?.data) return { sub: guest, saved: text ?? { data: {}, updatedAt: "" } };
-  if (text) {
-    // They have an account now: it takes over the text, unless it has its own, and the posts.
-    if (!saved.data.rosterCard && text.data.rosterCard) {
-      saved.data.rosterCard = text.data.rosterCard;
-      await env.LAH_KV.put(`data:${account}`, JSON.stringify(saved));
-    }
-    await savePosts(env, account, [...(await postsOf(env, account)), ...(await postsOf(env, guest))]);
-    await savePosts(env, guest, []);
-    await env.LAH_KV.delete(`data:${guest}`);
+  if (!text?.data) return saved;
+  const card = loadRosterCard(text.data.rosterCard);
+  let out = saved;
+  if (card && (card.editedAt ?? 0) > (loadRosterCard(saved.data.rosterCard)?.editedAt ?? 0)) {
+    out = { ...saved, data: { ...saved.data, rosterCard: card } };
+    await env.LAH_KV.put(`data:${account}`, JSON.stringify(out));
   }
-  return { sub: account, saved };
+  await savePosts(env, account, [...(await postsOf(env, account)), ...(await postsOf(env, guest))]);
+  await savePosts(env, guest, []);
+  await env.LAH_KV.delete(`data:${guest}`);
+  return out;
+}
+
+/** The same for every Discord user of an account: after signing in, connecting, or its first save. Returns its data. */
+export async function takeOverGuests(env: ReadyEnv, account: string): Promise<Record<string, unknown> | null> {
+  let saved = await read<Saved>(env, `data:${account}`);
+  if (!saved?.data) return null;
+  const ids = [...(account.startsWith("discord:") ? [account.slice(8)] : []), ...((await read<string[]>(env, `dlinks:${account}`)) ?? [])];
+  for (const id of ids) saved = await takeOverGuest(env, account, id, saved);
+  return saved.data;
 }
 
 async function removePosts(env: ReadyBot, sub: string, deps: Deps): Promise<void> {
@@ -448,10 +592,8 @@ async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: Disc
   let note = "Posted. Only you see this message. To change your roster later, right-click it (hold it on a phone), then Apps, Edit roster. Or type /editroster.";
   const buttons: unknown[] = [editButton(user)];
   if (sub.startsWith("guest:")) {
-    const code = randomId().slice(0, 24);
-    await env.LAH_KV.put(`dcode:${code}`, JSON.stringify({ id: user.id, name: user.global_name || user.username }), { expirationTtl: 900 });
     note += "\nIf you keep your characters in the site's planner, item levels update by themselves.";
-    buttons.push(linkButton("Connect the planner", `${origin}/planner?discord=${code}`));
+    buttons.push(linkButton("Connect the planner", await connectUrl(env, user, origin)));
   }
   if (!post.hook && !can(i, MANAGE_WEBHOOKS)) {
     note += "\nTo show it under your own name and picture, a server admin has to allow me to manage webhooks. Then use /roster again.";
@@ -483,5 +625,5 @@ export async function handleDiscordLink(req: Request, env: Env): Promise<Respons
     await env.LAH_KV.put(`dlink:${who.id}`, sub);
   }
   await env.LAH_KV.delete(`dcode:${code}`);
-  return json({ ok: true });
+  return json({ ok: true, rosterCard: (await takeOverGuests(env, sub))?.rosterCard ?? null });
 }

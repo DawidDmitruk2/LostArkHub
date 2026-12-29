@@ -3,7 +3,7 @@
  * the Pages Functions in functions/api/ and the tests. Storage is env.LAH_KV; the Worker keeps user data in D1 behind it (userDb.ts).
  */
 import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google.ts";
-import { forgetRosterPosts } from "./discordBot.ts";
+import { forgetRosterPosts, takeOverGuests } from "./discordBot.ts";
 import { stopAllShares } from "./share.ts";
 import { underDailyLimit, type D1 } from "./userDb.ts";
 
@@ -299,14 +299,16 @@ export async function handleData(req: Request, env: Env, deps: Deps = {}): Promi
     const data: Record<string, unknown> = {};
     for (const f of SYNC_FIELDS) if (f in input) data[f] = (input as Record<string, unknown>)[f];
     // The roster text can also be edited in Discord: a tab that doesn't know about a newer edit doesn't undo it.
+    const stored = JSON.parse((await env.LAH_KV.get(key)) ?? "null") as { data?: Record<string, unknown> } | null;
     if ("rosterCard" in data) {
-      const stored = JSON.parse((await env.LAH_KV.get(key)) ?? "null") as { data?: Record<string, unknown> } | null;
       const editedAt = (v: unknown) => Math.min(Number((v as { editedAt?: unknown } | null | undefined)?.editedAt) || 0, deps.now?.() ?? Date.now());
       if (editedAt(stored?.data?.rosterCard) > editedAt(data.rosterCard)) data.rosterCard = stored!.data!.rosterCard;
     }
     const record = { data, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
     await env.LAH_KV.put(key, JSON.stringify(record));
-    deps.onSave?.(s.session.user.sub, data);
+    // An account's first save: a roster written in Discord before that becomes part of it.
+    if (!stored?.data) record.data = (await takeOverGuests(env, s.session.user.sub)) ?? data;
+    deps.onSave?.(s.session.user.sub, record.data);
     return json(record);
   }
 

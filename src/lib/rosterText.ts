@@ -47,6 +47,38 @@ function charOf(line: string, chars: Chars): Chars[number] | undefined {
     .sort((a, b) => b.name.length - a.name.length || exact(b) - exact(a))[0];
 }
 
+/** Classes that fit what was typed so far, best first: "bre" finds Breaker. */
+export function findClasses(typed: string): string[] {
+  const q = squash(typed);
+  const names = CLASSES.map((c) => c.name).sort();
+  return [...names.filter((n) => squash(n).startsWith(q)), ...names.filter((n) => !squash(n).startsWith(q) && squash(n).includes(q))];
+}
+
+/** The headings, like "-----Bench-----", with the line they are on. */
+export const sectionsOf = (text: string): { title: string; line: number }[] =>
+  text.split("\n").flatMap((l, line) => {
+    const title = /^\s*-{2,}\s*(.*?[^-\s].*?)\s*-{2,}\s*$/.exec(l)?.[1];
+    return title ? [{ title, line }] : [];
+  });
+
+/** Puts a character at the end of a section (the n-th; else the last one). A line that already starts with that name is replaced. */
+export function addToRoster(text: string, c: { name: string; className: string; ilvl?: number }, section?: number): string {
+  const line = `${`:${squash(c.className)}:`} ${characterLine(c)}`;
+  if (!text.trim()) return `My roster\n\n${line}`;
+  const lines = text.split("\n");
+  const there = lines.findIndex((l) => charOf(l, [c]));
+  if (there >= 0) {
+    lines[there] = line;
+    return lines.join("\n");
+  }
+  const sections = sectionsOf(text);
+  const next = section === undefined ? undefined : sections[section + 1];
+  let at = next ? next.line : lines.length;
+  while (at > 0 && !lines[at - 1].trim()) at--;
+  lines.splice(at, 0, line);
+  return lines.join("\n");
+}
+
 export interface RosterLine {
   className?: string;
   parts: { text: string; url?: string }[];

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, useAuth } from "../lib/auth";
+import { applyRemote } from "../lib/store";
 import { Modal } from "./Modal";
 import { SignInNote } from "./SignInNote";
 
@@ -28,7 +29,8 @@ export function DiscordConnect() {
   };
   const connect = async () => {
     try {
-      await api("/api/discord/link", { method: "POST", body: JSON.stringify({ code }) });
+      const { rosterCard } = await api<{ rosterCard: unknown }>("/api/discord/link", { method: "POST", body: JSON.stringify({ code }) });
+      if (rosterCard) applyRemote({ rosterCard }); // May be what they wrote in Discord before.
       await saveNow();
       setDone(true);
     } catch (e) {

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
 import { drawRoster } from "../lib/rosterImage";
-import { BOT_PERMISSIONS, MAX_TEXT, characterLine, defaultRoster, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
+import { BOT_PERMISSIONS, MAX_TEXT, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
 import { useStored } from "../lib/store";
+import { ClassIcon } from "./ClassIcon";
 import { Modal } from "./Modal";
 
 const BOT_INVITE = "https://discord.com/oauth2/authorize?client_id=1577358284833161497&scope=bot+applications.commands&permissions=" + BOT_PERMISSIONS;
@@ -68,6 +69,43 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
     }
   };
 
+  /** The class being typed at the start of the cursor's line, like ":bre". */
+  const [typing, setTyping] = useState<{ from: number; to: number; options: string[]; at: number } | null>(null);
+  const lookForClass = () => {
+    const el = box.current;
+    if (!el) return;
+    const to = el.selectionStart;
+    const start = el.value.lastIndexOf("\n", to - 1) + 1;
+    const m = to === el.selectionEnd ? /^\s*:([\w ]*)$/.exec(el.value.slice(start, to)) : null;
+    const options = m ? findClasses(m[1]) : [];
+    setTyping((t) => (m && options.length ? { from: to - m[1].length - 1, to, options, at: t && t.options.join() === options.join() ? t.at : 0 } : null));
+  };
+  const pickClass = (name: string) => {
+    const el = box.current;
+    if (!el || !typing) return;
+    el.focus();
+    // Also replace the rest of a class that was already there.
+    const rest = /^\w*: ?/.exec(el.value.slice(typing.to))?.[0].length ?? 0;
+    el.setSelectionRange(typing.from, typing.to + rest);
+    const insert = `:${emojiName(name)}: `;
+    if (!document.execCommand("insertText", false, insert)) {
+      el.setRangeText(insert, typing.from, typing.to + rest, "end");
+      edit(el.value);
+    }
+    setTyping(null);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!typing) return;
+    const move = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (move) setTyping({ ...typing, at: (typing.at + move + typing.options.length) % typing.options.length });
+    else if (e.key === "Enter" || e.key === "Tab") pickClass(typing.options[typing.at]);
+    else if (e.key === "Escape") {
+      e.nativeEvent.stopPropagation(); // Closes the list, not the window.
+      setTyping(null);
+    } else return;
+    e.preventDefault();
+  };
+
   const copyPicture = async () => {
     if (!canvas) return;
     try {
@@ -104,13 +142,26 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
               spellCheck={false}
               aria-label="Roster text"
               onFocus={() => (touched.current = true)}
+              onKeyDown={onKeyDown}
+              onClick={lookForClass}
+              onBlur={() => setTyping(null)}
               onChange={(e) => {
                 const text = e.target.value;
                 edit(text);
                 setNote(null);
+                lookForClass();
               }}
             />
-            <div className="rostershare__add" onMouseDown={(e) => e.preventDefault() /* keep the cursor where it is */}>
+            {typing && (
+              <div className="rostershare__add rostershare__classes" role="listbox" aria-label="Classes" onMouseDown={(e) => e.preventDefault()}>
+                {typing.options.map((name, n) => (
+                  <button key={name} ref={n === typing.at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} role="option" aria-selected={n === typing.at} className="pill-link" onClick={() => pickClass(name)}>
+                    <ClassIcon className={name} /> {name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="rostershare__add" hidden={!!typing} onMouseDown={(e) => e.preventDefault() /* keep the cursor where it is */}>
               {missing.map((c) => (
                 <button key={c.id} className="pill-link" onClick={() => addLine(characterLine(c))}>
                   + {c.name}
@@ -129,7 +180,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
           <div className="rostershare__preview" ref={preview} />
         </div>
         <p className="muted small">
-          Type anything. Planner characters get their icon and newest item level by themselves; for others, start the line with the class, like <code>:bard: Name - 1710</code>.
+          Type anything. Planner characters get their icon and newest item level by themselves; for others, start the line with <code>:</code> and pick a class.
         </p>
         <p className="small">
           <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this under your name, with the class icons. Changes you make here show up there by themselves

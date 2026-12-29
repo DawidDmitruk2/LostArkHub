@@ -49,7 +49,7 @@ beforeEach(async () => {
     if (path.endsWith("/webhooks")) return m === "GET" ? ok([{ id: "1", application_id: "other", token: "x" }]) : ok({ id: "h", token: "ht" });
     return m === "POST" ? ok({ id: `msg${++n}`, content: calls.at(-1)!.body.content }) : ok();
   };
-  await kv.put("bot:setup", JSON.stringify({ commands: 2, emojis: Object.fromEntries(CLASSES.map((c) => [c.name, "9"])) }));
+  await kv.put("bot:setup", JSON.stringify({ commands: 3, emojis: Object.fromEntries(CLASSES.map((c) => [c.name, "9"])) }));
   await kv.put("data:discord:5", JSON.stringify({ data: { planner: planner(1770), notepad: "keep" }, updatedAt: "" }));
 });
 
@@ -198,6 +198,59 @@ describe("requests from Discord", () => {
   });
 });
 
+describe("/addcharacter and /sync", () => {
+  it("suggests classes while typing", async () => {
+    const res = await send({ type: 4, data: { name: "addcharacter", options: [{ name: "class", value: "bre", focused: true }] } });
+    expect(res).toMatchObject({ type: 8, data: { choices: [{ name: "Breaker", value: "Breaker" }] } });
+    expect((await send({ type: 4, data: { name: "addcharacter", options: [{ name: "class", value: "", focused: true }] } })).data.choices).toHaveLength(25);
+  });
+
+  it("asks for the class, then name, item level and section, and adds the line", async () => {
+    await save("-----MAIN-----\nLights - 1770\n\n-----Bench-----\n:bard: Pal - 1700");
+    await send({ type: 2, data: { name: "roster" } });
+    const menus = await send({ type: 2, data: { name: "addcharacter" } });
+    const options = menus.data.components.flatMap((r: any) => r.components[0].options);
+    expect(options).toHaveLength(CLASSES.length);
+    expect(Math.max(...menus.data.components.map((r: any) => r.components[0].options.length))).toBeLessThanOrEqual(25);
+    expect(options[0].emoji).toEqual({ id: "9", name: "aeromancer" });
+    const box = await send({ type: 3, data: { custom_id: "add1", values: ["Guardian Knight"] }, message: { id: "m", flags: 64 } });
+    expect(box).toMatchObject({ type: 9, data: { custom_id: "add:Guardian Knight" } });
+    expect(box.data.components[2].component.options.map((o: any) => o.label)).toEqual(["MAIN", "Bench"]);
+    expect((await send({ type: 2, data: { name: "addcharacter", options: [{ name: "class", value: "Breaker" }] } })).data.custom_id).toBe("add:Breaker");
+
+    const submit = (name: string, ilvl: string, section?: string) =>
+      send({ type: 5, data: { custom_id: "add:Guardian Knight", components: [{ component: { custom_id: "name", value: name } }, { component: { custom_id: "ilvl", value: ilvl } }, { component: { custom_id: "section", values: section ? [section] : undefined } }] }, message: { id: "m", flags: 64 } });
+    expect((await submit("Bad", "17x0")).data.content).toContain("isn't an item level");
+    expect((await submit("Badragon", "1770", "0")).data.content).toBe("Saved **Badragon**.");
+    await submit("Late", "1650,5");
+    await submit("badragon", "1775");
+    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("-----MAIN-----\nLights - 1770\n:guardianknight: badragon - 1775\n\n-----Bench-----\n:bard: Pal - 1700\n:guardianknight: Late - 1650");
+    expect(calls.at(-1)!.body.content).toContain("<:guardianknight:9> badragon - 1775");
+  });
+
+  it("/sync says it needs an account", async () => {
+    const res = await send({ type: 2, data: { name: "sync" }, member: { user: { id: "8", username: "new" } } });
+    expect(res.data.content).toContain("needs a Lost Ark Hub account");
+    expect(res.data.components[0].components[0].url).toContain("/planner?discord=");
+  });
+
+  it("/sync updates the planner and the posted roster", async () => {
+    await send({ type: 2, data: { name: "roster" } });
+    const looks: string[] = [];
+    (deps as any).lookup = async (path: string) => (looks.push(path), ok({ region: "CE", name: "Lights", members: [{ name: "Lights", className: "Breaker", ilvl: 1782.5 }] }));
+    expect(await send({ type: 2, data: { name: "sync" } })).toMatchObject({ type: 5, data: { flags: 64 } });
+    expect(looks).toEqual(["/api/roster?region=CE&name=Lights"]);
+    expect(calls.at(-1)!.body.content).toBe("Updated:\nLights: 1770 → 1782");
+    expect(calls.at(-2)!.body.content).toContain("Lights - 1782");
+    expect((await stored("data:discord:5")).data).toMatchObject({ notepad: "keep", planner: { characters: [{ ilvl: 1782 }] } });
+    await send({ type: 2, data: { name: "sync" } });
+    expect(calls.at(-1)!.body.content).toBe("Everything is up to date.");
+    (deps as any).lookup = async () => new Response("", { status: 502 });
+    await send({ type: 2, data: { name: "sync" } });
+    expect(calls.at(-1)!.body.content).toContain("Couldn't find");
+  });
+});
+
 describe("changes on the site", () => {
   it("update posted rosters only when the text changes, and forget deleted messages", async () => {
     await send({ type: 2, data: { name: "roster" } });
@@ -225,6 +278,18 @@ describe("changes on the site", () => {
     expect(await put({ text: "old tab", editedAt: 5 })).toMatchObject({ rosterCard: { text: "from Discord" }, notepad: "new" });
     await new Promise((r) => setTimeout(r, 5));
     expect((await put({ text: "newer", editedAt: Date.now() })).rosterCard.text).toBe("newer");
+  });
+});
+
+describe("a first save on the site", () => {
+  it("brings along the roster written in Discord", async () => {
+    await kv.put("data:guest:6", JSON.stringify({ data: { rosterCard: { text: "from Discord", editedAt: 50 } }, updatedAt: "" }));
+    await kv.put("rosterposts:guest:6", JSON.stringify([{ channel: "c", message: "m", sent: "" }]));
+    await kv.put(`session:${SID}`, JSON.stringify({ user: { sub: "discord:6", email: "", name: "", picture: "" }, created: 0 }));
+    const res = await handleData(new Request(`${ORIGIN}/api/data`, { method: "PUT", headers: { cookie: `lah_session=${SID}`, origin: ORIGIN }, body: JSON.stringify({ data: { planner: planner(1700) } }) }), env);
+    expect((await res.json()).data).toMatchObject({ rosterCard: { text: "from Discord" }, planner: { characters: [{ name: "Lights" }] } });
+    expect(await stored("rosterposts:discord:6")).toHaveLength(1);
+    expect([...kv.map.keys()].filter((k) => k.includes("guest"))).toEqual([]);
   });
 });
 

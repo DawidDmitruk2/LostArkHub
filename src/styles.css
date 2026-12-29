@@ -1600,6 +1600,11 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .rostershare__text:focus { border-color: var(--gold); outline: none; }
 .rostershare__add { display: flex; flex-wrap: wrap; gap: 6px; }
 .rostershare__add .pill-link { background: none; font: inherit; font-size: 0.8rem; padding: 3px 10px; cursor: pointer; }
+.rostershare__add[hidden] { display: none; }
+.rostershare__classes { max-height: 132px; overflow-y: auto; }
+.rostershare__classes .pill-link { display: inline-flex; align-items: center; gap: 5px; }
+.rostershare__classes .classicon { width: 18px; height: 18px; }
+.rostershare__classes [aria-selected="true"] { border-color: var(--gold); color: var(--gold-2); }
 .rostershare__preview { min-width: 0; max-height: 60vh; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border); background: #1a1a1e; }
 .rostershare__preview canvas { display: block; max-width: 100%; zoom: 0.5; }
 .rostershare__reset { margin-left: auto; }

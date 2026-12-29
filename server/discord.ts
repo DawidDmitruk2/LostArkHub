@@ -11,6 +11,7 @@
  */
 import { AuthError } from "./google.ts";
 import { CALLBACK_PATH, isSecure, randomId, sessionHeaders, type Env, type KV, type Session } from "./api.ts";
+import { takeOverGuests } from "./discordBot.ts";
 import type { GoogleUser } from "./google";
 
 const STATE_COOKIE = "lah_dstate";
@@ -116,6 +117,7 @@ export async function handleDiscordCallback(
     const id = (deps.newId ?? randomId)();
     const session: Session = { user, created: deps.now?.() ?? Date.now() };
     const headers = await sessionHeaders(env, id, session, req);
+    await takeOverGuests(env, user.sub);
     return backToApp(req, undefined, headers);
   } catch (e) {
     return backToApp(req, e instanceof AuthError ? e.message : "Discord sign-in failed");
