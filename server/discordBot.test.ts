@@ -49,7 +49,7 @@ beforeEach(async () => {
     if (path.endsWith("/webhooks")) return m === "GET" ? ok([{ id: "1", application_id: "other", token: "x" }]) : ok({ id: "h", token: "ht" });
     return m === "POST" ? ok({ id: `msg${++n}`, content: calls.at(-1)!.body.content }) : ok();
   };
-  await kv.put("bot:setup", JSON.stringify({ commands: 3, emojis: Object.fromEntries(CLASSES.map((c) => [c.name, "9"])) }));
+  await kv.put("bot:setup", JSON.stringify({ commands: 4, emojis: Object.fromEntries(CLASSES.map((c) => [c.name, "9"])) }));
   await kv.put("data:discord:5", JSON.stringify({ data: { planner: planner(1770), notepad: "keep" }, updatedAt: "" }));
 });
 
@@ -208,12 +208,16 @@ describe("/addcharacter and /sync", () => {
   it("asks for the class, then name, item level and section, and adds the line", async () => {
     await save("-----MAIN-----\nLights - 1770\n\n-----Bench-----\n:bard: Pal - 1700");
     await send({ type: 2, data: { name: "roster" } });
-    const menus = await send({ type: 2, data: { name: "addcharacter" } });
-    const options = menus.data.components.flatMap((r: any) => r.components[0].options);
-    expect(options).toHaveLength(CLASSES.length);
-    expect(Math.max(...menus.data.components.map((r: any) => r.components[0].options.length))).toBeLessThanOrEqual(25);
-    expect(options[0].emoji).toEqual({ id: "9", name: "aeromancer" });
-    const box = await send({ type: 3, data: { custom_id: "add1", values: ["Guardian Knight"] }, message: { id: "m", flags: 64 } });
+    const grid = await send({ type: 2, data: { name: "addcharacter" } });
+    expect(grid.data.flags).toBe(64 | 32768);
+    expect(grid.data.content).toBeUndefined();
+    const [, ...rows] = grid.data.components;
+    const buttons = rows.flatMap((r: any) => r.components);
+    expect(buttons.map((b: any) => b.emoji)).toEqual(CLASSES.map((c) => ({ id: "9", name: emojiName(c.name) })));
+    expect(new Set(buttons.map((b: any) => b.custom_id)).size).toBe(CLASSES.length);
+    expect(Math.max(...rows.map((r: any) => r.components.length))).toBe(5);
+    expect(1 + rows.length + buttons.length).toBeLessThanOrEqual(40); // Discord's limit for one message.
+    const box = await send({ type: 3, data: { custom_id: "add:Guardian Knight" }, message: { id: "m", flags: 64 } });
     expect(box).toMatchObject({ type: 9, data: { custom_id: "add:Guardian Knight" } });
     expect(box.data.components[2].component.options.map((o: any) => o.label)).toEqual(["MAIN", "Bench"]);
     expect((await send({ type: 2, data: { name: "addcharacter", options: [{ name: "class", value: "Breaker" }] } })).data.custom_id).toBe("add:Breaker");
@@ -221,7 +225,7 @@ describe("/addcharacter and /sync", () => {
     const submit = (name: string, ilvl: string, section?: string) =>
       send({ type: 5, data: { custom_id: "add:Guardian Knight", components: [{ component: { custom_id: "name", value: name } }, { component: { custom_id: "ilvl", value: ilvl } }, { component: { custom_id: "section", values: section ? [section] : undefined } }] }, message: { id: "m", flags: 64 } });
     expect((await submit("Bad", "17x0")).data.content).toContain("isn't an item level");
-    expect((await submit("Badragon", "1770", "0")).data.content).toBe("Saved **Badragon**.");
+    expect((await submit("Badragon", "1770", "0")).data).toMatchObject({ flags: 32768, components: [{ type: 10, content: "Saved **Badragon**." }] });
     await submit("Late", "1650,5");
     await submit("badragon", "1775");
     expect((await stored("data:discord:5")).data.rosterCard.text).toBe("-----MAIN-----\nLights - 1770\n:guardianknight: badragon - 1775\n\n-----Bench-----\n:bard: Pal - 1700\n:guardianknight: Late - 1650");

@@ -7,7 +7,7 @@
  *                 webhook of the bot, so it shows your name and picture; without Manage Webhooks the bot posts it itself.
  *                 Used again in the same channel, it updates the message where it is.
  *   /editroster   opens the text to edit; saving changes the site and every posted roster
- *   /addcharacter pick a class (from a menu with icons, or typed with suggestions), then name and item level
+ *   /addcharacter pick a class (its icon, or typed with suggestions), then name and item level
  *   /sync         reads item levels again, like opening the planner does; needs an account
  *
  * Without an account, /roster opens a text box to fill in. That text is kept like account data, for "guest:<discord id>",
@@ -75,14 +75,14 @@ const COMMANDS = [
     description: "Add a character to your roster",
     contexts: [0],
     integration_types: [0],
-    options: [{ name: "class", type: 3, description: "Start typing a class, or leave it out to pick from a menu", required: false, autocomplete: true }],
+    options: [{ name: "class", type: 3, description: "Start typing a class, or leave it out to pick an icon", required: false, autocomplete: true }],
   },
   { name: "sync", type: 1, description: "Update your item levels now (needs a Lost Ark Hub account)", contexts: [0], integration_types: [0] },
   // In the right-click menu of a message.
   { name: EDIT_MENU, type: 3, contexts: [0], integration_types: [0] },
 ];
 /** Change this when COMMANDS changes. */
-const COMMANDS_VERSION = 3;
+const COMMANDS_VERSION = 4;
 /** Uploads per run: the free plan allows 50 outside requests per run. */
 const ICONS_PER_RUN = 20;
 
@@ -239,7 +239,7 @@ interface Interaction {
   member?: { user: DiscordUser; nick?: string | null; avatar?: string | null };
   user?: DiscordUser;
   message?: { id: string; channel_id: string; flags?: number };
-  data?: { name?: string; target_id?: string; custom_id?: string; values?: string[]; options?: { name: string; value?: string; focused?: boolean }[]; components?: { component?: { custom_id?: string; value?: string; values?: string[] } }[] };
+  data?: { name?: string; target_id?: string; custom_id?: string; options?: { name: string; value?: string; focused?: boolean }[]; components?: { component?: { custom_id?: string; value?: string; values?: string[] } }[] };
 }
 interface DiscordUser {
   id: string;
@@ -284,22 +284,20 @@ const editor = (text: string, then: "save" | "post", planner: boolean) =>
     ],
   });
 
-/** Every class with its icon. A menu holds 25 at most, so there are two. */
-function classMenus(emojis: Record<string, string>): Response {
-  const names = findClasses("");
-  const half = Math.ceil(names.length / 2);
-  const menu = (part: string[], n: number) => ({
-    type: 1,
-    components: [
-      {
-        type: 3,
-        custom_id: `add${n}`,
-        placeholder: `${part[0]} to ${part.at(-1)}`,
-        options: part.map((name) => ({ label: name, value: name, ...(emojis[name] ? { emoji: { id: emojis[name], name: emojiName(name) } } : {}) })),
-      },
-    ],
-  });
-  return reply(4, { content: "Pick a class", flags: 64, components: [menu(names.slice(0, half), 1), menu(names.slice(half), 2)] });
+/** Lets a message hold more than 5 rows of buttons (40 parts in total). Its text is then a part too, and it stays on for edits. */
+const COMPONENTS_V2 = 1 << 15;
+const textPart = (content: string) => ({ type: 10, content });
+
+/** Every class as a button with its icon, in the game's order. */
+function classGrid(emojis: Record<string, string>): Response {
+  const buttons = CLASSES.map(({ name }) => ({
+    type: 2,
+    style: 2,
+    custom_id: `add:${name}`,
+    ...(emojis[name] ? { emoji: { id: emojis[name], name: emojiName(name) } } : { label: name }),
+  }));
+  const rows = Array.from({ length: Math.ceil(buttons.length / 5) }, (_, n) => ({ type: 1, components: buttons.slice(n * 5, n * 5 + 5) }));
+  return reply(4, { flags: 64 | COMPONENTS_V2, components: [textPart("**Pick a class**"), ...rows] });
 }
 
 /** Name, item level and, when the roster has several, the section to add it to. */
@@ -307,7 +305,7 @@ function characterBox(className: string, text: string): Response {
   const sections = sectionsOf(text).slice(0, 25);
   return reply(9, {
     custom_id: `add:${className}`,
-    title: `Add a ${className}`,
+    title: `Add character: ${className}`,
     components: [
       { type: 18, label: "Name", component: { type: 4, custom_id: "name", style: 1, max_length: 24, required: true } },
       { type: 18, label: "Item level", component: { type: 4, custom_id: "ilvl", style: 1, max_length: 7, required: false, placeholder: "1710" } },
@@ -382,8 +380,8 @@ export async function handleInteraction(req: Request, env: BotEnv, ctx: Ctx, dep
 
 async function answer(i: Interaction, user: DiscordUser, origin: string, env: ReadyBot, ctx: Ctx, deps: Deps): Promise<Response> {
   const again = i.type === 3 && i.data?.custom_id === "again";
-  /** The class menus of /addcharacter ("add"), and the box they open ("add:<class>"). */
-  const adding = /^add(:|\d|$)/.test(i.data?.custom_id ?? "");
+  /** The class buttons of /addcharacter, and the box they open. */
+  const adding = !!i.data?.custom_id?.startsWith("add:");
   if (i.type === 3 && !again && !adding && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
 
   if (i.type === 4) return reply(8, { choices: findClasses(String(i.data?.options?.find((o) => o.focused)?.value ?? "")).slice(0, 25).map((name) => ({ name, value: name })) });
@@ -429,9 +427,9 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
 
   async function addCharacter(): Promise<Response> {
     if (i.type !== 5) {
-      const typed = i.data?.values?.[0] ?? i.data?.options?.find((o) => o.name === "class")?.value;
+      const typed = i.type === 3 ? i.data?.custom_id?.slice(4) : i.data?.options?.find((o) => o.name === "class")?.value;
       const className = typed && CLASSES.find((c) => emojiName(c.name) === emojiName(typed))?.name;
-      return className ? characterBox(className, text ?? "") : classMenus((await readSetup(env)).emojis);
+      return className ? characterBox(className, text ?? "") : classGrid((await readSetup(env)).emojis);
     }
     const field = (id: string) => i.data?.components?.find((c) => c.component?.custom_id === id)?.component;
     const className = i.data!.custom_id!.slice(4);
@@ -448,8 +446,9 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
     const posted = (await postsOf(env, sub)).length > 0;
     ctx.waitUntil(updatePosts(env, sub, data, deps));
-    const done = { content: `Saved **${name}**.${posted ? "" : " Type /roster to post your roster."}`, allowed_mentions: { parse: [] } };
-    return i.message ? reply(7, { ...done, components: [] }) : reply(4, { ...done, flags: 64 });
+    const done = `Saved **${name}**.${posted ? "" : " Type /roster to post your roster."}`;
+    const allowed_mentions = { parse: [] };
+    return i.message ? reply(7, { flags: COMPONENTS_V2, components: [textPart(done)], allowed_mentions }) : reply(4, { content: done, flags: 64, allowed_mentions });
   }
 
   async function startSync(): Promise<Response> {
