@@ -115,3 +115,37 @@ export function averageConversions(chance: number, spark: boolean): number {
   // Wait for the later of the two; every roll after Spark still needs the right effect.
   return 1 / s + (1 - chance) / chance;
 }
+
+/** Every piece in the refining menu, in the game's order. */
+export const PIECES: { name: string; icon: string; gear: GearKind }[] = [
+  { name: "Weapon", icon: "weapon", gear: "weapon" },
+  { name: "Vambraces", icon: "vambraces", gear: "weapon" },
+  { name: "Helm", icon: "helm", gear: "armor" },
+  { name: "Pauldrons", icon: "pauldrons", gear: "armor" },
+  { name: "Chestpiece", icon: "chest", gear: "armor" },
+  { name: "Belt", icon: "belt", gear: "armor" },
+  { name: "Pants", icon: "pants", gear: "armor" },
+  { name: "Gloves", icon: "gloves", gear: "armor" },
+  { name: "Halidom", icon: "halidom", gear: "artifact" },
+  { name: "Sigil", icon: "sigil", gear: "artifact" },
+  { name: "Necklace", icon: "necklace", gear: "accessory" },
+  { name: "Earring 1", icon: "earring", gear: "accessory" },
+  { name: "Earring 2", icon: "earring", gear: "accessory" },
+  { name: "Ring 1", icon: "ring", gear: "accessory" },
+  { name: "Ring 2", icon: "ring", gear: "accessory" },
+  { name: "Bracelet", icon: "bracelet", gear: "accessory" },
+];
+
+/** Gold per refine and per conversion. Accessories are from Smilegate's guide, the rest from Korean players (via loadex.pages.dev). */
+export const REFINE_COST: Record<GearKind, { refine: number; convert: number }> = {
+  weapon: { refine: 15000, convert: 1000 },
+  armor: { refine: 4500, convert: 300 },
+  artifact: { refine: 15000, convert: 1000 },
+  accessory: { refine: 4500, convert: 300 },
+};
+
+/** The game's text colour for a value: 4 Spark, 3 the highest without it, 2 second highest, else 1. */
+export function valueTier(e: Effect, l: RefineLine): 1 | 2 | 3 | 4 {
+  if (l.spark) return 4;
+  return l.value >= valueAt(e, 5) ? 3 : l.value >= valueAt(e, 4) ? 2 : 1;
+}

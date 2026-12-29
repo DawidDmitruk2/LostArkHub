@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GEAR, averageConversions, convert, convertUntil, effectsFor, isFinished, newPiece, refine, valueAt } from "./refining";
+import { GEAR, averageConversions, convert, convertUntil, effectsFor, isFinished, newPiece, PIECES, refine, valueAt, valueTier } from "./refining";
 
 const seeded = (a = 1) => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -24,6 +24,17 @@ describe("Refining", () => {
     expect([valueAt(stagger, 0), valueAt(stagger, 1), valueAt(stagger, 5)]).toEqual([0.17, 0.2, 0.33]);
   });
 
+  // Colours in Smilegate's refining guide: 0.08% green, 7 blue, 16 purple, Spark orange.
+  it("colours values like the game", () => {
+    const [, , , mp, , stagger] = effectsFor("accessory", 0);
+    const line = (effect: number, value: number, spark = false) => ({ effect, value, spark });
+    expect(valueTier(stagger, line(5, 0.08))).toBe(1);
+    expect(valueTier(mp, line(3, 7))).toBe(2);
+    expect(valueTier(effectsFor("accessory", 2)[3], line(3, 16))).toBe(3);
+    expect(valueTier(stagger, line(5, 0.17, true))).toBe(4);
+    expect(PIECES).toHaveLength(16);
+  });
+
   it("unlocks 5 lines and then stops", () => {
     const rng = seeded();
     let p = newPiece("weapon");
@@ -40,6 +51,21 @@ describe("Refining", () => {
     }
     const locked = { ...p, lines: [{ effect: 0, value: 0.9, spark: true }] };
     expect(convert(locked, 0, rng)).toBe(locked);
+  });
+
+  it("going for Spark on a lesser effect can end on the best one instead", () => {
+    const rng = seeded(13);
+    const n = 20_000;
+    const [best, , , mp] = effectsFor("armor", 0);
+    let total = 0;
+    let got = 0;
+    for (let i = 0; i < n; i++) {
+      const p = convertUntil({ ...newPiece("armor"), lines: [{ effect: 4, value: 160, spark: false }] }, 0, 3, true, 10_000, rng);
+      total += p.conversions;
+      if (p.lines[0].effect === 3) got++;
+    }
+    expect(Math.abs(total / n / averageConversions(mp.chance + best.chance, true) - 1)).toBeLessThan(0.03);
+    expect(got / n).toBeCloseTo(mp.chance / (mp.chance + best.chance), 1);
   });
 
   it("the averages shown match simulated conversions", () => {
