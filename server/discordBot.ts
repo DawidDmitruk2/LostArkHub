@@ -1,20 +1,22 @@
 /**
  * The Discord bot: posts a player's roster (the text from Share roster) as a normal message with class icons, and keeps
- * it up to date. It runs in the Worker: Discord calls /api/discord/interactions when someone uses it.
+ * it in place. It runs in the Worker: Discord calls /api/discord/interactions when someone uses it.
  *
  *   /roster       posts your roster in this channel. Discord shows buttons on a message to everyone, so Edit is only in
  *                 the private answer to the command, and in the message's right-click menu (Apps, Edit roster). It goes through a
  *                 webhook of the bot, so it shows your name and picture; without Manage Webhooks the bot posts it itself.
- *                 Used again in the same channel, it updates the message where it is.
- *   /editroster   a button per character that opens a form, and one for the whole text; saving changes the site and
- *                 every posted roster
+ *                 Used again in the same channel, it only says that it's there already.
+ *   /editroster   a button per character that opens a form, and one for the whole text; saving changes the text on
+ *                 the site too
  *   /addcharacter pick a class (its icon, or typed with suggestions), then name, item level and combat power
- *   /sync         reads item levels and combat power again, like opening the planner does; needs an account
+ *   /sync         reads item levels and combat power again, like opening the planner does, and puts the planner's
+ *                 numbers in the roster; needs an account
  *
  * Without an account, /roster opens a text box to fill in. That text is kept like account data, for "guest:<discord id>",
  * and moves to the account once there is one. Saving an empty text removes the posted rosters (and a guest's text).
  *
- * Changes on the site reach Discord through `updatePosts`, called after each save. The class icons are emojis of the bot
+ * Only /sync changes posted rosters: edits on the site or in Discord are saved and wait for it. Someone without an account
+ * can't use /sync, so their edits show up right away. The class icons are emojis of the bot
  * itself, so no server needs them. Both the icons and the commands are set up by `setupBot`.
  *
  * Stored: dlink:<discord id> -> account, dlinks:<account> -> its discord ids, rosterposts:<account> -> posted messages,
@@ -22,7 +24,7 @@
  */
 import { CLASSES } from "../src/data/classes.ts";
 import { canSwitchRole, loadPlanner, type PlannerState, type Role } from "../src/lib/planner.ts";
-import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, charactersIn, defaultRoster, editInRoster, discordText, emojiName, findClasses, loadRosterCard, powerOf, readNumber, rosterUrl, sectionsOf, rosterTable, setLevels, updateLevels, type RosterCharacter, type RosterLine } from "../src/lib/rosterText.ts";
+import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, charactersIn, defaultRoster, editInRoster, discordText, emojiName, findClasses, loadRosterCard, powerOf, readNumber, rosterUrl, sectionsOf, rosterTable, setLevels, type RosterCharacter, type RosterLine } from "../src/lib/rosterText.ts";
 import { onRequestGet as rosterLookup } from "../functions/api/roster.ts";
 import { refreshFromRosters } from "../src/lib/rosterSync.ts";
 import { configured, getSession, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
@@ -68,7 +70,7 @@ async function read<T>(env: ReadyEnv, key: string): Promise<T | null> {
 
 const EDIT_MENU = "Edit roster";
 const COMMANDS = [
-  { name: "roster", type: 1, description: "Post your Lost Ark roster here. It stays up to date.", contexts: [0], integration_types: [0] },
+  { name: "roster", type: 1, description: "Post your Lost Ark roster here", contexts: [0], integration_types: [0] },
   { name: "editroster", type: 1, description: "Edit your Lost Ark roster", contexts: [0], integration_types: [0] },
   {
     name: "addcharacter",
@@ -78,12 +80,12 @@ const COMMANDS = [
     integration_types: [0],
     options: [{ name: "class", type: 3, description: "Start typing a class, or leave it out to pick an icon", required: false, autocomplete: true }],
   },
-  { name: "sync", type: 1, description: "Update item levels and combat power now (needs a Lost Ark Hub account)", contexts: [0], integration_types: [0] },
+  { name: "sync", type: 1, description: "Update your roster from your planner (needs a Lost Ark Hub account)", contexts: [0], integration_types: [0] },
   // In the right-click menu of a message.
   { name: EDIT_MENU, type: 3, contexts: [0], integration_types: [0] },
 ];
 /** Change this when COMMANDS changes. */
-const COMMANDS_VERSION = 5;
+const COMMANDS_VERSION = 6;
 /** The bot's emojis: one per class, the combat power icons (red for DPS, green for supports) and an empty one. */
 const ICONS = [...CLASSES.map((c) => c.name), "cpdps", "cpsupport", "cpnone"];
 /** Uploads per run: the free plan allows 50 outside requests per run. */
@@ -163,11 +165,10 @@ const plannerOf = (data: Record<string, unknown>): PlannerState | null => loadPl
 
 const hasCharacters = (data: Record<string, unknown>) => !!plannerOf(data)?.characters.length;
 
-/** The roster text as last edited, with item levels that went up since; null when there is nothing to show yet. */
+/** The roster text as last edited, or a first version from the planner; null when there is nothing to show yet. */
 function rosterText(data: Record<string, unknown>): string | null {
   const planner = plannerOf(data);
-  const card = loadRosterCard(data.rosterCard) ?? (planner?.characters.length ? defaultRoster(planner) : null);
-  return card && updateLevels(card.text, planner?.characters ?? []);
+  return (loadRosterCard(data.rosterCard) ?? (planner?.characters.length ? defaultRoster(planner) : null))?.text ?? null;
 }
 
 /** The roster as plain text, for where the table can't be shown. */
@@ -212,6 +213,7 @@ export function rosterEmbed(data: Record<string, unknown>, emojis: Record<string
   let description = "";
   const fields: { name: string; value: string; inline: boolean }[] = [];
   let headed = false;
+  const powers = blocks.some((b) => b.rows?.some((r) => r.power));
   for (const b of blocks) {
     let title = b.title?.slice(0, 256);
     if (!b.rows) {
@@ -222,7 +224,7 @@ export function rosterEmbed(data: Record<string, unknown>, emojis: Record<string
     }
     let columns: string[][] = [[], [], []];
     const done = () => {
-      const names = [title ?? (headed ? EMPTY : "Character"), headed ? EMPTY : "Item level", headed ? EMPTY : "Combat power"];
+      const names = [title ?? (headed ? EMPTY : "Character"), headed ? EMPTY : "Item level", headed || !powers ? EMPTY : "Combat power"];
       columns.forEach((c, n) => fields.push({ name: names[n], value: c.join("\n"), inline: true }));
       columns = [[], [], []];
       title = undefined;
@@ -260,6 +262,11 @@ function messageBody(data: Record<string, unknown>, emojis: Record<string, strin
     components: [], // Rosters posted by an older version had an Edit button that everyone could see.
   };
 }
+/** What a posted roster shows now, as a message. */
+const sameBody = (p: Post): Body => {
+  const table = p.sent.startsWith('[{"color"');
+  return { content: table ? "" : p.sent, ...(p.card ? { embeds: table ? (JSON.parse(p.sent) as unknown[]) : [] } : { flags: 4 }), allowed_mentions: { parse: [] }, components: [] };
+};
 const shows = (b: Body) => (b.embeds?.length ? JSON.stringify(b.embeds) : b.content);
 
 /** Changes or deletes a posted roster where it is. */
@@ -345,7 +352,7 @@ const reply = (type: number, data?: unknown) => json(data === undefined ? { type
 const whisper = (content: string) => reply(4, { content, flags: 64 });
 
 /** What someone without a roster on the site starts from. */
-const EXAMPLE = "Your name\n\n-----MAIN-----\n:bard: Character - 1750 :support: 1500\n\n-----Gold earners-----\n:breaker: Character - 1730 :dps: 3000\n\n-----Bench-----\n:reaper: Character - 1700";
+const EXAMPLE = "My roster\n\n-----MAIN-----\n:bard: Character - 1750\n\n-----Gold earners-----\n:breaker: Character - 1730\n:reaper: Character - 1700";
 
 /** The text box. `then` is what saving does: "save" changes the posted rosters, "post" also posts one here. */
 const editor = (text: string, then: "save" | "post", planner: boolean) =>
@@ -356,7 +363,7 @@ const editor = (text: string, then: "save" | "post", planner: boolean) =>
       {
         type: 18,
         label: "Roster",
-        description: planner ? "Item levels follow your planner. Others: :bard: Name - 1710 :support: 1500" : "Start a line with the class for its icon, like :bard: Name - 1710 :support: 1500",
+        description: planner ? "/sync updates the numbers. For the icon of others: :bard: Name - 1710 :support: 1500" : "Start a line with the class for its icon, like :bard: Name - 1710 :support: 1500",
         component: { type: 4, custom_id: "text", style: 2, value: text, max_length: MAX_TEXT, required: false },
       },
     ],
@@ -443,15 +450,9 @@ function characterList(data: Record<string, unknown>, emojis: Record<string, str
  */
 async function syncLevels(env: ReadyBot, sub: string, saved: Saved, origin: string, deps: Deps): Promise<string> {
   const changes: ((s: PlannerState) => PlannerState)[] = [];
-  const ask = deps.lookup ?? (((path: string) => rosterLookup({ request: new Request(origin + path) })) as unknown as typeof fetch);
-  const found = new Set<string>();
-  const lookup = (async (path: string) => {
-    const res = await ask(path);
-    if (res.ok) for (const m of ((await res.clone().json()) as { members: { name: string }[] }).members) found.add(m.name.toLowerCase());
-    return res;
-  }) as unknown as typeof fetch;
+  const lookup = deps.lookup ?? (((path: string) => rosterLookup({ request: new Request(origin + path) })) as unknown as typeof fetch);
   await refreshFromRosters(plannerOf(saved.data)!, (fn) => void changes.push(fn), lookup);
-  if (!changes.length) return "Couldn't find your characters on lostark.bible right now. Please try again later.";
+  const note = changes.length ? "" : "\nI couldn't reach lostark.bible, so these are the numbers from your planner.";
   // The lookups take a moment: use what's saved now, not what was saved before them.
   const now = (await read<Saved>(env, `data:${sub}`)) ?? saved;
   const before = plannerOf(now.data);
@@ -468,16 +469,16 @@ async function syncLevels(env: ReadyBot, sub: string, saved: Saved, origin: stri
     return parts.length ? [`${c.name}: ${parts.join(", ")}`] : [];
   });
   const data: Record<string, unknown> = { ...now.data, planner };
-  const card = loadRosterCard(now.data.rosterCard);
-  const synced = card && setLevels(card.text, planner.characters.filter((c) => found.has(c.name.toLowerCase())));
+  const old = rosterText(data) ?? "";
+  const synced = setLevels(old, planner.characters);
   // No room for new numbers: only change those that are there.
-  const text = synced && synced.length > MAX_TEXT ? updateLevels(card.text, planner.characters) : synced;
-  const newText = !!card && text !== card.text;
-  if (newText) data.rosterCard = { text: text!.slice(0, MAX_TEXT), editedAt: Date.now() };
+  const text = synced.length > MAX_TEXT ? setLevels(old, planner.characters, false) : synced;
+  const newText = text !== old;
+  if (newText) data.rosterCard = { text: text.slice(0, MAX_TEXT), editedAt: Date.now() };
   if (planner !== before || newText) await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
   await updatePosts(env, sub, data, deps);
   if (changed.length) return `Updated:\n${changed.join("\n")}`.slice(0, MAX_MESSAGE);
-  return newText ? "Updated the numbers in your roster." : "Everything is up to date.";
+  return (newText ? "Updated the numbers in your roster." : "Everything is up to date.") + note;
 }
 
 /** A link that connects this Discord user to the account they sign in to. */
@@ -549,10 +550,10 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     const data = { ...saved.data, rosterCard: { text: next, editedAt: Date.now() } };
     await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
     if (post) return startPost(data);
-    ctx.waitUntil(updatePosts(env, sub, data, deps));
-    if (fromParts) return reply(7, characterList(data, setup.emojis, "Saved."));
-    if (isPrivate) return reply(7, { content: "Saved. Your roster is up to date." });
-    return i.message ? reply(6) : whisper("Saved");
+    const note = await publish(data, "Saved.");
+    if (fromParts) return reply(7, characterList(data, setup.emojis, note));
+    if (isPrivate) return reply(7, { content: note });
+    return whisper(note);
   }
 
   // /roster, or "Post it again" from its answer
@@ -605,14 +606,21 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     return { name, ilvl, section: field("section")?.values?.[0], ...(score ? { power: { role, value: String(score) } } : {}) };
   }
 
+  /** After an edit: says how it gets into the posted rosters. Only guests' posts change right away, because they can't use /sync. */
+  async function publish(data: Record<string, unknown>, note: string): Promise<string> {
+    if (!(await postsOf(env, sub)).length) return `${note} Type /roster to post your roster.`;
+    if (!sub.startsWith("guest:")) return `${note} Use /sync to update your posted roster.`;
+    ctx.waitUntil(updatePosts(env, sub, data, deps));
+    return note;
+  }
+
   /** Saves the text and answers in the message it came from: with the list again, or just a line. */
   async function store(next: string, note: string, list: boolean): Promise<Response> {
     if (next.length > MAX_TEXT) return whisper("Your roster is full: a Discord message can't be longer.");
     if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
     const data = { ...saved.data, rosterCard: { text: next, editedAt: Date.now() } };
     await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
-    const done = note + ((await postsOf(env, sub)).length ? "" : " Type /roster to post your roster.");
-    ctx.waitUntil(updatePosts(env, sub, data, deps));
+    const done = await publish(data, note);
     const allowed_mentions = { parse: [] };
     if (!i.message) return reply(4, { content: done, flags: 64, allowed_mentions });
     return reply(7, list ? characterList(data, setup.emojis, done) : { flags: COMPONENTS_V2, components: [textPart(done)], allowed_mentions });
@@ -622,6 +630,10 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     if (sub.startsWith("guest:")) {
       const url = await connectUrl(env, user, origin);
       return reply(4, { content: "/sync needs a Lost Ark Hub account: it reads the characters in your planner there. Sign in, add them, then try again.", flags: 64, components: [{ type: 1, components: [linkButton("Open the planner", url)] }] });
+    }
+    if (!hasCharacters(saved.data) && text !== null) {
+      ctx.waitUntil(updatePosts(env, sub, saved.data, deps));
+      return whisper("Your posted roster now shows your latest text. Your planner is empty, so no numbers were changed.");
     }
     if (!hasCharacters(saved.data)) return reply(4, { content: "Your planner is empty. Add your characters there, then try again.", flags: 64, components: [{ type: 1, components: [linkButton("Open the planner", `${origin}/planner`)] }] });
     if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
@@ -638,7 +650,7 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
 
   function startPost(data: Record<string, unknown>): Response {
     if (!i.channel_id) return whisper("Something went wrong. Please try again.");
-    if (!can(i, VIEW_CHANNEL)) return whisper("I can't see this channel, so I couldn't keep your roster up to date. Ask a server admin to give me View Channel here.");
+    if (!can(i, VIEW_CHANNEL)) return whisper("I can't see this channel, so I couldn't update your roster later. Ask a server admin to give me View Channel here.");
     ctx.waitUntil(
       postRoster(env, sub, i, user, (card) => messageBody(data, setup.emojis, card)!, again, origin, deps).catch((err) => {
         console.error("Roster post:", err instanceof Error ? err.message : err);
@@ -762,12 +774,14 @@ async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: Disc
   // One the bot posted itself is replaced once it can be posted under the user's name.
   // So is a plain one that can be a table now: Discord doesn't let an old message change that much.
   if (old && !again && (old.hook || !can(i, MANAGE_WEBHOOKS)) && (old.card || !(can(i, MANAGE_WEBHOOKS) || can(i, EMBED_LINKS)))) {
-    const body = bodyFor(!!old.card);
+    // Only /sync changes it. Sending what it already shows tells whether the message still exists.
+    const guest = sub.startsWith("guest:");
+    const body = guest ? bodyFor(!!old.card) : sameBody(old);
     const res = await onPost(env, old, "PATCH", body, deps);
     if (res.ok) {
       await savePosts(env, sub, [...others, { ...old, sent: shows(body) }]);
       const show = linkButton("Show it", `https://discord.com/channels/${i.guild_id}/${channel}/${old.message}`);
-      await answerLater(env, i, { content: "Your roster is already in this channel. It's up to date.", components: [{ type: 1, components: [editButton(user), show, { type: 2, style: 2, label: "Post it again", custom_id: "again" }] }] }, deps);
+      await answerLater(env, i, { content: `Your roster is already in this channel.${guest ? "" : " Use /sync to update it."}`, components: [{ type: 1, components: [editButton(user), show, { type: 2, style: 2, label: "Post it again", custom_id: "again" }] }] }, deps);
       return;
     }
   }
@@ -776,9 +790,10 @@ async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: Disc
   if (old) await onPost(env, old, "DELETE", undefined, deps);
   await savePosts(env, sub, [...others, post]);
   let note = "Posted. Only you see this message. To change your roster later, right-click it (hold it on a phone), then Apps, Edit roster. Or type /editroster.";
+  if (!sub.startsWith("guest:")) note += " /sync then updates the posted one.";
   const buttons: unknown[] = [editButton(user)];
   if (sub.startsWith("guest:")) {
-    note += "\nIf you keep your characters in the site's planner, item levels update by themselves.";
+    note += "\nIf you keep your characters in the site's planner, /sync can update your item levels.";
     buttons.push(linkButton("Connect the planner", await connectUrl(env, user, origin)));
   }
   if (!post.hook && !can(i, MANAGE_WEBHOOKS)) {

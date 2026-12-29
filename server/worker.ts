@@ -13,7 +13,7 @@ import { NEWS_SOURCE, parseNews } from "../src/lib/news.ts";
 import { fetchPage, updateAutoTldrs, type Ai } from "./autoTldr.ts";
 import { handleGlobalBalance, updateGlobalBalance } from "./globalBalance.ts";
 import { handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe } from "./api.ts";
-import { handleDiscordLink, handleInteraction, setupBot, updatePosts, type BotEnv } from "./discordBot.ts";
+import { handleDiscordLink, handleInteraction, setupBot, type BotEnv } from "./discordBot.ts";
 import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
 import { handleFriends, handleGuides, handleNewsTldr, handlePages, handleRaidGuides, handleTldr, handleTldrImage, tldrUpdated } from "./social.ts";
 import { cleanUp, ipKey, withUserDb } from "./userDb.ts";
@@ -86,7 +86,7 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/auth/discord/callback": { GET: (req, env) => handleDiscordCallback(req, env) },
   "/api/auth/logout": { POST: (req, env) => handleLogout(req, env) },
   "/api/auth/me": { GET: (req, env) => handleMe(req, env) },
-  "/api/data": { "*": (req, env, ctx) => handleData(req, env, { onSave: (sub, data) => ctx.waitUntil(updatePosts(env, sub, data)) }) },
+  "/api/data": { "*": (req, env) => handleData(req, env) },
   "/api/discord/interactions": { POST: (req, env, ctx) => handleInteraction(req, env, ctx) },
   "/api/discord/link": { "*": (req, env) => handleDiscordLink(req, env) },
   "/api/account": { "*": (req, env) => handleDeleteAccount(req, env) },

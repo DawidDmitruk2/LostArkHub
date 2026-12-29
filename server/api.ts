@@ -26,8 +26,6 @@ export interface Env {
 }
 
 export interface Deps {
-  /** Called after an account's data was saved. */
-  onSave?: (sub: string, data: Record<string, unknown>) => void;
   getKeys?: KeyFetcher;
   now?: () => number;
   newId?: () => string;
@@ -308,7 +306,6 @@ export async function handleData(req: Request, env: Env, deps: Deps = {}): Promi
     await env.LAH_KV.put(key, JSON.stringify(record));
     // An account's first save: a roster written in Discord before that becomes part of it.
     if (!stored?.data) record.data = (await takeOverGuests(env, s.session.user.sub)) ?? data;
-    deps.onSave?.(s.session.user.sub, record.data);
     return json(record);
   }
 

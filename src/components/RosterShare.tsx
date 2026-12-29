@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
-import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, ROSTER_LINK, rosterTable, rosterUrl, updateLevels, type RosterCard, type RosterLine } from "../lib/rosterText";
+import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, ROSTER_LINK, rosterTable, rosterUrl, type RosterCard, type RosterLine } from "../lib/rosterText";
 import { useStored } from "../lib/store";
 import { CombatPowerIcon } from "./Gold";
 import { ClassIcon } from "./ClassIcon";
@@ -26,7 +26,7 @@ const Parts = ({ parts }: { parts: RosterLine["parts"] }) =>
     ),
   );
 
-/** Your roster as a short text you edit like a Discord message. The bot posts it in Discord and keeps it up to date (server/discordBot.ts). */
+/** Your roster as a short text you edit like a Discord message. The bot posts it in Discord; changes here show up there after a command (server/discordBot.ts). */
 export function RosterShare({ state, onClose }: { state: PlannerState; onClose: () => void }) {
   const { status } = useAuth();
   const chars = state.characters;
@@ -35,16 +35,10 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
   const box = useRef<HTMLTextAreaElement>(null);
   const touched = useRef(false);
 
-  // Item levels and combat power that went up since last time.
-  const levels = chars.map((c) => `${c.name}:${c.ilvl}:${JSON.stringify([c.combatPower, c.cpByRole])}`).join();
-  useEffect(() => {
-    const text = updateLevels(card.text, chars);
-    if (text !== card.text) setCard((c) => ({ ...c, text }));
-  }, [levels]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const bible = rosterUrl(state);
   const blocks = useMemo(() => rosterTable(card.text, chars, bible), [card.text, chars, bible]);
   const first = blocks.findIndex((b) => b.rows);
+  const powers = blocks.some((b) => b.rows?.some((r) => r.power));
 
   const edit = (text: string) => setCard({ text, editedAt: Date.now() });
 
@@ -195,7 +189,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
                     <tr>
                       <th>{b.title ?? (n === first ? "Character" : "")}</th>
                       <th>{n === first && "Item level"}</th>
-                      <th>{n === first && "Combat power"}</th>
+                      <th>{n === first && powers && "Combat power"}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -224,11 +218,11 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
           </div>
         </div>
         <p className="muted small">
-          Type anything. Planner characters get their icon and newest numbers by themselves; for others, start the line with <code>:</code> and pick a class. A <code>:</code> after the item level adds combat power.
+          Type anything. Planner characters get their icon by themselves; for others, start the line with <code>:</code> and pick a class. A <code>:</code> after the item level adds combat power.
         </p>
         <p className="small">
-          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this table under your name. Changes you make here show up there by themselves
-          {status === "signed-in" ? "." : ", if you're signed in."}
+          <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this table under your name. Changes here aren't sent to Discord until you use <code>/sync</code>, which also takes the newest item levels and combat power from your planner
+          {status === "signed-in" ? "." : ". It needs an account."}
         </p>
         <div className="sharebox__row">
           <a className="btn" href={BOT_INVITE} target="_blank" rel="noopener noreferrer">

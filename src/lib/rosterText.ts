@@ -1,6 +1,6 @@
 /**
  * The roster you share on Discord is plain text, edited like a Discord message. A line that starts with the name of a
- * character from the planner gets its class icon, and its item level follows the planner. Anyone else gets an icon by
+ * character from the planner gets its class icon; /sync fills in its numbers. Anyone else gets an icon by
  * starting the line with their class, like ":bard: Name - 1710". Combat power is ":dps: 4500" or ":support: 4500". Links are written [text](address);
  * the address "bible" stands for your roster page on lostark.bible.
  */
@@ -284,7 +284,7 @@ export function readNumber(typed: string): number | null {
   return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? Number(s) : null;
 }
 
-export const characterLine = (c: Chars[number]) => c.name + withPower(withLevel("", c.ilvl ? Math.floor(c.ilvl) : null), powerOf(c) ?? null);
+export const characterLine = (c: Chars[number]) => c.name + withLevel("", c.ilvl ? Math.floor(c.ilvl) : null);
 
 /** Combat power is shown without decimals. */
 function whole(typed: string): string {
@@ -304,28 +304,16 @@ const eachCharacter = (text: string, chars: Chars, change: (rest: string, c: Cha
     })
     .join("\n");
 
-/** Raises item levels and combat power that went up in the planner. Never lowers one: you may have typed a newer one yourself. */
-export function updateLevels(text: string, chars: Chars): string {
-  return eachCharacter(text, chars, (rest, c) => {
-    const level = levelIn(rest);
-    const now = Math.floor(c.ilvl ?? 0);
-    const next = level && now > Number(level.value.replace(",", ".")) ? withLevel(rest, now) : rest;
-    const typed = powerIn(rest);
-    const power = typed && powerOf(c, typed.role);
-    return power && power.role === typed.role && Number(power.value) > (readNumber(typed.value) ?? 0) ? withPower(next, power) : next;
-  });
-}
-
 /** Adds the combat power of planner characters that don't have it in the text yet. */
 export const addPower = (text: string, chars: Chars) => eachCharacter(text, chars, (rest, c) => (powerIn(rest) ? rest : withPower(rest, powerOf(c) ?? null)));
 
-/** For /sync: gives these characters exactly their item level and combat power, also where the line had none. Every other line stays as it is. */
-export function setLevels(text: string, chars: Chars): string {
+/** For /sync: gives these characters exactly their item level and combat power, also where the line had none (unless `add` is false). Every other line stays as it is. */
+export function setLevels(text: string, chars: Chars, add = true): string {
   return eachCharacter(text, chars, (rest, c) => {
-    const next = c.ilvl ? withLevel(rest, Math.floor(c.ilvl)) : rest;
+    const next = c.ilvl && (add || levelIn(rest)) ? withLevel(rest, Math.floor(c.ilvl)) : rest;
     const typed = powerIn(rest);
     const power = powerOf(c, typed?.role);
-    return power ? withPower(next, power) : next;
+    return power && (add || typed) ? withPower(next, power) : next;
   });
 }
 
@@ -350,7 +338,6 @@ export function defaultRoster(state: PlannerState): RosterCard {
   const section = (title: string, chars: Character[]) => (chars.length ? [`-----${title}-----\n${chars.map(characterLine).join("\n")}`] : []);
   const text = [
     "My roster",
-    ROSTER_LINK,
     ...section("MAIN", main ? [main] : []),
     ...section("Gold earners", rest.filter((c) => goldRaidCount(c) > 0)),
     ...section("Bench", rest.filter((c) => goldRaidCount(c) === 0)),

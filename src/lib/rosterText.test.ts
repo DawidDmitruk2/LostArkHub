@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./planner";
-import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterTable, rosterUrl, setLevels, updateLevels } from "./rosterText";
+import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterTable, rosterUrl, setLevels } from "./rosterText";
 
 const char = (name: string, className: string, ilvl: number, raids: unknown[] = []) => ({ id: name, name, className, ilvl, raids, extras: [] });
 const chars = [char("Snack", "Reaper", 1710.5), char("Lightsóut", "Breaker", 1780.8), char("Snackeater", "Souleater", 1720, [{ raidId: "serca", mode: 0 }])];
@@ -9,7 +9,7 @@ const state = { version: 2, characters: chars, done: {}, periods: { daily: 0, we
 describe("roster text", () => {
   it("starts from the planner", () => {
     expect(defaultRoster(state).text).toBe(
-      "My roster\n\n[Full roster](bible)\n\n-----MAIN-----\nLightsóut - 1780\n\n-----Gold earners-----\nSnackeater - 1720\n\n-----Bench-----\nSnack - 1710",
+      "My roster\n\n-----MAIN-----\nLightsóut - 1780\n\n-----Gold earners-----\nSnackeater - 1720\n\n-----Bench-----\nSnack - 1710",
     );
   });
 
@@ -26,12 +26,8 @@ describe("roster text", () => {
     expect(discordText(":bard: Pal", chars, "", () => "")).toBe("Pal");
   });
 
-  it("raises item levels from the planner but never lowers what was typed", () => {
-    expect(updateLevels("Lightsóut - 1770 (main)\nSnack - 1750\n:reaper: snack: 1700.25\nPal - 1600\n2026", chars)).toBe("Lightsóut - 1780 (main)\nSnack - 1750\n:reaper: snack: 1710\nPal - 1600\n2026");
-  });
-
   it("finds names typed without accents, preferring an exact one", () => {
-    expect(updateLevels("Lightsout - 1770", chars)).toBe("Lightsout - 1780");
+    expect(setLevels("Lightsout - 1770", chars)).toBe("Lightsout - 1780");
     const both = [...chars, char("Lightsout", "Bard", 1600)];
     expect(parseRoster("Lightsout\nLightsóut", both, "").map((l) => l.className)).toEqual(["Bard", "Breaker"]);
   });
@@ -53,8 +49,7 @@ describe("roster text", () => {
 
   it("handles item levels of 1 to 4 digits", () => {
     const low = [char("Newbie", "Bard", 302.5)];
-    expect(updateLevels("Newbie - 5\nNewbie - 45 (since 2026)\nNewbie - 460", low)).toBe("Newbie - 302\nNewbie - 302 (since 2026)\nNewbie - 460");
-    expect(setLevels("Newbie - 460\nNewbie: 7", low)).toBe("Newbie - 302\nNewbie: 302");
+    expect(setLevels("Newbie - 460\nNewbie: 7\nNewbie - 45 (since 2026)", low)).toBe("Newbie - 302\nNewbie: 302\nNewbie - 302 (since 2026)");
   });
 
   const strong = [
@@ -63,16 +58,14 @@ describe("roster text", () => {
   ];
 
   it("shows combat power in the colour of the role", () => {
-    expect(characterLine(strong[0])).toBe("Lights - 1780 :dps: 4512");
-    expect(characterLine(strong[1])).toBe("Pala - 1700 :support: 950");
+    expect(characterLine(strong[0])).toBe("Lights - 1780");
+    expect(addPower("Pala - 1700", strong)).toBe("Pala - 1700 :support: 950");
     expect(parseRoster("Lights - 1780 :dps: 4,500.75 (main)", strong, "")[0].parts).toEqual([{ text: "Lights - 1780 " }, { text: "4500", power: "dps" }, { text: " (main)" }]);
     expect(discordText("Pala :support: 7", strong, "", (n) => `<${n}> `)).toBe("<Paladin> Pala <support> 7");
   });
 
   it("keeps combat power up to date without mixing it up with the item level", () => {
-    expect(updateLevels("Lights :dps: 4000\nLights - 1700 :dps: 9999\nPala - 1700 :dps: 5 (alt)\nPala :support:\nPal :dps: 1", strong)).toBe(
-      "Lights :dps: 4512\nLights - 1780 :dps: 9999\nPala - 1700 :dps: 2000 (alt)\nPala :support: 950\nPal :dps: 1",
-    );
+    expect(setLevels("Lights\nLights - 1 :dps: 1\nPala :dps: 5 (alt)", strong, false)).toBe("Lights\nLights - 1780 :dps: 4512\nPala :dps: 2000 (alt)");
     const synced = setLevels("Lights :dps: 9999\nLights (main)\nPala - 1\nPal - 1 :dps: 1", strong);
     expect(synced).toBe("Lights - 1780 :dps: 4512\nLights - 1780 :dps: 4512 (main)\nPala - 1700 :support: 950\nPal - 1 :dps: 1");
     expect(setLevels(synced, strong)).toBe(synced);
