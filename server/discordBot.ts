@@ -6,9 +6,10 @@
  *                 the private answer to the command, and in the message's right-click menu (Apps, Edit roster). It goes through a
  *                 webhook of the bot, so it shows your name and picture; without Manage Webhooks the bot posts it itself.
  *                 Used again in the same channel, it updates the message where it is.
- *   /editroster   opens the text to edit; saving changes the site and every posted roster
- *   /addcharacter pick a class (its icon, or typed with suggestions), then name and item level
- *   /sync         reads item levels again, like opening the planner does; needs an account
+ *   /editroster   a button per character that opens a form, and one for the whole text; saving changes the site and
+ *                 every posted roster
+ *   /addcharacter pick a class (its icon, or typed with suggestions), then name, item level and combat power
+ *   /sync         reads item levels and combat power again, like opening the planner does; needs an account
  *
  * Without an account, /roster opens a text box to fill in. That text is kept like account data, for "guest:<discord id>",
  * and moves to the account once there is one. Saving an empty text removes the posted rosters (and a guest's text).
@@ -20,8 +21,8 @@
  * dcode:<code> -> a Discord user waiting to connect their site account (15 minutes). In KV: bot:setup.
  */
 import { CLASSES } from "../src/data/classes.ts";
-import { loadPlanner, type PlannerState } from "../src/lib/planner.ts";
-import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, defaultRoster, discordText, emojiName, findClasses, loadRosterCard, rosterUrl, sectionsOf, setLevels, updateLevels } from "../src/lib/rosterText.ts";
+import { canSwitchRole, loadPlanner, type PlannerState, type Role } from "../src/lib/planner.ts";
+import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, charactersIn, defaultRoster, editInRoster, discordText, emojiName, findClasses, loadRosterCard, powerOf, readNumber, rosterUrl, sectionsOf, setLevels, updateLevels, type RosterCharacter } from "../src/lib/rosterText.ts";
 import { onRequestGet as rosterLookup } from "../functions/api/roster.ts";
 import { refreshFromRosters } from "../src/lib/rosterSync.ts";
 import { configured, getSession, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
@@ -77,22 +78,24 @@ const COMMANDS = [
     integration_types: [0],
     options: [{ name: "class", type: 3, description: "Start typing a class, or leave it out to pick an icon", required: false, autocomplete: true }],
   },
-  { name: "sync", type: 1, description: "Update your item levels now (needs a Lost Ark Hub account)", contexts: [0], integration_types: [0] },
+  { name: "sync", type: 1, description: "Update item levels and combat power now (needs a Lost Ark Hub account)", contexts: [0], integration_types: [0] },
   // In the right-click menu of a message.
   { name: EDIT_MENU, type: 3, contexts: [0], integration_types: [0] },
 ];
 /** Change this when COMMANDS changes. */
-const COMMANDS_VERSION = 4;
+const COMMANDS_VERSION = 5;
+/** The bot's emojis: one per class, and the combat power icons (red for DPS, green for supports). */
+const ICONS = [...CLASSES.map((c) => c.name), "dps", "support"];
 /** Uploads per run: the free plan allows 50 outside requests per run. */
 const ICONS_PER_RUN = 20;
 
 interface Setup {
   commands?: number;
-  /** Emoji id per class name. */
+  /** Emoji id per name in ICONS. */
   emojis: Record<string, string>;
 }
 const readSetup = async (env: ReadyEnv): Promise<Setup> => (await read<Setup>(env, "bot:setup")) ?? { emojis: {} };
-const setupDone = (s: Setup) => s.commands === COMMANDS_VERSION && CLASSES.every((c) => s.emojis[c.name]);
+const setupDone = (s: Setup) => s.commands === COMMANDS_VERSION && ICONS.every((name) => s.emojis[name]);
 
 async function toBase64(res: Response): Promise<string> {
   let s = "";
@@ -100,7 +103,7 @@ async function toBase64(res: Response): Promise<string> {
   return btoa(s);
 }
 
-/** Registers the commands and uploads class icons that are missing. Stops when Discord says to slow down; the next run goes on. */
+/** Registers the commands and uploads icons that are missing. Stops when Discord says to slow down; the next run goes on. */
 export async function setupBot(env: BotEnv, deps: Deps = {}): Promise<void> {
   if (!botReady(env) || !env.ASSETS) return;
   const setup = await readSetup(env);
@@ -116,7 +119,7 @@ export async function setupBot(env: BotEnv, deps: Deps = {}): Promise<void> {
     const { items } = (await list.json()) as { items: { id: string; name: string }[] };
     const ids = new Map(items.map((e) => [e.name, e.id]));
     let left = ICONS_PER_RUN;
-    for (const { name } of CLASSES) {
+    for (const name of ICONS) {
       const emoji = emojiName(name);
       let id = ids.get(emoji);
       if (!id && left-- > 0) {
@@ -169,8 +172,11 @@ export function rosterMessage(data: Record<string, unknown>, emojis: Record<stri
   const text = rosterText(data);
   if (text === null) return null;
   const planner = plannerOf(data);
-  const lines = discordText(text, planner?.characters ?? [], planner ? rosterUrl(planner) : "https://lostark.bible", (c) => (emojis[c] ? `<:${emojiName(c)}:${emojis[c]}> ` : "")).split("\n");
-  // Icons take up part of the 2,000 characters a message can have.
+  const small: Record<string, string> = { dps: "⚔️ ", support: "🛡️ " };
+  const show = (big: boolean) =>
+    discordText(text, planner?.characters ?? [], planner ? rosterUrl(planner) : "https://lostark.bible", (c) => (emojis[c] && (big || !small[c]) ? `<:${emojiName(c)}:${emojis[c]}> ` : (small[c] ?? "")));
+  // Icons take up part of the 2,000 characters a message can have. In a long roster, combat power gets a normal emoji: those are short.
+  const lines = (show(true).length > MAX_MESSAGE ? show(false) : show(true)).split("\n");
   let cut = false;
   while (lines.join("\n").length > MAX_MESSAGE - 2) {
     lines.pop();
@@ -267,7 +273,7 @@ const reply = (type: number, data?: unknown) => json(data === undefined ? { type
 const whisper = (content: string) => reply(4, { content, flags: 64 });
 
 /** What someone without a roster on the site starts from. */
-const EXAMPLE = "Your name\n\n-----MAIN-----\n:bard: Character - 1750\n\n-----Gold earners-----\n:breaker: Character - 1730\n\n-----Bench-----\n:reaper: Character - 1700";
+const EXAMPLE = "Your name\n\n-----MAIN-----\n:bard: Character - 1750 :support: 1500\n\n-----Gold earners-----\n:breaker: Character - 1730 :dps: 3000\n\n-----Bench-----\n:reaper: Character - 1700";
 
 /** The text box. `then` is what saving does: "save" changes the posted rosters, "post" also posts one here. */
 const editor = (text: string, then: "save" | "post", planner: boolean) =>
@@ -278,7 +284,7 @@ const editor = (text: string, then: "save" | "post", planner: boolean) =>
       {
         type: 18,
         label: "Roster",
-        description: planner ? "Item levels follow your planner. Others: :bard: Name - 1710" : "Start a line with the class for its icon, like :bard: Name - 1710",
+        description: planner ? "Item levels follow your planner. Others: :bard: Name - 1710 :support: 1500" : "Start a line with the class for its icon, like :bard: Name - 1710 :support: 1500",
         component: { type: 4, custom_id: "text", style: 2, value: text, max_length: MAX_TEXT, required: false },
       },
     ],
@@ -300,24 +306,66 @@ function classGrid(emojis: Record<string, string>): Response {
   return reply(4, { flags: 64 | COMPONENTS_V2, components: [textPart("**Pick a class**"), ...rows] });
 }
 
-/** Name, item level and, when the roster has several, the section to add it to. */
-function characterBox(className: string, text: string): Response {
-  const sections = sectionsOf(text).slice(0, 25);
+/** The fields for one character: an empty form to add one, or `c` to edit. The role is only asked for classes that have both. */
+function characterBox(className: string, text: string, c?: RosterCharacter): Response {
+  const sections = sectionsOf(text);
+  const last = sections.length - 1;
+  const here = c ? sections.filter((s) => s.line < c.line).length - 1 : last;
+  const input = (label: string, id: string, max_length: number, placeholder: string | undefined, value: string | undefined, required = false) => ({
+    type: 18,
+    label,
+    component: { type: 4, custom_id: id, style: 1, max_length, required, ...(placeholder ? { placeholder } : {}), ...(value ? { value } : {}) },
+  });
+  const select = (label: string, id: string, options: { label: string; value: string; default?: boolean }[]) => ({ type: 18, label, component: { type: 3, custom_id: id, options } });
+  const role: Role = c?.power?.role ?? "support";
+  const titled = (s: { title: string }, n: number) => ({ label: s.title.slice(0, 90), value: String(n) });
   return reply(9, {
-    custom_id: `add:${className}`,
-    title: `Add character: ${className}`,
+    custom_id: c ? `char:${c.line}:${c.name}`.slice(0, 100) : `add:${className}`,
+    title: c ? `Edit character: ${className}` : `Add character: ${className}`,
     components: [
-      { type: 18, label: "Name", component: { type: 4, custom_id: "name", style: 1, max_length: 24, required: true } },
-      { type: 18, label: "Item level", component: { type: 4, custom_id: "ilvl", style: 1, max_length: 7, required: false, placeholder: "1710" } },
-      ...(sections.length > 1
-        ? [{ type: 18, label: "Section", component: { type: 3, custom_id: "section", options: sections.map((s, n) => ({ label: s.title.slice(0, 100), value: String(n), default: n === sections.length - 1 })) } }]
-        : []),
+      input("Name", "name", MAX_NAME, undefined, c?.name, true),
+      input("Item level (optional)", "ilvl", 7, "1710", c?.ilvl?.slice(0, 7)),
+      input("Combat power (optional)", "power", 10, "4500", c?.power?.value.slice(0, 10)),
+      ...(canSwitchRole(className) ? [select("Role", "role", (["support", "dps"] as const).map((r) => ({ label: r === "dps" ? "DPS" : "Support", value: r, default: r === role })))] : []),
+      ...(c
+        ? [
+            select("Section", "section", [
+              { label: here < 0 ? "Keep it where it is" : `Keep it in ${sections[here].title}`.slice(0, 100), value: "keep", default: true },
+              ...sections.map((s, n) => ({ ...titled(s, n), label: `Move to ${titled(s, n).label}` })).filter((_, n) => n !== here).slice(0, 23),
+              { label: "Remove from the roster", value: "remove" },
+            ]),
+          ]
+        : last > 0
+          ? [select("Section", "section", sections.map((s, n) => ({ ...titled(s, n), default: n === last })).slice(-25))]
+          : []),
     ],
   });
 }
+const MAX_NAME = 200;
+/** As many as fit in one message (40 parts), next to its text and the last row. */
+const MAX_BUTTONS = 28;
+
+/** A button per character, one to add someone and one for the whole text. */
+function characterList(data: Record<string, unknown>, emojis: Record<string, string>, note = "") {
+  const all = charactersIn(rosterText(data) ?? "", plannerOf(data)?.characters ?? []).filter((c) => c.name.length <= MAX_NAME);
+  const buttons = all.slice(0, MAX_BUTTONS).map((c) => ({
+    type: 2,
+    style: 2,
+    custom_id: `char:${c.line}:${c.name}`.slice(0, 100),
+    label: c.name.replace(/^\[([^\]]+)\].*$/, "$1").slice(0, 80),
+    ...(emojis[c.className] ? { emoji: { id: emojis[c.className], name: emojiName(c.className) } } : {}),
+  }));
+  const rows = Array.from({ length: Math.ceil(buttons.length / 5) }, (_, n) => ({ type: 1, components: buttons.slice(n * 5, n * 5 + 5) }));
+  const more = all.length > MAX_BUTTONS ? `\nOnly the first ${MAX_BUTTONS} fit here. Use Edit as text for the others.` : "";
+  const last = [
+    { type: 2, style: 1, label: "Add character", custom_id: "new" },
+    { type: 2, style: 2, label: "Edit as text", custom_id: "text" },
+  ];
+  return { flags: 64 | COMPONENTS_V2, components: [textPart(`${note ? `${note}\n` : ""}**Pick a character to edit**${more}`), ...rows, { type: 1, components: last }], allowed_mentions: { parse: [] } };
+}
 
 /**
- * Reads item levels from lostark.bible like the planner does when it opens, puts them in the planner and the roster text,
+ * Reads item levels and combat power from lostark.bible like the planner does when it opens, puts them in the planner and the roster text,
  * and says what changed. Only characters that are in the planner and were found change in the text.
  */
 async function syncLevels(env: ReadyBot, sub: string, saved: Saved, origin: string, deps: Deps): Promise<string> {
@@ -338,18 +386,25 @@ async function syncLevels(env: ReadyBot, sub: string, saved: Saved, origin: stri
   const planner = changes.reduce((s, fn) => fn(s), before);
   const level = (n?: number) => Math.floor(n ?? 0);
   const changed = planner.characters.flatMap((c) => {
-    const old = before.characters.find((b) => b.id === c.id)?.ilvl;
-    return level(old) === level(c.ilvl) ? [] : [`${c.name}: ${old ? level(old) : "?"} → ${level(c.ilvl)}`];
+    const old = before.characters.find((b) => b.id === c.id);
+    const [was, is] = [old && powerOf(old)?.value, powerOf(c)?.value];
+    const parts = [
+      ...(level(old?.ilvl) === level(c.ilvl) ? [] : [`${old?.ilvl ? level(old.ilvl) : "?"} → ${level(c.ilvl)}`]),
+      ...(!is || was === is ? [] : [`combat power ${was ?? "?"} → ${is}`]),
+    ];
+    return parts.length ? [`${c.name}: ${parts.join(", ")}`] : [];
   });
   const data: Record<string, unknown> = { ...now.data, planner };
   const card = loadRosterCard(now.data.rosterCard);
-  const text = card && setLevels(card.text, planner.characters.filter((c) => found.has(c.name.toLowerCase()))).slice(0, MAX_TEXT);
+  const synced = card && setLevels(card.text, planner.characters.filter((c) => found.has(c.name.toLowerCase())));
+  // No room for new numbers: only change those that are there.
+  const text = synced && synced.length > MAX_TEXT ? updateLevels(card.text, planner.characters) : synced;
   const newText = !!card && text !== card.text;
-  if (newText) data.rosterCard = { text, editedAt: Date.now() };
-  if (changed.length || newText) await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
+  if (newText) data.rosterCard = { text: text!.slice(0, MAX_TEXT), editedAt: Date.now() };
+  if (planner !== before || newText) await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
   await updatePosts(env, sub, data, deps);
   if (changed.length) return `Updated:\n${changed.join("\n")}`.slice(0, MAX_MESSAGE);
-  return newText ? "Updated the item levels in your roster." : "Everything is up to date.";
+  return newText ? "Updated the numbers in your roster." : "Everything is up to date.";
 }
 
 /** A link that connects this Discord user to the account they sign in to. */
@@ -382,21 +437,27 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   const again = i.type === 3 && i.data?.custom_id === "again";
   /** The class buttons of /addcharacter, and the box they open. */
   const adding = !!i.data?.custom_id?.startsWith("add:");
-  if (i.type === 3 && !again && !adding && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
+  /** The buttons of the character list, and the form they open. Only the owner of the list sees them. */
+  const picked = /^char:(\d+):(.*)$/s.exec(i.data?.custom_id ?? "");
+  const own = adding || !!picked || ["new", "text"].includes(i.data?.custom_id ?? "");
+  if (i.type === 3 && !again && !own && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
 
   if (i.type === 4) return reply(8, { choices: findClasses(String(i.data?.options?.find((o) => o.focused)?.value ?? "")).slice(0, 25).map((name) => ({ name, value: name })) });
 
   const { sub, saved } = await whose(env, user);
   const text = rosterText(saved.data);
+  const setup = await readSetup(env);
+  if (!setupDone(setup)) ctx.waitUntil(setupBot(env, deps));
+  /** The message this came from is the character list or the class icons. */
+  const fromParts = !!((i.message?.flags ?? 0) & COMPONENTS_V2);
   if (i.data?.name === "sync") return startSync();
-  if (i.data?.name === "addcharacter" || adding) return addCharacter();
+  if (i.data?.name === "addcharacter" || adding || i.data?.custom_id === "new") return addCharacter();
+  if (picked) return editCharacter(Number(picked[1]), picked[2]);
   const hasPlanner = hasCharacters(saved.data);
   if (i.type === 2 && i.data?.name === EDIT_MENU && !(await postsOf(env, sub)).some((p) => p.message === i.data?.target_id)) return whisper("This isn't your roster. Post your own with /roster.");
   if (i.type === 2 && text === null) return editor(EXAMPLE, "post", false);
-  if ((i.type === 3 && !again) || (i.type === 2 && i.data?.name !== "roster")) return editor(text ?? EXAMPLE, "save", hasPlanner);
-
-  const setup = await readSetup(env);
-  if (!setupDone(setup)) ctx.waitUntil(setupBot(env, deps));
+  if (i.type === 3 && (i.data?.custom_id === "text" || text === null)) return editor(text ?? EXAMPLE, "save", hasPlanner);
+  if ((i.type === 3 && !again) || (i.type === 2 && i.data?.name !== "roster")) return reply(4, characterList(saved.data, setup.emojis));
 
   if (i.type === 5) {
     const next = i.data?.components?.[0]?.component?.value?.slice(0, MAX_TEXT);
@@ -408,6 +469,7 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
       if (post) return whisper("Nothing to post: the text was empty.");
       ctx.waitUntil(removePosts(env, sub, deps));
       if (sub.startsWith("guest:")) await env.LAH_KV.delete(`data:${sub}`);
+      if (fromParts) return reply(7, { flags: COMPONENTS_V2, components: [textPart("Your posted rosters are removed.")] });
       return i.message && !isPrivate ? reply(6) : whisper("Your posted rosters are removed.");
     }
     if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
@@ -415,6 +477,7 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
     if (post) return startPost(data);
     ctx.waitUntil(updatePosts(env, sub, data, deps));
+    if (fromParts) return reply(7, characterList(data, setup.emojis, "Saved."));
     // Opened from a posted roster: change that message right away.
     if (isPrivate) return reply(7, { content: "Saved. Your roster is up to date." });
     return i.message ? reply(7, messageBody(rosterMessage(data, setup.emojis)!)) : whisper("Saved");
@@ -429,26 +492,58 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     if (i.type !== 5) {
       const typed = i.type === 3 ? i.data?.custom_id?.slice(4) : i.data?.options?.find((o) => o.name === "class")?.value;
       const className = typed && CLASSES.find((c) => emojiName(c.name) === emojiName(typed))?.name;
-      return className ? characterBox(className, text ?? "") : classGrid((await readSetup(env)).emojis);
+      return className ? characterBox(className, text ?? "") : classGrid(setup.emojis);
     }
-    const field = (id: string) => i.data?.components?.find((c) => c.component?.custom_id === id)?.component;
     const className = i.data!.custom_id!.slice(4);
+    if (!CLASSES.some((c) => c.name === className)) return whisper("Something went wrong. Please try again.");
+    const form = readForm(className);
+    if (typeof form === "string") return whisper(form);
+    const known = plannerOf(saved.data)?.characters.find((c) => c.name.toLowerCase() === form.name.toLowerCase() && (!c.className || c.className === className));
+    const ilvl = form.ilvl ? Number(form.ilvl) : known?.ilvl;
+    const power = form.power ?? (known && powerOf(known));
+    const next = addToRoster(text ?? "", { name: form.name, className, ilvl, power }, /^\d+$/.test(form.section ?? "") ? Number(form.section) : undefined);
+    return store(next, `Saved **${form.name}**.`, false);
+  }
+
+  async function editCharacter(line: number, name: string): Promise<Response> {
+    const all = charactersIn(text ?? "", plannerOf(saved.data)?.characters ?? []);
+    // The text may have changed since the list was made. The name can be cut off in the id.
+    const same = all.filter((c) => c.name === name || (name.length > 80 && c.name.startsWith(name)));
+    const c = same.find((x) => x.line === line) ?? same[0];
+    if (!c) return whisper("This character isn't in your roster anymore. Use /editroster again.");
+    if (i.type !== 5) return characterBox(c.className, text!, c);
+    const form = readForm(c.className);
+    if (typeof form === "string") return whisper(form);
+    const { section } = form;
+    const next = editInRoster(text!, c, { name: form.name, ilvl: form.ilvl, power: form.power }, section === "remove" ? "remove" : /^\d+$/.test(section ?? "") ? Number(section) : undefined);
+    return store(next, section === "remove" ? `Removed **${c.name}**.` : `Saved **${form.name}**.`, true);
+  }
+
+  /** What was filled in for a character, or what is wrong with it. */
+  function readForm(className: string) {
+    const field = (id: string) => i.data?.components?.find((c) => c.component?.custom_id === id)?.component;
     const name = field("name")?.value?.trim() ?? "";
-    const level = field("ilvl")?.value?.trim().replace(",", ".") ?? "";
-    if (!CLASSES.some((c) => c.name === className) || !name) return whisper("Something went wrong. Please try again.");
-    if (level && !/^\d{3,4}(\.\d+)?$/.test(level)) return whisper(`"${level}" isn't an item level. Use a number like 1710.`);
-    const known = plannerOf(saved.data)?.characters.find((c) => c.name.toLowerCase() === name.toLowerCase())?.ilvl;
-    const section = field("section")?.values?.[0];
-    const next = addToRoster(text ?? "", { name, className, ilvl: level ? Number(level) : known }, section === undefined ? undefined : Number(section));
+    const ilvl = field("ilvl")?.value?.trim().replace(",", ".") ?? "";
+    const cp = field("power")?.value?.trim() ?? "";
+    if (!name) return "Something went wrong. Please try again.";
+    if (ilvl && !/^[1-9]\d{0,3}(\.\d+)?$/.test(ilvl)) return `"${ilvl}" isn't an item level. Use a number like 1710.`;
+    const score = cp ? readNumber(cp) : null;
+    if (cp && !score) return `"${cp}" isn't a combat power. Use a number like 4500.`;
+    const role: Role = canSwitchRole(className) && field("role")?.values?.[0] !== "dps" ? "support" : "dps";
+    return { name, ilvl, section: field("section")?.values?.[0], ...(score ? { power: { role, value: String(score) } } : {}) };
+  }
+
+  /** Saves the text and answers in the message it came from: with the list again, or just a line. */
+  async function store(next: string, note: string, list: boolean): Promise<Response> {
     if (next.length > MAX_TEXT) return whisper("Your roster is full: a Discord message can't be longer.");
     if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
     const data = { ...saved.data, rosterCard: { text: next, editedAt: Date.now() } };
     await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
-    const posted = (await postsOf(env, sub)).length > 0;
+    const done = note + ((await postsOf(env, sub)).length ? "" : " Type /roster to post your roster.");
     ctx.waitUntil(updatePosts(env, sub, data, deps));
-    const done = `Saved **${name}**.${posted ? "" : " Type /roster to post your roster."}`;
     const allowed_mentions = { parse: [] };
-    return i.message ? reply(7, { flags: COMPONENTS_V2, components: [textPart(done)], allowed_mentions }) : reply(4, { content: done, flags: 64, allowed_mentions });
+    if (!i.message) return reply(4, { content: done, flags: 64, allowed_mentions });
+    return reply(7, list ? characterList(data, setup.emojis, done) : { flags: COMPONENTS_V2, components: [textPart(done)], allowed_mentions });
   }
 
   async function startSync(): Promise<Response> {

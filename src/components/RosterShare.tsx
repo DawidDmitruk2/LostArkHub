@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
-import { BOT_PERMISSIONS, MAX_TEXT, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
+import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
 import { useStored } from "../lib/store";
+import { CombatPowerIcon } from "./Gold";
 import { ClassIcon } from "./ClassIcon";
 import { Modal } from "./Modal";
 
@@ -17,8 +18,8 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
   const box = useRef<HTMLTextAreaElement>(null);
   const touched = useRef(false);
 
-  // Item levels that went up since last time.
-  const levels = chars.map((c) => `${c.name}:${c.ilvl}`).join();
+  // Item levels and combat power that went up since last time.
+  const levels = chars.map((c) => `${c.name}:${c.ilvl}:${JSON.stringify([c.combatPower, c.cpByRole])}`).join();
   useEffect(() => {
     const text = updateLevels(card.text, chars);
     if (text !== card.text) setCard((c) => ({ ...c, text }));
@@ -51,7 +52,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
     }
   };
 
-  /** The class being typed at the start of the cursor's line, like ":bre". */
+  /** The class being typed at the start of the cursor's line, like ":bre", or combat power later in the line, like ":dps". */
   const [typing, setTyping] = useState<{ from: number; to: number; options: string[]; at: number } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   // Only when the highlight moves or the list changes, so scrolling through it isn't undone by a redraw.
@@ -65,8 +66,11 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
     if (!el) return;
     const to = el.selectionStart;
     const start = el.value.lastIndexOf("\n", to - 1) + 1;
-    const m = to === el.selectionEnd ? /^\s*:([\w ]*)$/.exec(el.value.slice(start, to)) : null;
-    const options = m ? findClasses(m[1]) : [];
+    const before = to === el.selectionEnd ? el.value.slice(start, to) : "";
+    const first = /^\s*:([\w ]*)$/.exec(before);
+    // Further on in a line it's combat power.
+    const m = first ?? /\S\s+:(\w*)$/.exec(before);
+    const options = !m ? [] : first ? findClasses(m[1]) : ["dps", "support"].filter((r) => r.startsWith(m[1].toLowerCase()));
     setTyping((t) => (m && options.length ? { from: to - m[1].length - 1, to, options, at: t && t.options.join() === options.join() ? t.at : 0 } : null));
   };
   const pickClass = (name: string) => {
@@ -100,6 +104,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
   };
 
   const missing = missingFrom(card.text, chars);
+  const withPower = addPower(card.text, chars);
   return (
     <Modal label="Share roster" eyebrow="Share" title="Share roster" onClose={onClose} wide>
       <div className="sharebox">
@@ -127,7 +132,18 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
               <div ref={list} className="rostershare__add rostershare__classes" role="listbox" aria-label="Classes" onMouseDown={(e) => e.preventDefault()}>
                 {typing.options.map((name, n) => (
                   <button key={name} role="option" aria-selected={n === typing.at} className="pill-link" onClick={() => pickClass(name)}>
-                    <ClassIcon className={name} /> {name}
+                    {name === "dps" || name === "support" ? (
+                      <>
+                        <span className={`cp cp--${name}`}>
+                          <CombatPowerIcon size={16} support={name === "support"} />
+                        </span>
+                        Combat power ({name === "dps" ? "DPS" : "support"})
+                      </>
+                    ) : (
+                      <>
+                        <ClassIcon className={name} /> {name}
+                      </>
+                    )}
                   </button>
                 ))}
               </div>
@@ -141,6 +157,11 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
               <button className="pill-link" onClick={() => addLine("\n-----Section-----", "Section")}>
                 + Section
               </button>
+              {withPower !== card.text && (
+                <button className="pill-link" onClick={() => (withPower.length > MAX_TEXT ? setNote("That's the longest message Discord allows.") : edit(withPower))}>
+                  + Combat power
+                </button>
+              )}
               {!card.text.includes("](bible)") && (
                 <button className="pill-link" onClick={() => addLine(ROSTER_LINK, "Full roster")}>
                   + Roster link
@@ -158,6 +179,11 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
                       <a key={k} href={part.url} target="_blank" rel="noopener noreferrer">
                         {part.text}
                       </a>
+                    ) : part.power ? (
+                      <span key={k} className={`cp cp--${part.power}`}>
+                        <CombatPowerIcon size={15} support={part.power === "support"} />
+                        {part.text}
+                      </span>
                     ) : (
                       part.text
                     ),
@@ -168,7 +194,7 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
           </div>
         </div>
         <p className="muted small">
-          Type anything. Planner characters get their icon and newest item level by themselves; for others, start the line with <code>:</code> and pick a class.
+          Type anything. Planner characters get their icon and newest numbers by themselves; for others, start the line with <code>:</code> and pick a class. A <code>:</code> after the item level adds combat power.
         </p>
         <p className="small">
           <strong>In Discord:</strong> type <code>/roster</code> and the Lost Ark Hub bot posts this under your name, with the class icons. Changes you make here show up there by themselves

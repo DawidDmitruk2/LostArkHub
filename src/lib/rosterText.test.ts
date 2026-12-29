@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./planner";
-import { defaultRoster, discordText, emojiName, missingFrom, parseRoster, rosterUrl, setLevels, updateLevels } from "./rosterText";
+import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterUrl, setLevels, updateLevels } from "./rosterText";
 
 const char = (name: string, className: string, ilvl: number, raids: unknown[] = []) => ({ id: name, name, className, ilvl, raids, extras: [] });
 const chars = [char("Snack", "Reaper", 1710.5), char("Lightsóut", "Breaker", 1780.8), char("Snackeater", "Souleater", 1720, [{ raidId: "serca", mode: 0 }])];
@@ -49,6 +49,66 @@ describe("roster text", () => {
     expect(fix("Lightsóut - 1770,5")).toBe("Lightsóut - 1780");
     expect(fix("Lightsóut 2 - 1700")).toBe("Lightsóut 2 - 1780");
     expect(fix(fix("Lightsóut - 1231231"))).toBe("Lightsóut - 1780");
+  });
+
+  it("handles item levels of 1 to 4 digits", () => {
+    const low = [char("Newbie", "Bard", 302.5)];
+    expect(updateLevels("Newbie - 5\nNewbie - 45 (since 2026)\nNewbie - 460", low)).toBe("Newbie - 302\nNewbie - 302 (since 2026)\nNewbie - 460");
+    expect(setLevels("Newbie - 460\nNewbie: 7", low)).toBe("Newbie - 302\nNewbie: 302");
+  });
+
+  const strong = [
+    { ...char("Lights", "Breaker", 1780), combatPower: { score: 4512.345 } },
+    { ...char("Pala", "Paladin", 1700), combatPower: { score: 900, support: true }, cpByRole: { dps: 2000, support: 950 } },
+  ];
+
+  it("shows combat power in the colour of the role", () => {
+    expect(characterLine(strong[0])).toBe("Lights - 1780 :dps: 4512.35");
+    expect(characterLine(strong[1])).toBe("Pala - 1700 :support: 950");
+    expect(parseRoster("Lights - 1780 :dps: 4500 (main)", strong, "")[0].parts).toEqual([{ text: "Lights - 1780 " }, { text: "4500", power: "dps" }, { text: " (main)" }]);
+    expect(discordText("Pala :support: 7", strong, "", (n) => `<${n}> `)).toBe("<Paladin> Pala <support> 7");
+  });
+
+  it("keeps combat power up to date without mixing it up with the item level", () => {
+    expect(updateLevels("Lights :dps: 4000\nLights - 1700 :dps: 9999\nPala - 1700 :dps: 5 (alt)\nPala :support:\nPal :dps: 1", strong)).toBe(
+      "Lights :dps: 4512.35\nLights - 1780 :dps: 9999\nPala - 1700 :dps: 2000 (alt)\nPala :support: 950\nPal :dps: 1",
+    );
+    const synced = setLevels("Lights :dps: 9999\nLights (main)\nPala - 1\nPal - 1 :dps: 1", strong);
+    expect(synced).toBe("Lights - 1780 :dps: 4512.35\nLights - 1780 :dps: 4512.35 (main)\nPala - 1700 :support: 950\nPal - 1 :dps: 1");
+    expect(setLevels(synced, strong)).toBe(synced);
+    expect(addPower("Lights - 1700 (x)\nPala :dps: 1", strong)).toBe("Lights - 1700 :dps: 4512.35 (x)\nPala :dps: 1");
+  });
+
+  it("reads numbers of any size", () => {
+    expect(["7", "45", "4,512.34", "4512,34", "12 345", "4512"].map(readNumber)).toEqual([7, 45, 4512.34, 4512.34, 12345, 4512]);
+    expect(["", "0", "-5", "4k", "1.2.3"].map(readNumber)).toEqual([null, null, null, null, null]);
+  });
+
+  const text = "Me 2026\n---MAIN---\nLights - 1780 (main)\n\n---Bench---\n:bard: Pal the 2nd: 1700 :support: 45\n:reaper: [Ren](https://x.example) - 1650\n:artist: Solo";
+
+  it("finds the characters in the text", () => {
+    expect(charactersIn(text, strong)).toEqual([
+      { line: 2, className: "Breaker", name: "Lights", ilvl: "1780" },
+      { line: 5, className: "Bard", name: "Pal the 2nd", ilvl: "1700", power: { role: "support", value: "45" } },
+      { line: 6, className: "Reaper", name: "[Ren](https://x.example)", ilvl: "1650" },
+      { line: 7, className: "Artist", name: "Solo" },
+    ]);
+  });
+
+  it("edits, moves and removes one character", () => {
+    const [lights, pal, ren, solo] = charactersIn(text, strong);
+    const line = (t: string, n: number) => t.split("\n")[n];
+    expect(editInRoster(text, lights, { name: "Lights", ilvl: "1780" })).toBe(text);
+    expect(line(editInRoster(text, lights, { name: "Dark", ilvl: "1785", power: { role: "dps", value: "5" } }), 2)).toBe(":breaker: Dark - 1785 :dps: 5 (main)");
+    expect(line(editInRoster(text, pal, { name: "Pal", ilvl: "" }), 5)).toBe(":bard: Pal");
+    expect(line(editInRoster(text, ren, { name: ren.name, ilvl: "1660" }), 6)).toBe(":reaper: [Ren](https://x.example) - 1660");
+    expect(editInRoster(text, solo, { name: "Solo", ilvl: "7" }, 0).split("\n").slice(2)).toEqual(["Lights - 1780 (main)", ":artist: Solo - 7", "", "---Bench---", text.split("\n")[5], text.split("\n")[6]]);
+    expect(editInRoster(text, lights, { name: "Lights", ilvl: "1780" }, 1).split("\n").slice(1)).toEqual(["---MAIN---", "", ...text.split("\n").slice(4), "Lights - 1780 (main)"]);
+    expect(editInRoster(text, solo, { name: "", ilvl: "" }, "remove")).toBe(text.replace("\n:artist: Solo", ""));
+  });
+
+  it("adding someone again keeps the numbers that weren't given", () => {
+    expect(addToRoster("x\n:bard: Pal - 1700 :support: 45", { name: "Pal", className: "Bard", ilvl: 1710 })).toBe("x\n:bard: Pal - 1710 :support: 45");
   });
 
   it("knows who isn't in the text yet", () => {

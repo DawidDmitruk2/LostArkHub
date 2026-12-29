@@ -1612,6 +1612,7 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .rostershare__preview p { display: flex; align-items: center; gap: 5px; min-height: 24px; margin: 0; line-height: 24px; white-space: pre-wrap; }
 .rostershare__preview p > span { min-width: 0; }
 .rostershare__preview .classicon { width: 22px; height: 22px; }
+.rostershare__preview .cp { font-size: inherit; vertical-align: top; }
 .rostershare__preview a { color: #4e9bf5; text-decoration: none; }
 .rostershare__reset { margin-left: auto; }
 @media (max-width: 640px) {
