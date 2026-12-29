@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
-import { drawRoster } from "../lib/rosterImage";
 import { BOT_PERMISSIONS, MAX_TEXT, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, parseRoster, ROSTER_LINK, rosterUrl, updateLevels, type RosterCard } from "../lib/rosterText";
 import { useStored } from "../lib/store";
 import { ClassIcon } from "./ClassIcon";
@@ -9,18 +8,14 @@ import { Modal } from "./Modal";
 
 const BOT_INVITE = "https://discord.com/oauth2/authorize?client_id=1577358284833161497&scope=bot+applications.commands&permissions=" + BOT_PERMISSIONS;
 
-const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("No picture"))), "image/png"));
-
 /** Your roster as a short text you edit like a Discord message. The bot posts it in Discord and keeps it up to date (server/discordBot.ts). */
 export function RosterShare({ state, onClose }: { state: PlannerState; onClose: () => void }) {
   const { status } = useAuth();
   const chars = state.characters;
   const [card, setCard] = useStored<RosterCard>("rosterCard", () => defaultRoster(state), loadRosterCard);
-  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const touched = useRef(false);
-  const preview = useRef<HTMLDivElement>(null);
 
   // Item levels that went up since last time.
   const levels = chars.map((c) => `${c.name}:${c.ilvl}`).join();
@@ -31,19 +26,6 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
 
   const bible = rosterUrl(state);
   const lines = useMemo(() => parseRoster(card.text, chars, bible), [card.text, chars, bible]);
-  useEffect(() => {
-    let alive = true;
-    void drawRoster(lines).then((c) => alive && setCanvas(c));
-    return () => {
-      alive = false;
-    };
-  }, [lines]);
-  useEffect(() => {
-    if (!canvas) return;
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Preview of your roster");
-    preview.current?.replaceChildren(canvas);
-  }, [canvas]);
 
   const edit = (text: string) => setCard({ text, editedAt: Date.now() });
 
@@ -106,24 +88,6 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
     e.preventDefault();
   };
 
-  const copyPicture = async () => {
-    if (!canvas) return;
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": toBlob(canvas) })]);
-      setNote("Copied");
-    } catch {
-      setNote("This browser doesn't allow copying pictures. Use Download instead.");
-    }
-  };
-  const download = async () => {
-    if (!canvas) return;
-    const url = URL.createObjectURL(await toBlob(canvas));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "roster.png";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
   const startOver = () => {
     if (window.confirm("Replace your text with a new one from the planner?")) edit(defaultRoster(state).text);
   };
@@ -177,7 +141,24 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
               )}
             </div>
           </div>
-          <div className="rostershare__preview" ref={preview} />
+          <div className="rostershare__preview" aria-label="Preview">
+            {lines.map((l, n) => (
+              <p key={n}>
+                {l.className && <ClassIcon className={l.className} />}
+                <span>
+                  {l.parts.map((part, k) =>
+                    part.url ? (
+                      <a key={k} href={part.url} target="_blank" rel="noopener noreferrer">
+                        {part.text}
+                      </a>
+                    ) : (
+                      part.text
+                    ),
+                  )}
+                </span>
+              </p>
+            ))}
+          </div>
         </div>
         <p className="muted small">
           Type anything. Planner characters get their icon and newest item level by themselves; for others, start the line with <code>:</code> and pick a class.
@@ -190,12 +171,6 @@ export function RosterShare({ state, onClose }: { state: PlannerState; onClose: 
           <a className="btn" href={BOT_INVITE} target="_blank" rel="noopener noreferrer">
             Add the bot to a server ↗
           </a>
-          <button className="btn btn--ghost" onClick={() => void copyPicture()} disabled={!canvas}>
-            Copy picture
-          </button>
-          <button className="btn btn--ghost" onClick={() => void download()} disabled={!canvas}>
-            Download
-          </button>
           <button className="linkbtn small rostershare__reset" onClick={startOver}>
             Start over
           </button>

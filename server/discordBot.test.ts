@@ -245,6 +245,11 @@ describe("/addcharacter and /sync", () => {
     expect((await stored("data:discord:5")).data).toMatchObject({ notepad: "keep", planner: { characters: [{ ilvl: 1782 }] } });
     await send({ type: 2, data: { name: "sync" } });
     expect(calls.at(-1)!.body.content).toBe("Everything is up to date.");
+    await save("Lights\nPal - 1600");
+    await send({ type: 2, data: { name: "sync" } });
+    expect(calls.at(-1)!.body.content).toBe("Updated the item levels in your roster.");
+    expect(calls.at(-2)!.body.content).toBe("<:breaker:9> Lights - 1782\nPal - 1600");
+    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("Lights - 1782\nPal - 1600");
     (deps as any).lookup = async () => new Response("", { status: 502 });
     await send({ type: 2, data: { name: "sync" } });
     expect(calls.at(-1)!.body.content).toContain("Couldn't find");

@@ -62,7 +62,7 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 }
 
 /** Text cut with "…" to fit `max` pixels. */
-export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
@@ -85,7 +85,7 @@ function raidLine(g: ImageGroup): string {
 
 /** Class icons (white) by class name; one that can't be loaded is left out. */
 type Icons = Map<string, HTMLImageElement>;
-export async function loadIcons(classNames: (string | undefined)[]): Promise<Icons> {
+async function loadIcons(classNames: (string | undefined)[]): Promise<Icons> {
   const names = new Set(classNames.filter((c): c is string => !!c));
   const icons: Icons = new Map();
   await Promise.all(

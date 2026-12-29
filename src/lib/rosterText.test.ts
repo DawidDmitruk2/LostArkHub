@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./planner";
-import { defaultRoster, discordText, emojiName, missingFrom, parseRoster, rosterUrl, updateLevels } from "./rosterText";
+import { defaultRoster, discordText, emojiName, missingFrom, parseRoster, rosterUrl, setLevels, updateLevels } from "./rosterText";
 
 const char = (name: string, className: string, ilvl: number, raids: unknown[] = []) => ({ id: name, name, className, ilvl, raids, extras: [] });
 const chars = [char("Snack", "Reaper", 1710.5), char("Lightsóut", "Breaker", 1780.8), char("Snackeater", "Souleater", 1720, [{ raidId: "serca", mode: 0 }])];
@@ -34,6 +34,11 @@ describe("roster text", () => {
     expect(updateLevels("Lightsout - 1770", chars)).toBe("Lightsout - 1780");
     const both = [...chars, char("Lightsout", "Bard", 1600)];
     expect(parseRoster("Lightsout\nLightsóut", both, "").map((l) => l.className)).toEqual(["Bard", "Breaker"]);
+  });
+
+  it("/sync sets exact levels of planner characters and leaves every other line alone", () => {
+    const others = "My roster 2026\n-----MAIN-----\nPal - 1600\nPal\n:bard: Lightsout - 1500";
+    expect(setLevels(`${others}\nLightsóut\nLightsout - \nSnack - 1750\n:reaper: snack (alt)`, chars)).toBe(`${others}\nLightsóut - 1780\nLightsout - 1780\nSnack - 1710\n:reaper: snack - 1710 (alt)`);
   });
 
   it("knows who isn't in the text yet", () => {

@@ -21,7 +21,7 @@
  */
 import { CLASSES } from "../src/data/classes.ts";
 import { loadPlanner, type PlannerState } from "../src/lib/planner.ts";
-import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, defaultRoster, discordText, emojiName, findClasses, loadRosterCard, rosterUrl, sectionsOf, updateLevels } from "../src/lib/rosterText.ts";
+import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, defaultRoster, discordText, emojiName, findClasses, loadRosterCard, rosterUrl, sectionsOf, setLevels, updateLevels } from "../src/lib/rosterText.ts";
 import { onRequestGet as rosterLookup } from "../functions/api/roster.ts";
 import { refreshFromRosters } from "../src/lib/rosterSync.ts";
 import { configured, getSession, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
@@ -318,10 +318,19 @@ function characterBox(className: string, text: string): Response {
   });
 }
 
-/** Reads item levels from lostark.bible like the planner does when it opens, saves them and says what changed. */
+/**
+ * Reads item levels from lostark.bible like the planner does when it opens, puts them in the planner and the roster text,
+ * and says what changed. Only characters that are in the planner and were found change in the text.
+ */
 async function syncLevels(env: ReadyBot, sub: string, saved: Saved, origin: string, deps: Deps): Promise<string> {
   const changes: ((s: PlannerState) => PlannerState)[] = [];
-  const lookup = deps.lookup ?? (((path: string) => rosterLookup({ request: new Request(origin + path) })) as unknown as typeof fetch);
+  const ask = deps.lookup ?? (((path: string) => rosterLookup({ request: new Request(origin + path) })) as unknown as typeof fetch);
+  const found = new Set<string>();
+  const lookup = (async (path: string) => {
+    const res = await ask(path);
+    if (res.ok) for (const m of ((await res.clone().json()) as { members: { name: string }[] }).members) found.add(m.name.toLowerCase());
+    return res;
+  }) as unknown as typeof fetch;
   await refreshFromRosters(plannerOf(saved.data)!, (fn) => void changes.push(fn), lookup);
   if (!changes.length) return "Couldn't find your characters on lostark.bible right now. Please try again later.";
   // The lookups take a moment: use what's saved now, not what was saved before them.
@@ -334,10 +343,15 @@ async function syncLevels(env: ReadyBot, sub: string, saved: Saved, origin: stri
     const old = before.characters.find((b) => b.id === c.id)?.ilvl;
     return level(old) === level(c.ilvl) ? [] : [`${c.name}: ${old ? level(old) : "?"} → ${level(c.ilvl)}`];
   });
-  const data = { ...now.data, planner };
-  if (changed.length) await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
+  const data: Record<string, unknown> = { ...now.data, planner };
+  const card = loadRosterCard(now.data.rosterCard);
+  const text = card && setLevels(card.text, planner.characters.filter((c) => found.has(c.name.toLowerCase()))).slice(0, MAX_TEXT);
+  const newText = !!card && text !== card.text;
+  if (newText) data.rosterCard = { text, editedAt: Date.now() };
+  if (changed.length || newText) await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
   await updatePosts(env, sub, data, deps);
-  return changed.length ? `Updated:\n${changed.join("\n")}`.slice(0, MAX_MESSAGE) : "Everything is up to date.";
+  if (changed.length) return `Updated:\n${changed.join("\n")}`.slice(0, MAX_MESSAGE);
+  return newText ? "Updated the item levels in your roster." : "Everything is up to date.";
 }
 
 /** A link that connects this Discord user to the account they sign in to. */

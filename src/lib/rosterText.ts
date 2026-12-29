@@ -41,9 +41,11 @@ type Chars = Pick<Character, "name" | "className" | "ilvl">[];
 function charOf(line: string, chars: Chars): Chars[number] | undefined {
   const typed = line.replace(TOKEN, "").trimStart();
   const s = fold(typed);
+  /** ":bard: Lightsout" isn't the Breaker Lightsóut from the planner. */
+  const typedClass = classByToken.get(squash(TOKEN.exec(line)?.[1] ?? ""));
   const exact = (c: Chars[number]) => Number(typed.toLowerCase().startsWith(c.name.toLowerCase()));
   return chars
-    .filter((c) => c.name && s.startsWith(fold(c.name)) && !/^[\p{L}\p{N}]/u.test(s.slice(c.name.length)))
+    .filter((c) => c.name && s.startsWith(fold(c.name)) && !/^[\p{L}\p{N}]/u.test(s.slice(c.name.length)) && (exact(c) || !typedClass || !c.className || typedClass === c.className))
     .sort((a, b) => b.name.length - a.name.length || exact(b) - exact(a))[0];
 }
 
@@ -121,6 +123,22 @@ export function updateLevels(text: string, chars: Chars): string {
       const from = fold(line).indexOf(fold(c.name)) + c.name.length;
       const now = Math.floor(c.ilvl);
       return line.slice(0, from) + line.slice(from).replace(/\b\d{4}(\.\d+)?\b/, (old) => (now > Number(old) ? String(now) : old));
+    })
+    .join("\n");
+}
+
+/** For /sync: gives these characters exactly their item level, also where the line had none. Every other line stays as it is. */
+export function setLevels(text: string, chars: Chars): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const c = charOf(line, chars);
+      if (!c?.ilvl) return line;
+      const from = fold(line).indexOf(fold(c.name)) + c.name.length;
+      const [name, rest] = [line.slice(0, from), line.slice(from)];
+      const level = String(Math.floor(c.ilvl));
+      const old = /\b\d{4}(\.\d+)?\b/;
+      return name + (old.test(rest) ? rest.replace(old, level) : ` - ${level}${rest.replace(/^[\s:-]+$/, "")}`);
     })
     .join("\n");
 }
