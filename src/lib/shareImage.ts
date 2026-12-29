@@ -62,7 +62,7 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 }
 
 /** Text cut with "…" to fit `max` pixels. */
-function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
@@ -83,10 +83,10 @@ function raidLine(g: ImageGroup): string {
   return [raid?.name, mode?.label, mode?.ilvl].filter(Boolean).join(" · ");
 }
 
-/** The class icons (white) of everyone in the groups, by class name; one that can't be loaded is left out. */
+/** Class icons (white) by class name; one that can't be loaded is left out. */
 type Icons = Map<string, HTMLImageElement>;
-async function loadIcons(groups: ImageGroup[]): Promise<Icons> {
-  const names = new Set(groups.flatMap((g) => g.slots.map((m) => m?.className)).filter((c): c is string => !!c));
+export async function loadIcons(classNames: (string | undefined)[]): Promise<Icons> {
+  const names = new Set(classNames.filter((c): c is string => !!c));
   const icons: Icons = new Map();
   await Promise.all(
     [...names].map(async (name) => {
@@ -248,7 +248,7 @@ export async function drawShareImage(groups: ImageGroup[]): Promise<Blob | null>
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const [icons] = await Promise.all([loadIcons(groups), document.fonts?.ready]);
+  const [icons] = await Promise.all([loadIcons(groups.flatMap((g) => g.slots.map((m) => m?.className))), document.fonts?.ready]);
 
   // Background like the site: near-black with a soft gold glow.
   ctx.fillStyle = C.bg;

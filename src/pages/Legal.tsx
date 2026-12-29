@@ -29,12 +29,15 @@ export function Privacy() {
           profile picture. We never see your password.
         </li>
         <li>
-          <strong>Synced data:</strong> your planner, builds, raid groups, notepad, friends, saved logs and transfer checklist.
+          <strong>Synced data:</strong> your planner, roster text, builds, raid groups, notepad, friends, saved logs and transfer checklist.
           This can include other players' public character names, classes and item levels.
         </li>
         <li>
           <strong>Live links:</strong> if you share a raid group by link, anyone with the link sees it as it is in your account
           (raids, times and characters), until you stop sharing. Pictures of groups are made in your browser and not sent to us.
+        </li>
+        <li>
+          <strong>Discord bot:</strong> if you use it, your Discord ID and which messages it posted for you, to keep them up to date.
         </li>
         <li>
           <strong>Abuse limits:</strong> daily counts of sign-ins, saves, friend changes and new links per account.

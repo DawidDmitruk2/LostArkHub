@@ -3,6 +3,7 @@
  * the Pages Functions in functions/api/ and the tests. Storage is env.LAH_KV; the Worker keeps user data in D1 behind it (userDb.ts).
  */
 import { AuthError, verifyGoogleIdToken, type GoogleUser, type KeyFetcher } from "./google.ts";
+import { forgetRosterPosts } from "./discordBot.ts";
 import { stopAllShares } from "./share.ts";
 import { underDailyLimit, type D1 } from "./userDb.ts";
 
@@ -25,6 +26,8 @@ export interface Env {
 }
 
 export interface Deps {
+  /** Called after an account's data was saved. */
+  onSave?: (sub: string, data: Record<string, unknown>) => void;
   getKeys?: KeyFetcher;
   now?: () => number;
   newId?: () => string;
@@ -36,7 +39,7 @@ export const OAUTH_COOKIE = "lah_oauth";
 export const CALLBACK_PATH = "/auth/callback";
 const SESSION_TTL = 60 * 60 * 24 * 30; // 30 days
 export const MAX_DATA_BYTES = 128 * 1024;
-const SYNC_FIELDS = ["planner", "builds", "groups", "notepad", "friendNames", "savedLogs", "transfer"] as const;
+const SYNC_FIELDS = ["planner", "builds", "groups", "notepad", "friendNames", "savedLogs", "transfer", "rosterCard"] as const;
 
 export type PublicUser = Pick<GoogleUser, "name" | "email" | "picture">;
 export interface Session {
@@ -221,7 +224,7 @@ export async function handleLogout(req: Request, env: Env): Promise<Response> {
 
 /**
  * DELETE /api/account: deletes the signed-in account and everything stored with it (synced data, profile, friend code,
- * friends list, live links) and ends every remembered session.
+ * friends list, live links, rosters posted in Discord) and ends every remembered session.
  */
 export async function handleDeleteAccount(req: Request, env: Env): Promise<Response> {
   if (!configured(env)) return json({ error: "Sign-in is not configured" }, 503);
@@ -240,6 +243,7 @@ export async function handleDeleteAccount(req: Request, env: Env): Promise<Respo
   if (typeof code === "string" && code && (await env.LAH_KV.get(`code:${code}`)) === sub) await env.LAH_KV.delete(`code:${code}`);
 
   await stopAllShares(env, sub);
+  await forgetRosterPosts(env, sub);
   const sessions = new Set([...(await sessionIds(env, sub)), s.id]);
   const keys = [`data:${sub}`, `profile:${sub}`, `friends:${sub}`, `sessions:${sub}`, ...[...sessions].map((id) => `session:${id}`)];
   for (const k of keys) await env.LAH_KV.delete(k);
@@ -294,8 +298,15 @@ export async function handleData(req: Request, env: Env, deps: Deps = {}): Promi
 
     const data: Record<string, unknown> = {};
     for (const f of SYNC_FIELDS) if (f in input) data[f] = (input as Record<string, unknown>)[f];
+    // The roster text can also be edited in Discord: a tab that doesn't know about a newer edit doesn't undo it.
+    if ("rosterCard" in data) {
+      const stored = JSON.parse((await env.LAH_KV.get(key)) ?? "null") as { data?: Record<string, unknown> } | null;
+      const editedAt = (v: unknown) => Math.min(Number((v as { editedAt?: unknown } | null | undefined)?.editedAt) || 0, deps.now?.() ?? Date.now());
+      if (editedAt(stored?.data?.rosterCard) > editedAt(data.rosterCard)) data.rosterCard = stored!.data!.rosterCard;
+    }
     const record = { data, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
     await env.LAH_KV.put(key, JSON.stringify(record));
+    deps.onSave?.(s.session.user.sub, data);
     return json(record);
   }
 

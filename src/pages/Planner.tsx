@@ -1,3 +1,5 @@
+import { DiscordConnect } from "../components/DiscordConnect";
+import { RosterShare } from "../components/RosterShare";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type SubmitEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CLASSES, classIcon } from "../data/classes";
@@ -908,6 +910,7 @@ export function Planner() {
     },
   );
   const [panel, setPanel] = useState<"none" | "add" | "import">("none");
+  const [sharing, setSharing] = useState(false);
   useRosterRefresh(state, setState);
 
   // Persist the rollover (and any format upgrade) when a reset passes while the page is open.
@@ -933,6 +936,11 @@ export function Planner() {
         <button className="btn btn--ghost" onClick={() => toggle("import")} aria-expanded={panel === "import"}>
           Import roster
         </button>
+        {state.characters.length > 0 && (
+          <button className="btn btn--ghost" onClick={() => setSharing(true)} aria-haspopup="dialog">
+            Share roster
+          </button>
+        )}
         <LogSync state={state} setState={setState} />
       </div>
 
@@ -957,6 +965,9 @@ export function Planner() {
           }}
         />
       )}
+
+      <DiscordConnect />
+      {sharing && <RosterShare state={state} onClose={() => setSharing(false)} />}
 
       {state.characters.length > 0 && <GoldSummary state={state} />}
 

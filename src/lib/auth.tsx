@@ -124,6 +124,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const saved = await api<Stored>("/api/data", { method: "PUT", body, keepalive: closing && new TextEncoder().encode(body).length < KEEPALIVE_MAX });
       lastSaved.current = body;
       base.current = saved.updatedAt;
+      // Someone edited their roster in Discord while this tab was open: show that version here too.
+      const edited = (d: UserData | null | undefined) => (d?.rosterCard as { editedAt?: number } | undefined)?.editedAt ?? 0;
+      if (edited(saved.data) > edited(snapshot())) {
+        applyRemote({ rosterCard: saved.data!.rosterCard });
+        if (!timer.current) lastSaved.current = JSON.stringify({ data: snapshot() });
+      }
       markSaved();
       setLastSynced(saved.updatedAt ? new Date(saved.updatedAt) : new Date());
       setSync(timer.current ? "syncing" : "synced");
@@ -214,7 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const startSignIn = useCallback((provider: Provider = "google") => {
-    sessionStorage.setItem(RETURN_KEY, window.location.pathname);
+    sessionStorage.setItem(RETURN_KEY, window.location.pathname + window.location.search);
     window.location.assign(provider === "discord" ? "/api/auth/discord/start" : "/api/auth/google/start");
   }, []);
 

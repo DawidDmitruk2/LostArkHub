@@ -1,4 +1,4 @@
-import { TRACER_GUIDES, TRACER_VIDEOS } from "./tracer";
+import { TRACER_GUIDES, TRACER_VIDEOS } from "./tracer.ts";
 
 export type Archetype = "Warrior" | "Guardian Knight" | "Mage" | "Martial Artist" | "Assassin" | "Gunner" | "Specialist";
 export type Role = "DPS" | "Support";

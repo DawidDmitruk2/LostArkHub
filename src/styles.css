@@ -1590,6 +1590,23 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 /* Many groups make a tall picture: scroll it instead of the whole window. */
 .sharebox__preview { max-height: 42vh; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border); }
 .sharebox__preview img { width: 100%; display: block; }
+.raidpop--wide:has(.rostershare) { width: min(720px, 100%); }
+.rostershare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rostershare__edit { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rostershare__text {
+  flex: 1; width: 100%; min-height: 360px; resize: vertical; padding: 12px; border-radius: 8px; border: 1px solid var(--border-strong);
+  background: rgb(0 0 0 / 0.3); color: var(--text); font: inherit; font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere;
+}
+.rostershare__text:focus { border-color: var(--gold); outline: none; }
+.rostershare__add { display: flex; flex-wrap: wrap; gap: 6px; }
+.rostershare__add .pill-link { background: none; font: inherit; font-size: 0.8rem; padding: 3px 10px; cursor: pointer; }
+.rostershare__preview { min-width: 0; max-height: 60vh; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border); background: #1a1a1e; }
+.rostershare__preview canvas { display: block; max-width: 100%; zoom: 0.5; }
+.rostershare__reset { margin-left: auto; }
+@media (max-width: 640px) {
+  .rostershare { grid-template-columns: 1fr; }
+  .rostershare__text { min-height: 230px; font-size: 16px; /* smaller makes iPhones zoom in */ }
+}
 .slot__link { color: var(--text); text-decoration: none; }
 .slot__link:hover { color: var(--gold-2); text-decoration: underline; }
 .slot__link span { font-size: 0.75em; color: var(--muted); }

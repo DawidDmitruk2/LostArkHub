@@ -1,0 +1,190 @@
+import { existsSync } from "node:fs";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { CLASSES } from "../src/data/classes";
+import { emojiName } from "../src/lib/rosterText";
+import { handleData, handleDeleteAccount, type KV } from "./api";
+import { handleDiscordLink, handleInteraction, rosterMessage, setupBot, updatePosts } from "./discordBot";
+
+class MemKV implements KV {
+  map = new Map<string, string>();
+  get = async (k: string) => this.map.get(k) ?? null;
+  put = async (k: string, v: string) => void this.map.set(k, v);
+  delete = async (k: string) => void this.map.delete(k);
+}
+
+const ORIGIN = "https://hub.example";
+const SID = "a".repeat(64);
+const planner = (ilvl: number) => ({ version: 2, characters: [{ id: "1", name: "Lights", className: "Breaker", ilvl, raids: [], extras: [] }], done: {}, periods: { daily: 0, weekly: 0 }, region: "CE" });
+const hex = (b: ArrayBuffer) => Buffer.from(b).toString("hex");
+
+let keys: CryptoKeyPair;
+let publicKey: string;
+beforeAll(async () => {
+  keys = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  publicKey = hex(await crypto.subtle.exportKey("raw", keys.publicKey));
+});
+
+let kv: MemKV;
+let env: { LAH_KV: MemKV; GOOGLE_CLIENT_ID: string; DISCORD_CLIENT_ID: string; DISCORD_BOT_TOKEN: string; DISCORD_PUBLIC_KEY: string; ASSETS: { fetch(r: Request): Promise<Response> } };
+let calls: { method: string; path: string; body: any }[];
+let answer: (method: string, path: string) => Response;
+let jobs: Promise<unknown>[];
+const ctx = { waitUntil: (p: Promise<unknown>) => void jobs.push(p) };
+const deps = {
+  wait: async () => {},
+  fetch: (async (url: string, init: RequestInit) => {
+    const path = url.replace("https://discord.com/api/v10", "");
+    calls.push({ method: init.method!, path, body: init.body ? JSON.parse(init.body as string) : undefined });
+    return answer(init.method!, path);
+  }) as unknown as typeof fetch,
+};
+const ok = (b: unknown = {}) => new Response(JSON.stringify(b));
+
+beforeEach(async () => {
+  kv = new MemKV();
+  env = { LAH_KV: kv, GOOGLE_CLIENT_ID: "g", DISCORD_CLIENT_ID: "77", DISCORD_BOT_TOKEN: "t", DISCORD_PUBLIC_KEY: publicKey, ASSETS: { fetch: async () => new Response("png", { headers: { "content-type": "image/png" } }) } };
+  calls = [];
+  jobs = [];
+  let n = 0;
+  answer = (_m, path) => (path.endsWith("@original") ? ok({ id: `msg${++n}` }) : ok());
+  await kv.put("bot:setup", JSON.stringify({ commands: 1, emojis: Object.fromEntries(CLASSES.map((c) => [c.name, "9"])) }));
+  await kv.put("data:discord:5", JSON.stringify({ data: { planner: planner(1770), notepad: "keep" }, updatedAt: "" }));
+});
+
+async function send(i: Record<string, unknown>, tamper = "") {
+  const body = JSON.stringify({ token: "tok", channel_id: "c1", app_permissions: "3072", member: { user: { id: "5", username: "dawid" } }, ...i });
+  const signature = hex(await crypto.subtle.sign({ name: "Ed25519" }, keys.privateKey, new TextEncoder().encode("123" + body)));
+  const res = await handleInteraction(new Request(`${ORIGIN}/api/discord/interactions`, { method: "POST", headers: { "x-signature-ed25519": signature, "x-signature-timestamp": "123" }, body: body + tamper }), env, ctx, deps);
+  await Promise.all(jobs);
+  return { status: res.status, ...(await res.json()) } as any;
+}
+const save = (text: string, extra = {}) => send({ type: 5, data: { custom_id: "save", components: [{ type: 18, component: { type: 4, custom_id: "text", value: text } }] }, ...extra });
+const stored = async (key: string) => JSON.parse((await kv.get(key)) ?? "null");
+
+describe("requests from Discord", () => {
+  it("need a valid signature", async () => {
+    expect(await send({ type: 1 })).toEqual({ status: 200, type: 1 });
+    expect((await send({ type: 1 }, " ")).status).toBe(401);
+    expect((await handleInteraction(new Request(ORIGIN, { method: "POST", body: "{}" }), env, ctx, deps)).status).toBe(401);
+  });
+
+  it("/roster posts the roster with icons and an Edit button, and remembers the message", async () => {
+    const res = await send({ type: 2, data: { name: "roster" } });
+    expect(res.type).toBe(4);
+    expect(res.data.content).toContain("-----MAIN-----\n<:breaker:9> Lights - 1770");
+    expect(res.data.content).toContain("[Full roster](<https://lostark.bible/character/CE/Lights/roster>)");
+    expect(res.data).toMatchObject({ allowed_mentions: { parse: [] }, components: [{ components: [{ label: "Edit", custom_id: "edit:5" }] }] });
+    expect(await stored("rosterposts:discord:5")).toEqual([{ channel: "c1", message: "msg1", sent: res.data.content }]);
+    // Again in the same channel: the old one goes.
+    await send({ type: 2, data: { name: "roster" } });
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/channels/c1/messages/msg1"]);
+    expect(await stored("rosterposts:discord:5")).toHaveLength(1);
+  });
+
+  it("doesn't post where it couldn't update the message", async () => {
+    expect((await send({ type: 2, data: { name: "roster" }, app_permissions: "0" })).data).toMatchObject({ flags: 64 });
+  });
+
+  it("Edit opens the text for its owner only; saving changes the message, the site and other posts", async () => {
+    await send({ type: 2, data: { name: "roster" } });
+    await send({ type: 2, data: { name: "roster" }, channel_id: "c2" });
+    expect((await send({ type: 3, data: { custom_id: "edit:6" } })).data.flags).toBe(64);
+    const modal = await send({ type: 3, data: { custom_id: "edit:5" } });
+    expect(modal.type).toBe(9);
+    expect(modal.data.components[0].component.value).toContain("Lights - 1770");
+
+    calls = [];
+    const res = await save("Dawid\n:bard: Pal - 1700 @everyone", { message: { id: "msg1", channel_id: "c1" } });
+    expect(res).toMatchObject({ type: 7, data: { content: "Dawid\n<:bard:9> Pal - 1700 @everyone", allowed_mentions: { parse: [] } } });
+    expect(calls.filter((c) => c.method === "PATCH").map((c) => c.path)).toEqual(["/channels/c1/messages/msg1", "/channels/c2/messages/msg2"]);
+    const { data } = await stored("data:discord:5");
+    expect(data).toMatchObject({ notepad: "keep", rosterCard: { text: "Dawid\n:bard: Pal - 1700 @everyone" } });
+    expect((await save("x")).data.content).toBe("Saved");
+  });
+
+  it("gives someone without a roster a link, which connects any account after confirming", async () => {
+    const res = await send({ type: 2, data: { name: "roster" }, member: { user: { id: "8", username: "new", global_name: "New" } } });
+    const url = new URL(res.data.components[0].components[0].url);
+    const code = url.searchParams.get("discord")!;
+    await kv.put(`session:${SID}`, JSON.stringify({ user: { sub: "goog", email: "", name: "", picture: "" }, created: 0 }));
+    await kv.put("data:goog", JSON.stringify({ data: { planner: planner(1700) }, updatedAt: "" }));
+    const link = (method: string, c = code, headers: Record<string, string> = { cookie: `lah_session=${SID}`, origin: ORIGIN }) =>
+      handleDiscordLink(new Request(`${ORIGIN}/api/discord/link${method === "GET" ? `?code=${c}` : ""}`, { method, headers, body: method === "GET" ? undefined : JSON.stringify({ code: c }) }), env);
+    expect((await link("GET", code, {})).status).toBe(401);
+    expect((await link("POST", code, { cookie: `lah_session=${SID}`, origin: "https://evil.example" })).status).toBe(403);
+    expect(await (await link("GET")).json()).toEqual({ name: "New", linked: false });
+    expect((await link("POST")).status).toBe(200);
+    expect((await link("POST")).status).toBe(404); // Works once.
+    const posted = await send({ type: 2, data: { name: "roster" }, member: { user: { id: "8", username: "new" } } });
+    expect(posted.data.content).toContain("Lights - 1700");
+
+    // Deleting the account forgets the connection and the posts.
+    await handleDeleteAccount(new Request(ORIGIN, { method: "DELETE", headers: { cookie: `lah_session=${SID}`, origin: ORIGIN } }), { ...env, DISCORD_BOT_TOKEN: "" } as never);
+    expect([...kv.map.keys()].filter((k) => /goog|dlink|dcode/.test(k))).toEqual([]);
+  });
+});
+
+describe("changes on the site", () => {
+  it("update posted rosters only when the text changes, and forget deleted messages", async () => {
+    await send({ type: 2, data: { name: "roster" } });
+    calls = [];
+    await updatePosts(env, "discord:5", { planner: planner(1770) }, deps);
+    await updatePosts(env, "nobody", { planner: planner(1770) }, deps);
+    expect(calls).toEqual([]);
+    await updatePosts(env, "discord:5", { planner: planner(1780) }, deps);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body.content).toContain("Lights - 1780");
+    expect(calls[0].body.components).toBeUndefined(); // The Edit button stays.
+    answer = () => new Response("", { status: 500 });
+    await updatePosts(env, "discord:5", { planner: planner(1790) }, deps);
+    expect(await stored("rosterposts:discord:5")).toHaveLength(1);
+    answer = () => new Response("", { status: 404 });
+    await updatePosts(env, "discord:5", { planner: planner(1790) }, deps);
+    expect(await stored("rosterposts:discord:5")).toBeNull();
+  });
+
+  it("don't undo a newer edit made in Discord", async () => {
+    await kv.put(`session:${SID}`, JSON.stringify({ user: { sub: "discord:5", email: "", name: "", picture: "" }, created: 0 }));
+    await save("from Discord");
+    const put = async (rosterCard: unknown) =>
+      (await (await handleData(new Request(`${ORIGIN}/api/data`, { method: "PUT", headers: { cookie: `lah_session=${SID}`, origin: ORIGIN }, body: JSON.stringify({ data: { rosterCard, notepad: "new" } }) }), env)).json()).data;
+    expect(await put({ text: "old tab", editedAt: 5 })).toMatchObject({ rosterCard: { text: "from Discord" }, notepad: "new" });
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await put({ text: "newer", editedAt: Date.now() })).rosterCard.text).toBe("newer");
+  });
+});
+
+describe("bot set-up", () => {
+  it("registers the commands and uploads the icons over a few runs, then does nothing", async () => {
+    await kv.delete("bot:setup");
+    const have: { id: string; name: string }[] = [];
+    answer = (method, path) => {
+      if (!path.endsWith("/emojis")) return ok();
+      if (method === "GET") return ok({ items: have });
+      const e = { id: String(have.length + 1), name: calls.at(-1)!.body.name };
+      have.push(e);
+      return ok(e);
+    };
+    await setupBot(env, deps);
+    expect(calls.length).toBeLessThan(50);
+    await setupBot(env, deps);
+    expect(have).toHaveLength(CLASSES.length);
+    calls = [];
+    await setupBot(env, deps);
+    expect(calls).toEqual([]);
+  });
+
+  it("has a picture for every class", () => {
+    for (const c of CLASSES) {
+      expect(existsSync(`public/classes/emoji/${emojiName(c.name)}.png`), c.name).toBe(true);
+      expect(emojiName(c.name)).toMatch(/^\w{2,32}$/);
+    }
+  });
+
+  it("keeps long rosters within Discord's limit", () => {
+    const text = Array.from({ length: 60 }, (_, i) => `:guardianknight: Character${i} - 1700`).join("\n");
+    const out = rosterMessage({ rosterCard: { text } }, { "Guardian Knight": "1234567890123456789" })!;
+    expect(out.length).toBeLessThanOrEqual(2000);
+    expect(out.endsWith("…")).toBe(true);
+  });
+});

@@ -16,7 +16,7 @@ export interface D1 {
   prepare(sql: string): D1Statement;
 }
 
-const USER_KEY = /^(session|sessions|data|profile|code|friends|share|shares):/;
+const USER_KEY = /^(session|sessions|data|profile|code|friends|share|shares|rosterposts|dlink|dlinks|dcode):/;
 const TABLES = [
   "CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER)",
   "CREATE TABLE IF NOT EXISTS usage (day TEXT, key TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, key)) WITHOUT ROWID",

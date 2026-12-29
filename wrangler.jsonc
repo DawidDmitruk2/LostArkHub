@@ -36,12 +36,15 @@
 
   // Public OAuth client ID for Google sign-in (it is sent to the browser, so it is not a secret).
   "vars": {
-    "GOOGLE_CLIENT_ID": "169535203964-kn0jhhcjlcoob8rn8rebs56e44i2lfqr.apps.googleusercontent.com"
+    "GOOGLE_CLIENT_ID": "169535203964-kn0jhhcjlcoob8rn8rebs56e44i2lfqr.apps.googleusercontent.com",
+    // Public key of the Discord app: checks that requests to the bot come from Discord.
+    "DISCORD_PUBLIC_KEY": "584b68ec6026a330ccc428547eeedb739d62030b13f2fdd58f1101962d9a01d2"
   },
   // Keep variables set in the Cloudflare dashboard across deploys. Set these there, not here (this repo is public):
   //   ADMIN_EMAILS            Google accounts allowed to edit TL;DR and Guides (comma-separated)
   //   DISCORD_CLIENT_ID       Discord app id for "Continue with Discord"
   //   DISCORD_CLIENT_SECRET   secret: Discord app secret
+  //   DISCORD_BOT_TOKEN       secret: token of the Discord bot (server/discordBot.ts)
   "keep_vars": true,
 
   "observability": { "enabled": true }

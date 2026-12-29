@@ -1,4 +1,4 @@
-import { translateUrl } from "../lib/feeds";
+import { translateUrl } from "../lib/feeds.ts";
 
 /** Written guides for Tracer, the class added with Part 2. Korean pages open through Google Translate. */
 export const TRACER_GUIDES = [

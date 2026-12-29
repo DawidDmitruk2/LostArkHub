@@ -12,7 +12,8 @@ import { onRequestGet as serverStatus } from "../functions/api/status.ts";
 import { NEWS_SOURCE, parseNews } from "../src/lib/news.ts";
 import { fetchPage, updateAutoTldrs, type Ai } from "./autoTldr.ts";
 import { handleGlobalBalance, updateGlobalBalance } from "./globalBalance.ts";
-import { handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe, type Env } from "./api.ts";
+import { handleConfig, handleData, handleDeleteAccount, handleLogin, handleLoginStart, handleLogout, handleMe } from "./api.ts";
+import { handleDiscordLink, handleInteraction, setupBot, updatePosts, type BotEnv } from "./discordBot.ts";
 import { handleDiscordCallback, handleDiscordStart } from "./discord.ts";
 import { handleFriends, handleGuides, handleNewsTldr, handlePages, handleRaidGuides, handleTldr, handleTldrImage, tldrUpdated } from "./social.ts";
 import { cleanUp, ipKey, withUserDb } from "./userDb.ts";
@@ -32,7 +33,7 @@ export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-export interface WorkerEnv extends Env {
+export interface WorkerEnv extends BotEnv {
   ASSETS: Fetcher;
   /** Workers AI, used to write TL;DRs of new official posts. */
   AI?: Ai;
@@ -46,6 +47,8 @@ const LOOKUP_PATHS = new Set(["/api/roster", "/api/logs", "/api/character", "/ap
 
 /** Which limiter (and key) a request counts against, or null when it isn't limited. */
 export function limitFor(req: Request, path: string, env: WorkerEnv): { limiter: RateLimiter; key: string } | null {
+  // Everyone's use of the bot comes from Discord's own addresses; those requests are signed instead.
+  if (path === "/api/discord/interactions") return null;
   // Always by address, never by the session cookie: anyone can send a made-up cookie.
   const ip = ipKey(req);
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -83,7 +86,9 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/auth/discord/callback": { GET: (req, env) => handleDiscordCallback(req, env) },
   "/api/auth/logout": { POST: (req, env) => handleLogout(req, env) },
   "/api/auth/me": { GET: (req, env) => handleMe(req, env) },
-  "/api/data": { "*": (req, env) => handleData(req, env) },
+  "/api/data": { "*": (req, env, ctx) => handleData(req, env, { onSave: (sub, data) => ctx.waitUntil(updatePosts(env, sub, data)) }) },
+  "/api/discord/interactions": { POST: (req, env, ctx) => handleInteraction(req, env, ctx) },
+  "/api/discord/link": { "*": (req, env) => handleDiscordLink(req, env) },
   "/api/account": { "*": (req, env) => handleDeleteAccount(req, env) },
 };
 
@@ -125,6 +130,7 @@ export default {
   async scheduled(event: { scheduledTime?: number } | undefined, env: WorkerEnv): Promise<void> {
     const at = new Date(event?.scheduledTime ?? Date.now());
     if (env.DB && at.getUTCHours() === 0 && at.getUTCMinutes() < 30) await cleanUp(env.DB).catch((err) => console.error("Clean-up failed:", err));
+    await setupBot(env).catch((err) => console.error("Bot set-up failed:", err));
     const items = parseNews(await fetchPage(NEWS_SOURCE));
     try {
       const checked = await updateGlobalBalance(env, items);

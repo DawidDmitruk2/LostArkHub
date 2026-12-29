@@ -1,4 +1,4 @@
-import { PLANNER_RAIDS, modeGold, raidById } from "../data/plannerRaids";
+import { PLANNER_RAIDS, modeGold, raidById } from "../data/plannerRaids.ts";
 
 /** lostark.bible region (same values as ROSTER_REGIONS in roster.ts). */
 export type Region = "NA" | "CE";

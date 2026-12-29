@@ -137,7 +137,7 @@ function Picture({ groups }: { groups: ImageGroup[] }) {
   const copy = async () => {
     try {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": image.blob })]);
-      setNote("Copied. Paste it with Ctrl+V, for example in Discord.");
+      setNote("Copied");
     } catch {
       setNote("This browser doesn't allow copying pictures. Use Download instead.");
     }
