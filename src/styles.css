@@ -679,6 +679,12 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
 .linkrow__title { font-size: 0.94rem; font-weight: 600; line-height: 1.35; }
 .linkrow__blurb { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
 .linkrow__tag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 0.68rem; line-height: 1.6; }
+button.linkrow { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+/* The menu behind the "New & returning players" tile. */
+.newplayer, .newplayer__videos { display: grid; gap: 6px; }
+.newplayer h4 { margin: 8px 4px 0; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; }
+.newplayer h4:first-child { margin-top: 0; }
+.newplayer__videos .linkrow { padding: 6px 14px 6px 6px; }
 .linkrow__go { align-self: flex-start; color: var(--muted); font-size: 0.82rem; transition: color 0.15s; }
 .linkrow:hover .linkrow__go { color: var(--c, var(--gold)); }
 /* Class builds: one container under another, every tile the same size: two across, which fills groups of 4 and 6. */

@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { useCallback, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { Category, LinkRow } from "../components/Category";
 import type { CategoryIconName } from "../components/CategoryIcon";
 import { GuideTabs } from "../components/GuideTabs";
-import { PART2_GUIDES } from "../data/part2Guides";
+import { Modal } from "../components/Modal";
+import { isNewPlayerLink, NEW_PLAYER_VIDEOS, PART2_GUIDES } from "../data/part2Guides";
 import { linkHandler } from "../lib/router";
 import { DEFAULT_GUIDES, NEXUS_ORIGIN, type PageGuideLink, type PageGuideSection } from "../data/guides";
 import { api, useAuth } from "../lib/auth";
@@ -103,6 +104,50 @@ const linkIcon = (title: string) => LINK_ICONS.find(([re]) => re.test(title))?.[
 /** Icons only where most links have one of their own; the rest of that section then uses the section's. */
 const hasIcons = (s: PageGuideSection) => s.links.filter((l) => linkIcon(l.title)).length * 2 > s.links.length;
 
+/** The "New & returning players" tile: opens a menu with its own link and Memorizer's videos. */
+function NewPlayerTile({ link, icon }: { link: PageGuideLink; icon: string | null }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <>
+      <button type="button" className="linkrow" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        {icon && <img src={icon} alt="" width={32} height={32} loading="lazy" />}
+        <span className="linkrow__text">
+          <span className="linkrow__title">{link.title}</span>
+          <span className="linkrow__blurb">Beginner guide and Memorizer's videos</span>
+        </span>
+        <span className="linkrow__go" aria-hidden="true">
+          ⋯
+        </span>
+      </button>
+      {open && (
+        <Modal label={link.title} eyebrow="Start here" title={link.title} onClose={close} wide>
+          <div className="newplayer">
+            <h4>Written guide</h4>
+            <LinkRow href={englishUrl(link.url)} title={link.blurb || link.title} />
+            <h4>Memorizer guides</h4>
+            <div className="newplayer__videos">
+              {NEW_PLAYER_VIDEOS.map((v) => (
+                <a key={v.id} className="linkrow" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
+                  <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" width={112} height={63} />
+                  <span className="linkrow__text">
+                    <span className="linkrow__title">{v.title}</span>
+                  </span>
+                  <span className="linkrow__go" aria-hidden="true">
+                    ↗
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+/** What a link is found by; the new player tile also by the videos in its menu. */
+const searchText = (l: PageGuideLink) => [l.title, l.blurb, ...(isNewPlayerLink(l) ? ["Memorizer", ...NEW_PLAYER_VIDEOS.map((v) => v.title)] : [])].join(" ");
+
 /** The lists already fetched during this visit, so coming back to the tab shows them at once. */
 const fetched = new Map<string, PageGuideSection[]>();
 
@@ -163,7 +208,7 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
     .map((s, si) => ({
       ...s,
       si,
-      links: s.links.map((l, li) => ({ ...l, li })).filter((l) => !needle || `${l.title} ${l.blurb} ${s.title}`.toLowerCase().includes(needle)),
+      links: s.links.map((l, li) => ({ ...l, li })).filter((l) => !needle || `${searchText(l)} ${s.title}`.toLowerCase().includes(needle)),
     }))
     .filter((s) => edit || s.links.length);
   // Both to-do lists show together, where the first of them is.
@@ -257,7 +302,11 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
               <div className="cat__grid">
                 {s.links.map((l) => (
                   <div key={`${l.li}-${l.url}`} className="guidetile">
-                    <LinkRow href={englishUrl(l.url)} title={l.title} blurb={l.blurb} icon={hasIcons(sections[s.si]) ? itemIcon(linkIcon(l.title) ?? sectionLook(s.title)[3]) : null} />
+                    {!edit && isNewPlayerLink(l) ? (
+                      <NewPlayerTile link={l} icon={hasIcons(sections[s.si]) ? itemIcon(sectionLook(s.title)[3]) : null} />
+                    ) : (
+                      <LinkRow href={englishUrl(l.url)} title={l.title} blurb={l.blurb} icon={hasIcons(sections[s.si]) ? itemIcon(linkIcon(l.title) ?? sectionLook(s.title)[3]) : null} />
+                    )}
                     {edit && (
                       <span className="guides__move guides__move--tile" role="group" aria-label={`Move ${l.title}`}>
                         <button onClick={() => moveLink(s.si, l.li, -1)} disabled={saving || l.li === 0} aria-label="Move left" title="Move earlier">

@@ -30,7 +30,7 @@ import App from "./App";
 import { AuthProvider } from "./lib/auth";
 import { CLASSES, buildUrl } from "./data/classes";
 import { GUIDE_SECTIONS, guideUrl } from "./data/guides";
-import { PART2_GUIDES } from "./data/part2Guides";
+import { isNewPlayerLink, PART2_GUIDES } from "./data/part2Guides";
 import { CODEX } from "./data/codex";
 import { TRACER_VIDEOS } from "./data/tracer";
 import { PART2_RAIDS, guaranteedDrops, tiersFor } from "./data/part2Raids";
@@ -112,7 +112,10 @@ describe("routing", () => {
 
   it("guides list the Part 2 links and both simulators", () => {
     const html = render("/guides");
-    for (const s of PART2_GUIDES) for (const l of s.links) expect(html).toContain(`href="${l.url.replaceAll("&", "&amp;")}"`);
+    // The new player tile comes first and opens a menu instead of a page.
+    expect(PART2_GUIDES[0].links.map(isNewPlayerLink).indexOf(true)).toBe(0);
+    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>.*?New &amp; returning players/);
+    for (const s of PART2_GUIDES) for (const l of s.links.filter((l) => !isNewPlayerLink(l))) expect(html).toContain(`href="${l.url.replaceAll("&", "&amp;")}"`);
     for (const path of ["/guides/infusion", "/guides/refining"]) expect(html).toContain(`href="${path}"`);
     // Daily and Weekly are compact lists, not tiles.
     expect(html).toMatch(/todo--daily.*Adventurer&#x27;s Requests.*todo--weekly.*World Boss/s);
