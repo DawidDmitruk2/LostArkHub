@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./planner";
-import { addPower, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterTable, rosterUrl, sectionsOf, setLevels } from "./rosterText";
+import { addPower, addSection, addToRoster, charactersIn, characterLine, defaultRoster, discordText, editInRoster, emojiName, missingFrom, parseRoster, readNumber, rosterOf, rosterTable, rosterUrl, sectionsOf, setLevels } from "./rosterText";
 
 const char = (name: string, className: string, ilvl: number, raids: unknown[] = []) => ({ id: name, name, className, ilvl, raids, extras: [] });
 const chars = [char("Snack", "Reaper", 1710.5), char("Lightsóut", "Breaker", 1780.8), char("Snackeater", "Souleater", 1720, [{ raidId: "serca", mode: 0 }])];
@@ -9,8 +9,15 @@ const state = { version: 2, characters: chars, done: {}, periods: { daily: 0, we
 describe("roster text", () => {
   it("starts from the planner", () => {
     expect(defaultRoster(state).text).toBe(
-      "My roster\n\n-----MAIN-----\nLightsóut - 1780\n\n-----Gold earners-----\nSnackeater - 1720\n\n-----Bench-----\nSnack - 1710",
+      "My roster\n\n-----MAIN-----\nLightsóut - 1780\n\n-----Gold earners-----\nSnackeater - 1720",
     );
+  });
+
+  it("replaces a first version from before, but nothing that was edited", () => {
+    const old = "My roster\n\n[Full roster](bible)\n\n-----MAIN-----\nLightsóut - 1700 :dps: 5\n\n-----Gold earners-----\nSnackeater - 1720\n\n-----Bench-----\nSnack - 1700";
+    expect(rosterOf({ text: old, editedAt: 5 }, state)).toEqual(defaultRoster(state));
+    expect(rosterOf(null, state)).toEqual(defaultRoster(state));
+    for (const text of [old.replace("My roster", "Dawid"), old.replace("Snackeater - 1720", "Snackeater - 1720 (alt)"), old + "\n:bard: Pal", old.replace("-----Bench-----\n", ""), "My roster"]) expect(rosterOf({ text, editedAt: 5 }, state).text).toBe(text);
   });
 
   it("finds classes by name or by a typed class, and keeps other text as it is", () => {
@@ -155,6 +162,19 @@ June 2026 - `;
     expect(names("<:bard:123> A - 1\n:sorc: B\n:class_reaper: C\n:gl: D\n- :guardian_knight~2: E")).toEqual(["Bard", "Sorceress", "Reaper", "Gunlancer", "Guardian Knight"]);
     expect(names(":smile: hi\n:art: x\n:soul: y\n:MokokoJail: z")).toEqual([]);
     expect(sectionsOf("**My mains**\n:bard: A\n== Alts ==\n\n:bard: B\nBench:\n:bard: C\n**bold** text\nCycle:\nMay 2022 - June").map((s) => s.title)).toEqual(["My mains", "Alts", "Bench"]);
+  });
+
+  it("adds sections in the style of the others", () => {
+    const text = "Me\n\n--- A ---\n:bard: X - 1\n\n--- B ---\n:bard: Y - 2\n\nbye";
+    const added = addSection(text, "C");
+    expect(added).toBe("Me\n\n--- A ---\n:bard: X - 1\n\n--- B ---\n:bard: Y - 2\n\n--- C ---\n\nbye");
+    expect(addSection(text, "C", 0)).toBe("Me\n\n--- A ---\n:bard: X - 1\n\n--- C ---\n\n--- B ---\n:bard: Y - 2\n\nbye");
+    expect(addSection(text, "C", -1)).toBe("Me\n\n--- C ---\n\n--- A ---\n:bard: X - 1\n\n--- B ---\n:bard: Y - 2\n\nbye");
+    // Someone moved there goes right below the heading, not below the text at the end.
+    expect(editInRoster(added, charactersIn(added, [])[0], { name: "X", ilvl: "1" }, 2)).toBe("Me\n\n--- A ---\n\n--- B ---\n:bard: Y - 2\n\n--- C ---\n:bard: X - 1\n\nbye");
+    expect(addSection(":bard: X\nbye", "C")).toBe(":bard: X\n\n-----C-----\n\nbye");
+    expect(addSection("", "C")).toBe("-----C-----");
+    expect(sectionsOf(addSection(pasted, "New")).map((s) => s.title)).toEqual(["Main Pooper", "Alt Poopers", "Huh Poopers", "New"]);
   });
 
   it("reads numbers of any size", () => {

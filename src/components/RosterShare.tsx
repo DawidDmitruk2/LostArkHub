@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useAuth } from "../lib/auth";
+import { api, useAuth } from "../lib/auth";
 import { type PlannerState } from "../lib/planner";
-import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, loadRosterCard, missingFrom, ROSTER_LINK, rosterTable, rosterUrl, type RosterCard, type RosterLine } from "../lib/rosterText";
-import { useStored } from "../lib/store";
+import { BOT_PERMISSIONS, MAX_TEXT, addPower, characterLine, defaultRoster, emojiName, findClasses, missingFrom, ROSTER_LINK, rosterOf, rosterTable, rosterUrl, type RosterCard, type RosterLine } from "../lib/rosterText";
+import { applyRemote, getValue, useStored } from "../lib/store";
 import { CombatPowerIcon } from "./Gold";
 import { ClassIcon } from "./ClassIcon";
 import { Modal } from "./Modal";
@@ -30,10 +30,25 @@ const Parts = ({ parts }: { parts: RosterLine["parts"] }) =>
 export function RosterShare({ state, onClose }: { state: PlannerState; onClose: () => void }) {
   const { status } = useAuth();
   const chars = state.characters;
-  const [card, setCard] = useStored<RosterCard>("rosterCard", () => defaultRoster(state), loadRosterCard);
+  const [card, setCard] = useStored<RosterCard>("rosterCard", () => defaultRoster(state), (v) => (v ? rosterOf(v, state) : null));
   const [note, setNote] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const touched = useRef(false);
+
+  // The text may have been edited in Discord since this page was opened.
+  useEffect(() => {
+    if (status !== "signed-in") return;
+    const latest = async () => {
+      if (document.visibilityState === "hidden") return;
+      const { data } = await api<{ data: { rosterCard?: RosterCard } | null }>("/api/data");
+      const here = getValue("rosterCard") as RosterCard | undefined;
+      if (data?.rosterCard && (!here || (data.rosterCard.editedAt ?? 0) > (here.editedAt ?? 0))) applyRemote({ rosterCard: data.rosterCard });
+    };
+    const check = () => void latest().catch(() => undefined); // Offline: keep what's here.
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [status]);
 
   const bible = rosterUrl(state);
   const blocks = useMemo(() => rosterTable(card.text, chars, bible), [card.text, chars, bible]);

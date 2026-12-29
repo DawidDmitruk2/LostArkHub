@@ -296,11 +296,12 @@ export async function handleData(req: Request, env: Env, deps: Deps = {}): Promi
 
     const data: Record<string, unknown> = {};
     for (const f of SYNC_FIELDS) if (f in input) data[f] = (input as Record<string, unknown>)[f];
-    // The roster text can also be edited in Discord: a tab that doesn't know about a newer edit doesn't undo it.
+    // The roster text can also be edited in Discord: a tab that doesn't know about that text, or about a
+    // newer edit, doesn't undo it.
     const stored = JSON.parse((await env.LAH_KV.get(key)) ?? "null") as { data?: Record<string, unknown> } | null;
-    if ("rosterCard" in data) {
+    if (stored?.data?.rosterCard) {
       const editedAt = (v: unknown) => Math.min(Number((v as { editedAt?: unknown } | null | undefined)?.editedAt) || 0, deps.now?.() ?? Date.now());
-      if (editedAt(stored?.data?.rosterCard) > editedAt(data.rosterCard)) data.rosterCard = stored!.data!.rosterCard;
+      if (!data.rosterCard || editedAt(stored.data.rosterCard) > editedAt(data.rosterCard)) data.rosterCard = stored.data.rosterCard;
     }
     const record = { data, updatedAt: new Date(deps.now?.() ?? Date.now()).toISOString() };
     await env.LAH_KV.put(key, JSON.stringify(record));

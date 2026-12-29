@@ -6,7 +6,7 @@
  *                 the private answer to the command, and in the message's right-click menu (Apps, Edit roster). It goes through a
  *                 webhook of the bot, so it shows your name and picture; without Manage Webhooks the bot posts it itself.
  *                 Used again in the same channel, it updates the message where it is.
- *   /editroster   a button per character that opens a form, and one for the whole text; saving changes the text on
+ *   /editroster   a button per character that opens a form, and others for a new section or the whole text; saving changes the text on
  *                 the site and every posted roster
  *   /addcharacter pick a class (its icon, or typed with suggestions), then name, item level and combat power
  *   /sync         reads item levels and combat power again, like opening the planner does, and puts the planner's
@@ -24,7 +24,7 @@
  */
 import { CLASSES } from "../src/data/classes.ts";
 import { canSwitchRole, loadPlanner, type PlannerState, type Role } from "../src/lib/planner.ts";
-import { BOT_PERMISSIONS, MAX_TEXT, addToRoster, charactersIn, defaultRoster, editInRoster, discordText, emojiName, findClasses, loadRosterCard, powerOf, readNumber, rosterUrl, sectionsOf, rosterTable, setLevels, type RosterCharacter, type RosterLine } from "../src/lib/rosterText.ts";
+import { BOT_PERMISSIONS, MAX_TEXT, addSection, addToRoster, charactersIn, defaultRoster, editInRoster, discordText, emojiName, findClasses, loadRosterCard, powerOf, readNumber, rosterOf, rosterUrl, sectionsOf, rosterTable, setLevels, type RosterCharacter, type RosterLine } from "../src/lib/rosterText.ts";
 import { onRequestGet as rosterLookup } from "../functions/api/roster.ts";
 import { refreshFromRosters } from "../src/lib/rosterSync.ts";
 import { configured, getSession, json, randomId, sameOrigin, type Env, type ReadyEnv } from "./api.ts";
@@ -168,7 +168,7 @@ const hasCharacters = (data: Record<string, unknown>) => !!plannerOf(data)?.char
 /** The roster text as last edited, or a first version from the planner; null when there is nothing to show yet. */
 function rosterText(data: Record<string, unknown>): string | null {
   const planner = plannerOf(data);
-  return (loadRosterCard(data.rosterCard) ?? (planner?.characters.length ? defaultRoster(planner) : null))?.text ?? null;
+  return (planner?.characters.length ? rosterOf(data.rosterCard, planner) : loadRosterCard(data.rosterCard))?.text ?? null;
 }
 
 /** The roster as plain text, for where the table can't be shown. */
@@ -362,10 +362,13 @@ const whisper = (content: string) => reply(4, { content, flags: 64 });
 /** What someone without a roster on the site starts from. */
 const EXAMPLE = "My roster\n\n-----MAIN-----\n:bard: Character - 1750\n\n-----Gold earners-----\n:breaker: Character - 1730\n:reaper: Character - 1700";
 
+/** Part of the id of a form, different when its contents are: Discord can bring back what was in a closed form with the same id. */
+const version = (text: string) => [...text].reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7).toString(36);
+
 /** The text box. `then` is what saving does: "save" changes the posted rosters, "post" also posts one here. */
 const editor = (text: string, then: "save" | "post", planner: boolean) =>
   reply(9, {
-    custom_id: then,
+    custom_id: `${then}:${version(text)}`,
     title: then === "post" ? "Write your roster" : "Edit your roster",
     components: [
       {
@@ -407,7 +410,7 @@ function characterBox(className: string, text: string, c?: RosterCharacter): Res
   const role: Role = c?.power?.role ?? "support";
   const titled = (s: { title: string }, n: number) => ({ label: s.title.slice(0, 90), value: String(n) });
   return reply(9, {
-    custom_id: c ? `char:${c.line}:${c.name}`.slice(0, 100) : `add:${className}`,
+    custom_id: c ? `char:${c.line}.${version(JSON.stringify(c))}:${c.name}`.slice(0, 100) : `add:${className}`,
     title: c ? `Edit character: ${className}` : `Add character: ${className}`,
     components: [
       input("Name", "name", MAX_NAME, undefined, c?.name, true),
@@ -447,7 +450,9 @@ function characterList(data: Record<string, unknown>, emojis: Record<string, str
   const more = all.length > MAX_BUTTONS ? `\nOnly the first ${MAX_BUTTONS} fit here. Use Edit as text for the others.` : "";
   const last = [
     { type: 2, style: 1, label: "Add character", custom_id: "new" },
+    { type: 2, style: 2, label: "Add section", custom_id: "section" },
     { type: 2, style: 2, label: "Edit as text", custom_id: "text" },
+    ...(hasCharacters(data) ? [{ type: 2, style: 2, label: "Start over", custom_id: "fresh" }] : []),
   ];
   return { flags: 64 | COMPONENTS_V2, components: [textPart(`${note ? `${note}\n` : ""}**Pick a character to edit**${more}`), ...rows, { type: 1, components: last }], allowed_mentions: { parse: [] } };
 }
@@ -520,8 +525,8 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   /** The class buttons of /addcharacter, and the box they open. */
   const adding = !!i.data?.custom_id?.startsWith("add:");
   /** The buttons of the character list, and the form they open. Only the owner of the list sees them. */
-  const picked = /^char:(\d+):(.*)$/s.exec(i.data?.custom_id ?? "");
-  const own = adding || !!picked || ["new", "text"].includes(i.data?.custom_id ?? "");
+  const picked = /^char:(\d+)(?:\.\w+)?:(.*)$/s.exec(i.data?.custom_id ?? "");
+  const own = adding || !!picked || ["new", "section", "text", "fresh", "fresh!", "list"].includes(i.data?.custom_id ?? "");
   if (i.type === 3 && !again && !own && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
 
   if (i.type === 4) return reply(8, { choices: findClasses(String(i.data?.options?.find((o) => o.focused)?.value ?? "")).slice(0, 25).map((name) => ({ name, value: name })) });
@@ -534,6 +539,19 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   const fromParts = !!((i.message?.flags ?? 0) & COMPONENTS_V2);
   if (i.data?.name === "sync") return startSync();
   if (i.data?.name === "addcharacter" || adding || i.data?.custom_id === "new") return addCharacter();
+  if (i.data?.custom_id === "list") return reply(7, characterList(saved.data, setup.emojis));
+  if (i.data?.custom_id === "fresh") {
+    const buttons = [
+      { type: 2, style: 4, label: "Replace it", custom_id: "fresh!" },
+      { type: 2, style: 2, label: "Keep mine", custom_id: "list" },
+    ];
+    return reply(7, { flags: COMPONENTS_V2, components: [textPart("Replace your roster text with a new one from your planner?"), { type: 1, components: buttons }] });
+  }
+  if (i.data?.custom_id === "fresh!") {
+    const planner = plannerOf(saved.data);
+    return planner?.characters.length ? store(defaultRoster(planner).text, "Started over.", true) : whisper("Your planner is empty.");
+  }
+  if (i.data?.custom_id === "section") return newSection();
   if (picked) return editCharacter(Number(picked[1]), picked[2]);
   const hasPlanner = hasCharacters(saved.data);
   if (i.type === 2 && i.data?.name === EDIT_MENU && !(await postsOf(env, sub)).some((p) => p.message === i.data?.target_id)) return whisper("This isn't your roster. Post your own with /roster.");
@@ -544,7 +562,7 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   if (i.type === 5) {
     const next = i.data?.components?.[0]?.component?.value?.slice(0, MAX_TEXT);
     if (typeof next !== "string") return whisper("Something went wrong. Please try again.");
-    const post = i.data?.custom_id === "post";
+    const post = !!i.data?.custom_id?.startsWith("post");
     /** Opened from the bot's private answer, not from a posted roster. */
     const isPrivate = !!((i.message?.flags ?? 0) & 64);
     if (!next.trim()) {
@@ -567,7 +585,13 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   // /roster, or "Post it again" from its answer
   if (i.type !== 2 && !again) return whisper("Something went wrong. Please try again.");
   if (!(await underDailyLimit(env, "save", sub))) return whisper("Too many changes today. Please try again tomorrow.");
-  return startPost(saved.data);
+  // What gets posted is also what's saved, so every server shows and edits the same text.
+  const data = { ...saved.data };
+  if (loadRosterCard(data.rosterCard)?.text !== text) {
+    data.rosterCard = { text: text!, editedAt: Date.now() };
+    await env.LAH_KV.put(`data:${sub}`, JSON.stringify({ data, updatedAt: new Date().toISOString() } satisfies Saved));
+  }
+  return startPost(data);
 
   async function addCharacter(): Promise<Response> {
     if (i.type !== 5) {
@@ -598,6 +622,32 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
     const { section } = form;
     const next = editInRoster(text!, c, { name: form.name, ilvl: form.ilvl, power: form.power }, section === "remove" ? "remove" : /^\d+$/.test(section ?? "") ? Number(section) : undefined);
     return store(next, section === "remove" ? `Deleted **${c.name}**.` : `Saved **${form.name}**.`, true);
+  }
+
+  async function newSection(): Promise<Response> {
+    const now = text ?? "";
+    if (i.type !== 5) {
+      const sections = sectionsOf(now).slice(0, 23);
+      const places = [
+        { label: "Below the others", value: "last", default: true },
+        ...sections.slice(0, -1).map((s, n) => ({ label: `After ${s.title}`.slice(0, 100), value: String(n) })),
+        { label: "Above the others", value: "-1" },
+      ];
+      return reply(9, {
+        custom_id: "section",
+        title: "Add a section",
+        components: [
+          { type: 18, label: "Name", component: { type: 4, custom_id: "title", style: 1, max_length: 40, required: true, placeholder: "Bench" } },
+          ...(sections.length ? [{ type: 18, label: "Place", component: { type: 3, custom_id: "place", options: places } }] : []),
+        ],
+      });
+    }
+    const field = (id: string) => i.data?.components?.find((c) => c.component?.custom_id === id)?.component;
+    // Dashes make it a heading, so they can't be part of its name.
+    const title = (field("title")?.value ?? "").replace(/^[-\s]+|[-\s]+$/g, "");
+    if (!title) return whisper("Give the section a name.");
+    const place = field("place")?.values?.[0];
+    return store(addSection(now, title, place && place !== "last" ? Number(place) : undefined), `Added the section **${title}**. To move someone there, click them and use Move or delete.`, true);
   }
 
   /** What was filled in for a character, or what is wrong with it. */

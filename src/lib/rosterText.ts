@@ -104,19 +104,36 @@ export const sectionsOf = (text: string): { title: string; line: number }[] => {
   });
 };
 
-/** Below the last character of the n-th section (without a number, the last section). */
-function insertAt(lines: string[], section: number | undefined, line: string): void {
+/** The line below the last character of the n-th section (without a number, the last section), or below the heading of an empty one. */
+function endOf(lines: string[], section: number | undefined): number {
   const sections = sectionsOf(lines.join("\n"));
   const n = section !== undefined && section < sections.length ? section : sections.length - 1;
   const start = sections[n] ? sections[n].line + 1 : 0;
   const end = sections[n + 1]?.line ?? lines.length;
   let at = end;
   while (at > start && !looksLikeCharacter(lines[at - 1])) at--;
-  if (at === start) {
+  if (at === start && !sections[n]) {
     at = end;
     while (at > 0 && !lines[at - 1].trim()) at--;
   }
-  lines.splice(at, 0, line);
+  return at;
+}
+
+const insertAt = (lines: string[], section: number | undefined, line: string) => void lines.splice(endOf(lines, section), 0, line);
+
+/** Adds an empty section after the n-th one (the last without a number, above all of them for -1), with a heading like the others. */
+export function addSection(text: string, title: string, after?: number): string {
+  if (!text.trim()) return `-----${title}-----`;
+  const lines = text.split("\n");
+  const sections = sectionsOf(text);
+  const style = sections.map((s) => /^\s*(-{2,}\s*).*?(\s*-{2,})\s*$/.exec(lines[s.line])).find((m) => m);
+  const heading = `${style?.[1] ?? "-----"}${title}${style?.[2] ?? "-----"}`;
+  if (after === -1 && sections.length) lines.splice(sections[0].line, 0, heading, "");
+  else {
+    const at = endOf(lines, after);
+    lines.splice(at, 0, ...(at > 0 ? [""] : []), heading, ...(lines[at]?.trim() ? [""] : []));
+  }
+  return lines.join("\n");
 }
 
 /** Puts a character at the end of a section (the n-th; else the last one). A line that already starts with that name is replaced. */
@@ -394,15 +411,29 @@ export function rosterUrl(state: PlannerState): string {
   return main ? `${ROSTER_ORIGIN}/character/${regionOf(state, main)}/${encodeURIComponent(main.name)}/roster` : ROSTER_ORIGIN;
 }
 
-/** A first version to edit: the highest item level is the main, characters with gold raids are gold earners. */
-export function defaultRoster(state: PlannerState): RosterCard {
+function template(state: PlannerState, old: boolean): string {
   const [main, ...rest] = byLevel(state.characters);
   const section = (title: string, chars: Character[]) => (chars.length ? [`-----${title}-----\n${chars.map(characterLine).join("\n")}`] : []);
-  const text = [
+  return [
     "My roster",
     ...section("MAIN", main ? [main] : []),
     ...section("Gold earners", rest.filter((c) => goldRaidCount(c) > 0)),
-    ...section("Bench", rest.filter((c) => goldRaidCount(c) === 0)),
-  ];
-  return { text: text.filter(Boolean).join("\n\n").slice(0, MAX_TEXT) };
+    ...(old ? section("Bench", rest.filter((c) => goldRaidCount(c) === 0)) : []),
+  ].join("\n\n");
+}
+
+/** A first version to edit: the highest item level is the main, the others with gold raids are gold earners. */
+export const defaultRoster = (state: PlannerState): RosterCard => ({ text: template(state, false).slice(0, MAX_TEXT) });
+
+/** The saved roster, unless it's still the first version as it used to be (with a Bench section and a roster link): then the new one. */
+export function rosterOf(saved: unknown, state: PlannerState): RosterCard {
+  const card = loadRosterCard(saved);
+  const names = (text: string) =>
+    eachCharacter(text, state.characters, (rest) => withPower(withLevel(rest, null), null))
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && l !== ROSTER_LINK)
+      .join("\n");
+  const untouched = card && /-Bench-|\]\(bible\)/.test(card.text) && names(card.text) === names(template(state, true));
+  return card && !untouched ? card : defaultRoster(state);
 }

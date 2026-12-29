@@ -165,7 +165,7 @@ describe("requests from Discord", () => {
     await send({ type: 2, data: { name: "roster" }, channel_id: "c2" });
     expect((await send({ type: 3, data: { custom_id: "edit:6" } })).data.flags).toBe(64);
     const list = await send({ type: 3, data: { custom_id: "edit:5" } });
-    expect(list).toMatchObject({ type: 4, data: { flags: 64 | 32768, components: [{ type: 10 }, { components: [{ label: "Lights", emoji: { id: "9" } }] }, { components: [{ custom_id: "new" }, { custom_id: "text" }] }] } });
+    expect(list).toMatchObject({ type: 4, data: { flags: 64 | 32768, components: [{ type: 10 }, { components: [{ label: "Lights", emoji: { id: "9" } }] }, { components: [{ custom_id: "new" }, { custom_id: "section" }, { custom_id: "text" }, { custom_id: "fresh" }] }] } });
     const modal = await send({ type: 3, data: { custom_id: "text" } });
     expect(modal.type).toBe(9);
     expect(modal.data.components[0].component.value).toContain("Lights - 1770");
@@ -189,7 +189,7 @@ describe("requests from Discord", () => {
 
   it("lets someone without an account write their own text, edit it and remove it", async () => {
     const box = await send({ type: 2, data: { name: "roster" }, ...guest });
-    expect(box).toMatchObject({ type: 9, data: { custom_id: "post", title: "Write your roster" } });
+    expect(box).toMatchObject({ type: 9, data: { custom_id: expect.stringMatching(/^post:\w+$/), title: "Write your roster" } });
     expect(box.data.components[0].component.value).toContain(":bard: Character - 1750");
     expect(box.data.components[0].description.length).toBeLessThanOrEqual(100);
     const submit = (custom_id: string, value: string, extra = {}) => send({ type: 5, data: { custom_id, components: [{ component: { value } }] }, ...guest, ...extra });
@@ -197,7 +197,7 @@ describe("requests from Discord", () => {
     expect(await submit("post", ":bard: Pal - 1700")).toMatchObject({ type: 5, data: { flags: 64 } });
     expect(made()[0].body.username).toBe("New");
     expect(shown(made()[0].body)).toBe("Character\n<:bard:9> Pal|1700|");
-    expect((await send({ type: 3, data: { custom_id: "text" }, ...guest })).data).toMatchObject({ custom_id: "save", components: [{ component: { value: ":bard: Pal - 1700" } }] });
+    expect((await send({ type: 3, data: { custom_id: "text" }, ...guest })).data).toMatchObject({ custom_id: expect.stringMatching(/^save:/), components: [{ component: { value: ":bard: Pal - 1700" } }] });
     expect(await submit("save", ":bard: Pal - 1710", { message: { id: "msg1" } })).toMatchObject({ type: 4, data: { content: "Saved." } });
     expect(shown(calls.at(-1)!.body)).toBe("Character\n<:bard:9> Pal|1710|");
     calls = [];
@@ -285,7 +285,7 @@ describe("/addcharacter and /sync", () => {
     expect(ids).toEqual(["char:1:Lights", "char:3:Pal"]);
     const message = { id: "m", flags: 64 | 32768 };
     const box = await send({ type: 3, data: { custom_id: ids[1] }, message });
-    expect(box).toMatchObject({ type: 9, data: { custom_id: "char:3:Pal", title: "Edit character: Bard" } });
+    expect(box).toMatchObject({ type: 9, data: { custom_id: expect.stringMatching(/^char:3\.\w+:Pal$/), title: "Edit character: Bard" } });
     const parts = box.data.components;
     expect(parts.map((p: any) => p.label)).toEqual(["Name", "Item level (optional)", "Combat power (optional)", "Role", "Move or delete"]);
     expect(parts[0].component.value).toBe("Pal");
@@ -296,7 +296,7 @@ describe("/addcharacter and /sync", () => {
       send({ type: 5, message, data: { custom_id: id, components: Object.entries(f).map(([custom_id, v]) => ({ component: ["role", "section"].includes(custom_id) ? { custom_id, values: [v] } : { custom_id, value: v } })) } });
     const text = async () => (await stored("data:discord:5")).data.rosterCard.text;
     expect((await submit(ids[1], { name: "Pal", ilvl: "", power: "4k" })).data.content).toContain("isn't a combat power");
-    const done = await submit(ids[1], { name: "Pal", ilvl: "1710", power: "7", role: "support", section: "keep" });
+    const done = await submit(box.data.custom_id, { name: "Pal", ilvl: "1710", power: "7", role: "support", section: "keep" });
     expect(done).toMatchObject({ type: 7, data: { flags: 64 | 32768 } });
     expect(done.data.components[0].content).toContain("Saved **Pal**.");
     expect(shown(calls.at(-1)!.body)).toContain("<:bard:9> Pal|1710|<:cpsupport:9>7");
@@ -310,6 +310,34 @@ describe("/addcharacter and /sync", () => {
     expect((await submit(ids[1], { name: "Pal" })).data.content).toContain("isn't in your roster");
     expect((await save("x", { message })).data.components[0].content).toContain("Saved.");
     expect((await send({ type: 3, data: { custom_id: "new" }, message })).data.components).toHaveLength(8);
+  });
+
+  it("can add a section and move someone there", async () => {
+    await save("-----MAIN-----\nLights - 1770\n:bard: Pal - 1700");
+    await send({ type: 2, data: { name: "roster" } });
+    const message = { id: "m", flags: 64 | 32768 };
+    const box = await send({ type: 3, data: { custom_id: "section" }, message });
+    expect(box).toMatchObject({ type: 9, data: { components: [{ label: "Name" }, { label: "Place" }] } });
+    const submit = (title: string) => send({ type: 5, data: { custom_id: "section", components: [{ component: { custom_id: "title", value: title } }, { component: { custom_id: "place", values: ["last"] } }] }, message });
+    expect((await submit(" -- ")).data.content).toContain("name");
+    expect((await submit("-Bench-")).data.components[0].content).toContain("Added the section **Bench**");
+    const form = await send({ type: 3, data: { custom_id: "char:2:Pal" }, message });
+    const move = form.data.components.at(-1).component.options.find((o: any) => o.label === "Move to Bench");
+    await send({ type: 5, data: { custom_id: form.data.custom_id, components: [{ component: { custom_id: "name", value: "Pal" } }, { component: { custom_id: "ilvl", value: "1700" } }, { component: { custom_id: "section", values: [move.value] } }] }, message });
+    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("-----MAIN-----\nLights - 1770\n\n-----Bench-----\n:bard: Pal - 1700");
+    expect(shown(calls.at(-1)!.body)).toBe("MAIN\n<:breaker:9> Lights|1770|\nBench\n<:bard:9> Pal|1700|");
+  });
+
+  it("can start over with the site's template, after asking", async () => {
+    await save("mine\n:bard: Pal");
+    await send({ type: 2, data: { name: "roster" } });
+    const press = (custom_id: string) => send({ type: 3, data: { custom_id }, message: { id: "m", flags: 64 | 32768 } });
+    expect((await press("fresh")).data.components[1].components.map((b: any) => b.custom_id)).toEqual(["fresh!", "list"]);
+    expect((await press("list")).data.components[0].content).toContain("Pick a character");
+    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("mine\n:bard: Pal");
+    expect((await press("fresh!")).data.components[0].content).toContain("Started over.");
+    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("My roster\n\n-----MAIN-----\nLights - 1770");
+    expect(shown(calls.at(-1)!.body)).toBe("My roster\nMAIN\n<:breaker:9> Lights|1770|");
   });
 
   it("the character list fits in one message", async () => {
@@ -352,6 +380,37 @@ describe("/addcharacter and /sync", () => {
     (deps as any).lookup = async () => new Response("", { status: 502 });
     await send({ type: 2, data: { name: "sync" } });
     expect(calls.at(-1)!.body.content).toContain("numbers from your planner");
+  });
+});
+
+describe("one roster for every server", () => {
+  const put = async (data: unknown) => {
+    await kv.put(`session:${SID}`, JSON.stringify({ user: { sub: "discord:5", email: "", name: "", picture: "" }, created: 0 }));
+    return (await (await handleData(new Request(`${ORIGIN}/api/data`, { method: "PUT", headers: { cookie: `lah_session=${SID}`, origin: ORIGIN }, body: JSON.stringify({ data }) }), env)).json()).data;
+  };
+
+  it("posts and edits the same text in another server, and changes both messages", async () => {
+    await send({ type: 2, data: { name: "roster" } });
+    await save("Mine\n:bard: Pal - 1700");
+    const other = { guild_id: "g2", channel_id: "c9" };
+    await send({ type: 2, data: { name: "roster" }, ...other });
+    expect((await send({ type: 3, data: { custom_id: "text" }, ...other })).data.components[0].component.value).toBe("Mine\n:bard: Pal - 1700");
+    calls = [];
+    await save("Mine\n:bard: Pal - 1710", other);
+    const patched = calls.filter((c) => c.method === "PATCH");
+    expect(patched).toHaveLength(2);
+    for (const c of patched) expect(shown(c.body)).toContain("Pal|1710|");
+  });
+
+  it("isn't lost when a tab that doesn't know the text saves something else", async () => {
+    await save("Mine");
+    expect(await put({ planner: planner(1800) })).toMatchObject({ rosterCard: { text: "Mine" }, planner: { characters: [{ ilvl: 1800 }] } });
+    expect((await stored("data:discord:5")).data.rosterCard.text).toBe("Mine");
+  });
+
+  it("/roster saves the first version it posts", async () => {
+    await send({ type: 2, data: { name: "roster" } });
+    expect((await stored("data:discord:5")).data).toMatchObject({ notepad: "keep", rosterCard: { text: "My roster\n\n-----MAIN-----\nLights - 1770" } });
   });
 });
 
