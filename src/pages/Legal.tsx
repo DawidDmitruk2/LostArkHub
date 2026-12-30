@@ -1,7 +1,7 @@
 import { CONTACT } from "../lib/contact";
 import { linkHandler } from "../lib/router";
 
-const UPDATED = "29 December 2026";
+const UPDATED = "30 December 2026";
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
@@ -44,6 +44,10 @@ export function Privacy() {
           <strong>Abuse limits:</strong> daily counts of sign-ins, saves, friend changes and new links per account.
         </li>
         <li>
+          <strong>Visit statistics:</strong> Cloudflare Web Analytics counts page views and visits: the page, the site you came from,
+          your country, browser and device type, and loading times. It sets no cookies and doesn't track individual visitors.
+        </li>
+        <li>
           <strong>Emails you send us:</strong> kept in Gmail until they're no longer needed.
         </li>
       </ul>
@@ -54,7 +58,7 @@ export function Privacy() {
 
       <h2>Who handles it</h2>
       <ul>
-        <li>Cloudflare hosts the site and stores the data. It processes your IP address to serve pages and block abuse.</li>
+        <li>Cloudflare hosts the site and stores the data. It processes your IP address to serve pages and block abuse, and gives us visit statistics.</li>
         <li>Google or Discord, if you sign in with them.</li>
         <li>lostark.bible gets the character names and region you look up.</li>
         <li>Some pictures load from other sites (such as playlostark.com, Maxroll and YouTube), which then see your IP address.</li>
@@ -67,7 +71,7 @@ export function Privacy() {
       <h2>Why we may use it</h2>
       <p>
         To provide what you ask for, such as sign-in, syncing and sharing (performing our agreement with you), and to keep the
-        site secure and answer emails (our legitimate interest).
+        site secure, see how much it's used and answer emails (our legitimate interest).
       </p>
 
       <h2>How long</h2>
