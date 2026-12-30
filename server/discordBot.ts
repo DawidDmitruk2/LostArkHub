@@ -9,6 +9,8 @@
  *   /editroster   a button per character that opens a form, and others for a new section or the whole text; saving changes the text on
  *                 the site and every posted roster
  *   /addcharacter pick a class (its icon, or typed with suggestions), then name, item level and combat power
+ *   Phone view    in the menu of a posted roster, for anyone: phones put the columns of the table below each other, so this
+ *                 privately shows it with one character per line
  *   /sync         reads item levels and combat power again, like opening the planner does, and puts the planner's
  *                 numbers in the roster; needs an account
  *
@@ -69,6 +71,7 @@ async function read<T>(env: ReadyEnv, key: string): Promise<T | null> {
 // ---- Set-up: commands and class icons ----
 
 const EDIT_MENU = "Edit roster";
+const PHONE_MENU = "Phone view";
 const COMMANDS = [
   { name: "roster", type: 1, description: "Post your Lost Ark roster here", contexts: [0], integration_types: [0] },
   { name: "editroster", type: 1, description: "Edit your Lost Ark roster", contexts: [0], integration_types: [0] },
@@ -83,9 +86,10 @@ const COMMANDS = [
   { name: "sync", type: 1, description: "Update your roster from your planner (needs a Lost Ark Hub account)", contexts: [0], integration_types: [0] },
   // In the right-click menu of a message.
   { name: EDIT_MENU, type: 3, contexts: [0], integration_types: [0] },
+  { name: PHONE_MENU, type: 3, contexts: [0], integration_types: [0] },
 ];
 /** Change this when COMMANDS changes. */
-const COMMANDS_VERSION = 6;
+const COMMANDS_VERSION = 7;
 /** The bot's emojis: one per class, the combat power icons (red for DPS, green for supports) and an empty one. */
 const ICONS = [...CLASSES.map((c) => c.name), "cpdps", "cpsupport", "cpnone"];
 /** Uploads per run: the free plan allows 50 outside requests per run. */
@@ -255,6 +259,39 @@ export function rosterEmbed(data: Record<string, unknown>, emojis: Record<string
   return { color: 0xe0b75a, ...(description ? { description } : {}), fields };
 }
 
+interface Card {
+  description?: string;
+  fields?: { name: string; value: string; inline?: boolean }[];
+}
+const MAX_DESCRIPTION = 4096;
+
+/** A posted table with one character per line, for phones: those show its columns below each other. Null when it isn't a table. */
+export function phoneEmbeds(card: Card | undefined) {
+  const fields = card?.fields ?? [];
+  if (!fields.some((f) => f.inline)) return null;
+  const clean = (s = "") => s.replace(/<:cpnone:\d+>|\u200b/g, "").trim();
+  const lines = card?.description ? [card.description] : [];
+  const heading = (name: string) => clean(name) && lines.push(`${lines.length ? "\n" : ""}**${clean(name)}**`);
+  for (let n = 0; n < fields.length; n++) {
+    const f = fields[n];
+    if (!f.inline) {
+      heading(f.name);
+      if (clean(f.value)) lines.push(...f.value.split("\n"));
+      continue;
+    }
+    if (f.name !== "Character") heading(f.name);
+    const [names, levels, powers] = fields.slice(n, n + 3).map((c) => c.value.split("\n"));
+    names.forEach((name, row) => lines.push([name, levels?.[row], powers?.[row]].map(clean).filter(Boolean).join(" · ")));
+    n += 2;
+  }
+  const parts = [""];
+  for (const line of lines) {
+    if (parts.at(-1)!.length + 1 + line.length > MAX_DESCRIPTION) parts.push("");
+    parts[parts.length - 1] += (parts.at(-1) && "\n") + line;
+  }
+  return parts.map((description) => ({ color: 0xe0b75a, description }));
+}
+
 interface Body {
   content: string;
   embeds?: unknown[];
@@ -332,7 +369,7 @@ interface Interaction {
   member?: { user: DiscordUser; nick?: string | null; avatar?: string | null };
   user?: DiscordUser;
   message?: { id: string; channel_id: string; flags?: number };
-  data?: { name?: string; target_id?: string; custom_id?: string; options?: { name: string; value?: string; focused?: boolean }[]; components?: { component?: { custom_id?: string; value?: string; values?: string[] } }[] };
+  data?: { name?: string; target_id?: string; resolved?: { messages?: Record<string, { embeds?: Card[] }> }; custom_id?: string; options?: { name: string; value?: string; focused?: boolean }[]; components?: { component?: { custom_id?: string; value?: string; values?: string[] } }[] };
 }
 interface DiscordUser {
   id: string;
@@ -530,6 +567,12 @@ async function answer(i: Interaction, user: DiscordUser, origin: string, env: Re
   if (i.type === 3 && !again && !own && i.data?.custom_id !== `edit:${user.id}`) return whisper("Only the owner can edit this roster. Post your own with /roster.");
 
   if (i.type === 4) return reply(8, { choices: findClasses(String(i.data?.options?.find((o) => o.focused)?.value ?? "")).slice(0, 25).map((name) => ({ name, value: name })) });
+
+  // Made from the message itself, so it works for everyone's roster.
+  if (i.type === 2 && i.data?.name === PHONE_MENU) {
+    const embeds = phoneEmbeds(i.data.resolved?.messages?.[i.data.target_id ?? ""]?.embeds?.[0]);
+    return embeds ? reply(4, { embeds, flags: 64, allowed_mentions: { parse: [] } }) : whisper("This only works on a roster posted with /roster.");
+  }
 
   const { sub, saved } = await whose(env, user);
   const text = rosterText(saved.data);
@@ -844,7 +887,7 @@ async function postRoster(env: ReadyBot, sub: string, i: Interaction, user: Disc
   if (!post) return void (await answerLater(env, i, { content: "I'm not allowed to post here. Ask a server admin to give me Send Messages in this channel." }, deps));
   if (old) await onPost(env, old, "DELETE", undefined, deps);
   await savePosts(env, sub, [...others, post]);
-  let note = "Posted. Only you see this message. To change your roster later, right-click it (hold it on a phone), then Apps, Edit roster. Or type /editroster.";
+  let note = "Posted. Only you see this message. To change your roster later, right-click it (hold it on a phone), then Apps, Edit roster. Or type /editroster. On a phone, Phone view in the same menu shows any roster with one character per line.";
   if (!sub.startsWith("guest:")) note += " /sync updates the item levels and combat power.";
   const buttons: unknown[] = [editButton(user)];
   if (sub.startsWith("guest:")) {

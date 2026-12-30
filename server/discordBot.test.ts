@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CLASSES } from "../src/data/classes";
 import { emojiName } from "../src/lib/rosterText";
 import { handleData, handleDeleteAccount, type KV } from "./api";
-import { handleDiscordLink, handleInteraction, rosterEmbed, rosterMessage, setupBot, updatePosts } from "./discordBot";
+import { handleDiscordLink, handleInteraction, phoneEmbeds, rosterEmbed, rosterMessage, setupBot, updatePosts } from "./discordBot";
 
 class MemKV implements KV {
   map = new Map<string, string>();
@@ -65,7 +65,7 @@ beforeEach(async () => {
     if (path.endsWith("/webhooks")) return m === "GET" ? ok([{ id: "1", application_id: "other", token: "x" }]) : ok({ id: "h", token: "ht" });
     return m === "POST" ? ok({ id: `msg${++n}`, ...calls.at(-1)!.body }) : ok();
   };
-  await kv.put("bot:setup", JSON.stringify({ commands: 6, emojis: Object.fromEntries([...CLASSES.map((c) => c.name), "cpdps", "cpsupport", "cpnone"].map((n) => [n, "9"])) }));
+  await kv.put("bot:setup", JSON.stringify({ commands: 7, emojis: Object.fromEntries([...CLASSES.map((c) => c.name), "cpdps", "cpsupport", "cpnone"].map((n) => [n, "9"])) }));
   await kv.put("data:discord:5", JSON.stringify({ data: { planner: planner(1770), notepad: "keep" }, updatedAt: "" }));
 });
 
@@ -520,6 +520,20 @@ describe("bot set-up", () => {
     for (let i = 0; i < fields.length - 1; i += 3) expect(new Set(fields.slice(i, i + 3).map((f) => f.value.split("\n").length)).size).toBe(1);
     expect(rosterEmbed(roster(70), emojis)).toBeNull();
     expect(rosterEmbed({ rosterCard: { text: " " } }, emojis)).toBeNull();
+  });
+
+  it("Phone view privately shows anyone's table with one character per line", async () => {
+    const emojis = { Bard: "1", Reaper: "2", cpdps: "3", cpsupport: "4", cpnone: "5" };
+    const text = "Me\n\n---MAIN---\n:bard: Pal - 1700 :support: 45\n:reaper: Solo\n\n---Bench---\n:reaper: Ren - 1650\n\nbye";
+    const embed = rosterEmbed({ rosterCard: { text } }, emojis)!;
+    const menu = (embeds: unknown[]) => send({ type: 2, data: { name: "Phone view", target_id: "m", resolved: { messages: { m: { embeds } } } }, member: { user: { id: "8", username: "other" } } });
+    const res = await menu([embed]);
+    expect(res).toMatchObject({ type: 4, data: { flags: 64 } });
+    expect(res.data.embeds.map((e: any) => e.description)).toEqual(["Me\n\n**MAIN**\n<:bard:1> Pal · 1700 · <:cpsupport:4>45\n<:reaper:2> Solo\n\n**Bench**\n<:reaper:2> Ren · 1650\nbye"]);
+    expect((await menu([])).data).toMatchObject({ content: expect.stringContaining("/roster"), flags: 64 });
+    expect(calls).toEqual([]);
+    const long = { description: "", fields: Array.from({ length: 6 }, () => ({ name: "x", value: "y".repeat(900), inline: true })) };
+    for (const e of phoneEmbeds(long)!) expect(e.description.length).toBeLessThanOrEqual(4096);
   });
 
   it("uses short combat power icons when a roster gets too long", () => {
