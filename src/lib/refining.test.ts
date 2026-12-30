@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GEAR, averageConversions, convert, convertUntil, effectsFor, isFinished, newPiece, PIECES, refine, valueAt, valueTier } from "./refining";
+import { GEAR, averageConversions, convert, convertUntil, effectsFor, isFinished, newPiece, PIECES, refine, valueAt, valueTier, EFFECT_INFO } from "./refining";
 
 const seeded = (a = 1) => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -16,6 +16,7 @@ describe("Refining", () => {
   it("special effects only appear on lines 3 and 5", () => {
     expect([0, 1, 2, 3, 4].map((l) => effectsFor("armor", l)[0].name)).toEqual(["Weapon Power", "Weapon Power", "Maximization", "Weapon Power", "Maximization"]);
     expect(effectsFor("accessory", 2)[0].name).toBe("Proficiency");
+    for (const { id } of GEAR) expect(EFFECT_INFO).toHaveProperty(effectsFor(id, 2)[0].name);
   });
 
   it("values run from the lowest to the highest and are cut off, not rounded", () => {

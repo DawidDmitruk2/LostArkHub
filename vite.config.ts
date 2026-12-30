@@ -93,6 +93,14 @@ const devApi = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), devApi()],
-  build: { outDir: "dist", sourcemap: false },
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    // "name.hash", not Vite's usual "name-hash": some browsers stored a wrong copy under the old names for a year (see
+    // public/_headers), and new names make them fetch the files again.
+    rolldownOptions: {
+      output: { entryFileNames: "assets/[name].[hash].js", chunkFileNames: "assets/[name].[hash].js", assetFileNames: "assets/[name].[hash][extname]" },
+    },
+  },
   test: { environment: "node" },
 });

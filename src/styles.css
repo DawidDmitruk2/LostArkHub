@@ -1976,6 +1976,10 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .gm__stone--special { min-height: 58px; }
 .gm__stone.is-open { color: #ece6df; }
 .gm__stone--special.is-open { border-color: #a5552a; background: linear-gradient(90deg, #a3360f, #2a1712 30%, #2a1712 70%, #a3360f); }
+.infotip__word { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.infotip { position: fixed; top: 0; left: 0; z-index: 110; visibility: hidden; width: max-content; max-width: min(300px, calc(100vw - 24px)); display: grid; gap: 8px; padding: 12px 14px; border: 1px solid #b08a3c; border-radius: 8px; background: rgb(18 16 22 / 0.98); box-shadow: 0 12px 30px rgb(0 0 0 / 0.6); color: #ece6df; font-size: 0.86rem; line-height: 1.4; pointer-events: none; }
+.infotip strong { color: #f0c040; }
+.infotip p { margin: 0; }
 .gm__stone.is-done { border-color: #f0b765; }
 .gm__stone .gm__reroll, .gm__finished { position: absolute; right: 7px; }
 .gm__finished { color: #f0c040; font-size: 0.74rem; }

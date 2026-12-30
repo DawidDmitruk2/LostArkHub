@@ -48,6 +48,20 @@ const SPECIAL: Row[] = [
 /** Lines 3 and 5 can roll a special effect: Maximization on weapons and armor, Proficiency on artifacts and accessories. */
 export const isSpecialLine = (line: number) => line === 2 || line === 4;
 
+/** What the special effects do, checked against mokoko.co.kr/wiki/전투-특성. The names are our translations of 극대화 and 숙련도. */
+export const EFFECT_INFO: Record<string, { what: string; support: string; note: string }> = {
+  Maximization: {
+    what: "Gives your hits a chance to deal more: both your minimum and maximum damage go up.",
+    support: "On supports it becomes Protection: allies you protect or shield deal more damage.",
+    note: "There's no official English name yet, so this is a translation.",
+  },
+  Proficiency: {
+    what: "Raises your minimum damage, so your weakest hits get stronger. If it ends up above your maximum damage, 25% of the excess is added to the maximum.",
+    support: "On supports it becomes Stigmata: targets you brand have less resistance to crits and crit damage.",
+    note: "There's no official English name yet, so this is a translation. It isn't Prowess, the combat stat.",
+  },
+};
+
 /** What a line (0-4) can roll, best effect first. */
 export function effectsFor(gear: GearKind, line: number): Effect[] {
   const strong = gear === "weapon" || gear === "artifact";

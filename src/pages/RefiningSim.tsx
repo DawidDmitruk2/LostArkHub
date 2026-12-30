@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Dropdown } from "../components/Dropdown";
 import { GameMenu, Gold, RerollButton } from "../components/GameMenu";
+import { InfoTip } from "../components/InfoTip";
 import {
-  ANCIENT_ILVL, averageConversions, convert, convertUntil, effectsFor, isFinished, isSpecialLine, MAX_REFINE, newPiece, PIECES, refine, REFINE_COST, valueTier,
+  ANCIENT_ILVL, averageConversions, convert, convertUntil, EFFECT_INFO, effectsFor, isFinished, isSpecialLine, MAX_REFINE, newPiece, PIECES, refine, REFINE_COST, valueTier,
   type Effect, type GearKind, type Piece,
 } from "../lib/refining";
 import { linkHandler } from "../lib/router";
@@ -115,7 +116,16 @@ export function RefiningSim() {
                       </span>
                     )}
                     <span>
-                      {e.name} <b className={`gm__value--${valueTier(e, l)}`}>{fmt(e, l.value)}</b>
+                      {EFFECT_INFO[e.name] ? (
+                        <InfoTip label={e.name}>
+                          <p>{EFFECT_INFO[e.name].what}</p>
+                          <p className="muted">{EFFECT_INFO[e.name].support}</p>
+                          <p className="muted">{EFFECT_INFO[e.name].note}</p>
+                        </InfoTip>
+                      ) : (
+                        e.name
+                      )}{" "}
+                      <b className={`gm__value--${valueTier(e, l)}`}>{fmt(e, l.value)}</b>
                     </span>
                     {isFinished(l) ? (
                       <span className="gm__finished">Finished</span>
