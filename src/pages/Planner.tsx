@@ -1,8 +1,8 @@
 import { CloseIcon } from "../components/CloseIcon";
 import { DiscordConnect } from "../components/DiscordConnect";
+import { Modal } from "../components/Modal";
 import { RosterShare } from "../components/RosterShare";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type SubmitEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { CLASSES, classIcon } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
@@ -17,6 +17,7 @@ import {
   characterGold,
   combatPowerFor,
   defaultState,
+  editRaids,
   goldRaidCount,
   GOLD_RAIDS,
   importCharacters,
@@ -32,7 +33,6 @@ import {
   rollover,
   roleOf,
   rosterGold,
-  setRaid,
   setRole,
   setRaidGold,
   slotGold,
@@ -41,6 +41,7 @@ import {
   type Character,
   type CharacterInfo,
   type PlannerState,
+  type RaidEdits,
   type RaidSlot,
   type ResetKind,
 } from "../lib/planner";
@@ -123,40 +124,41 @@ function Row(props: {
   );
 }
 
-/** List of raids with a chip per difficulty. Raids already on the character are greyed out. */
-function RaidList(props: { char: Character; current?: RaidSlot; onPick: (slot: RaidSlot) => void }) {
-  const { char, current } = props;
-  const taken = new Set(char.raids.map((r) => r.raidId).filter((id) => id !== current?.raidId));
+/** Every raid with a chip per difficulty. `picked` gives a raid's chosen difficulty; `locked` raids are greyed out. */
+function RaidList(props: { char: Character; picked?: (raidId: string) => number | null; locked?: Set<string>; onPick: (slot: RaidSlot) => void }) {
+  const { char } = props;
   return (
     <ul className="raidlist">
-      {PLANNER_RAIDS.map((r) => (
-        <li key={r.id} className={taken.has(r.id) ? "is-taken" : ""}>
-          <span className="raidlist__name">
-            {r.name}
-            {taken.has(r.id) && <small> · added</small>}
-          </span>
-          <span className="raidlist__modes">
-            {modesInOrder(r).map(({ mode: m, index: i }) => {
-              const active = current?.raidId === r.id && current.mode === i;
-              const tooHigh = !!char.ilvl && m.ilvl > char.ilvl;
-              return (
-                <button
-                  key={m.label}
-                  type="button"
-                  className={`modechip ${tooHigh ? "is-high" : ""}`}
-                  aria-pressed={active}
-                  disabled={taken.has(r.id)}
-                  title={`${m.label} · item level ${m.ilvl}${tooHigh ? " (above this character)" : ""}`}
-                  onClick={() => props.onPick({ raidId: r.id, mode: i })}
-                >
-                  {MODE_SHORT[m.label] ?? m.label}
-                  <small>{m.ilvl}</small>
-                </button>
-              );
-            })}
-          </span>
-        </li>
-      ))}
+      {PLANNER_RAIDS.map((r) => {
+        const locked = !!props.locked?.has(r.id);
+        return (
+          <li key={r.id} className={locked ? "is-taken" : ""}>
+            <span className="raidlist__name">
+              {r.name}
+              {locked && <small> · added</small>}
+            </span>
+            <span className="raidlist__modes">
+              {modesInOrder(r).map(({ mode: m, index: i }) => {
+                const tooHigh = !!char.ilvl && m.ilvl > char.ilvl;
+                return (
+                  <button
+                    key={m.label}
+                    type="button"
+                    className={`modechip ${tooHigh ? "is-high" : ""}`}
+                    aria-pressed={props.picked?.(r.id) === i}
+                    disabled={locked}
+                    title={`${m.label} · item level ${m.ilvl}${tooHigh ? " (above this character)" : ""}`}
+                    onClick={() => props.onPick({ raidId: r.id, mode: i })}
+                  >
+                    {MODE_SHORT[m.label] ?? m.label}
+                    <small>{m.ilvl}</small>
+                  </button>
+                );
+              })}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -172,57 +174,43 @@ const MODE_SHORT: Record<string, string> = {
   "Level 3": "L3",
 };
 
-/** Raid name that opens a centred dialog to swap the raid or its difficulty. */
-function RaidPicker(props: { char: Character; slot: RaidSlot; onPick: (slot: RaidSlot) => void }) {
-  const [open, setOpen] = useState(false);
-  const raid = raidById(props.slot.raidId);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
+/** Dialog to change all of a character's raids at once. Nothing changes until Save. */
+function RaidEditor({ char, setState, onClose }: { char: Character; setState: SetState; onClose: () => void }) {
+  // Only what was changed here, so raids a log sync adds meanwhile are left alone.
+  const [edits, setEdits] = useState<RaidEdits>({});
+  const saved = (raidId: string) => char.raids.find((r) => r.raidId === raidId)?.mode ?? null;
+  const picked = (raidId: string) => (raidId in edits ? edits[raidId] : saved(raidId));
+  const count = PLANNER_RAIDS.filter((r) => picked(r.id) !== null).length;
+  const changed = Object.keys(edits).some((id) => edits[id] !== saved(id));
 
   return (
-    <div className="raidpick">
-      <button className="raidpick__btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} title="Change raid">
-        {raid?.name}
-        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      {open &&
-        createPortal(
-          <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-            <div className="raidpop" role="dialog" aria-modal="true" aria-label={`Choose a raid for ${props.char.name}`}>
-              <header className="raidpop__head">
-                <div>
-                  <p className="eyebrow">{props.char.name}</p>
-                  <h3>Choose raid &amp; difficulty</h3>
-                </div>
-                <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Close" autoFocus>
-                  <CloseIcon />
-                </button>
-              </header>
-              <RaidList
-                char={props.char}
-                current={props.slot}
-                onPick={(slot) => {
-                  props.onPick(slot);
-                  setOpen(false);
-                }}
-              />
-            </div>
-          </div>,
-          document.body,
-        )}
-    </div>
+    <Modal label={`Edit raids for ${char.name}`} eyebrow={char.name} title="Edit raids" onClose={onClose}>
+      <p className="muted small raidedit__hint">Pick a difficulty for each raid. Click a picked one again to remove that raid.</p>
+      <RaidList
+        char={char}
+        picked={picked}
+        onPick={({ raidId, mode }) => setEdits((e) => ({ ...e, [raidId]: picked(raidId) === mode ? null : mode }))}
+      />
+      <footer className="raidedit__foot">
+        <span className="muted small">
+          {count} {count === 1 ? "raid" : "raids"}
+        </span>
+        <button type="button" className="btn btn--ghost" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!changed}
+          onClick={() => {
+            setState((s) => editRaids(s, char.id, edits));
+            onClose();
+          }}
+        >
+          Save
+        </button>
+      </footer>
+    </Modal>
   );
 }
 
@@ -267,6 +255,7 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
       {open === "raid" ? (
         <RaidList
           char={char}
+          locked={new Set(char.raids.map((r) => r.raidId))}
           onPick={(slot) => {
             setState((s) => addRaid(s, char.id, slot));
             close();
@@ -309,6 +298,8 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
 
 function CharacterCard({ char, state, setState }: { char: Character; state: PlannerState; setState: SetState }) {
   const [editing, setEditing] = useState(false);
+  const [editingRaids, setEditingRaids] = useState(false);
+  const closeRaids = useCallback(() => setEditingRaids(false), []);
   const gatesOf = (id: string) => state.done[progressKey(char.id, id)] ?? [];
   const items = [
     ...char.raids.map((r) => ({ id: r.raidId, gates: raidById(r.raidId)?.gates ?? 1 })),
@@ -391,7 +382,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
       </header>
 
       <ul className="activities">
-        {char.raids.map((slot, index) => {
+        {char.raids.map((slot) => {
           const raid = raidById(slot.raidId);
           if (!raid) return null;
           const mode = raid.modes[slot.mode] ?? raid.modes[0];
@@ -402,7 +393,16 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
             <Row
               key={slot.raidId}
               label={raid.name}
-              title={<RaidPicker char={char} slot={slot} onPick={(next) => setState((s) => setRaid(s, char.id, index, next))} />}
+              title={
+                <div className="raidpick">
+                  <button className="raidpick__btn" aria-haspopup="dialog" onClick={() => setEditingRaids(true)} title="Edit raids">
+                    {raid.name}
+                    <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+                      <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                </div>
+              }
               meta={`${mode.ilvl} · ${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "gate" : "gates"}`}
               metaExtra={
                 earns ? (
@@ -448,6 +448,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
       {items.length === 0 && <p className="empty">No raids yet. Add one below.</p>}
 
       <AddActivity char={char} setState={setState} />
+      {editingRaids && <RaidEditor char={char} setState={setState} onClose={closeRaids} />}
     </article>
   );
 }

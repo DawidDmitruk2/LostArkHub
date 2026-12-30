@@ -220,17 +220,27 @@ export function toggleAll(state: PlannerState, charId: string, itemId: string, g
   return { ...state, done: { ...state.done, [key]: next } };
 }
 
-/** Swap the raid at `index` for another raid/difficulty. Progress is kept only if the raid stays the same. */
-export function setRaid(state: PlannerState, charId: string, index: number, slot: RaidSlot): PlannerState {
-  const char = state.characters.find((c) => c.id === charId);
-  const old = char?.raids[index];
-  if (!char || !old || !raidById(slot.raidId)) return state;
-  if (char.raids.some((r, i) => i !== index && r.raidId === slot.raidId)) return state;
-  // Swapping keeps the old slot's gold setting.
-  const { gold: _, ...plain } = slot;
-  const keep: RaidSlot = old.gold === false ? { ...plain, gold: false } : plain;
-  const next = mapChar(state, charId, (c) => ({ ...c, raids: c.raids.map((r, i) => (i === index ? keep : r)) }));
-  return old.raidId === slot.raidId ? next : { ...next, done: dropDone(next.done, (cid, iid) => cid === charId && iid === old.raidId) };
+const releaseOf = (r: RaidSlot) => raidById(r.raidId)?.release ?? 0;
+/** Raids in release order, oldest first. Returns the same array when it already is. */
+const inOrder = (raids: RaidSlot[]): RaidSlot[] =>
+  raids.every((r, i) => i === 0 || releaseOf(raids[i - 1]) <= releaseOf(r)) ? raids : [...raids].sort((a, b) => releaseOf(a) - releaseOf(b));
+
+/** Edits to a character's raid list: raid id -> the difficulty to run it at, or null to take it off the list. */
+export type RaidEdits = Record<string, number | null>;
+
+/**
+ * Change several raids of a character at once. A raid that stays keeps its ticks and gold setting, even at another
+ * difficulty. Raids are removed before others are added, so a swapped-in raid can take over the freed gold spot;
+ * when there are more new raids than spots, the newest ones get them.
+ */
+export function editRaids(state: PlannerState, charId: string, edits: RaidEdits): PlannerState {
+  let next = state;
+  for (const [raidId, mode] of Object.entries(edits)) if (mode === null) next = removeRaid(next, charId, raidId);
+  next = mapChar(next, charId, (c) => ({ ...c, raids: c.raids.map((r) => ({ ...r, mode: edits[r.raidId] ?? r.mode })) }));
+  const slots = Object.entries(edits).flatMap(([raidId, mode]) => (mode === null ? [] : [{ raidId, mode }]));
+  // addRaid skips raids already on the list.
+  for (const slot of slots.sort((a, b) => releaseOf(b) - releaseOf(a))) next = addRaid(next, charId, slot);
+  return next;
 }
 
 export function addRaid(state: PlannerState, charId: string, slot: RaidSlot): PlannerState {
@@ -238,8 +248,7 @@ export function addRaid(state: PlannerState, charId: string, slot: RaidSlot): Pl
   if (!raid) return state;
   return mapChar(state, charId, (c) => {
     if (c.raids.some((r) => r.raidId === slot.raidId)) return c;
-    const raids = [...c.raids, withGoldDefault(c, slot)].sort((a, b) => (raidById(a.raidId)?.release ?? 0) - (raidById(b.raidId)?.release ?? 0));
-    return { ...c, raids };
+    return { ...c, raids: inOrder([...c.raids, withGoldDefault(c, slot)]) };
   });
 }
 
@@ -499,18 +508,20 @@ function migrateV1(v: PlannerV1): PlannerState {
       if (raid) raids.push({ raidId: raid.id, mode: c.ilvl ? Math.max(0, bestMode(raid.id, c.ilvl)) : Math.min(1, raid.modes.length - 1) });
       else extras.push({ id: a.id, name: a.name, reset: a.reset, ...(a.gates > 1 ? { gates: a.gates } : {}) });
     }
-    raids.sort((a, b) => (raidById(a.raidId)?.release ?? 0) - (raidById(b.raidId)?.release ?? 0));
-    return { id: c.id, name: c.name, ...(c.className ? { className: c.className } : {}), ...(c.ilvl ? { ilvl: c.ilvl } : {}), raids, extras };
+    return { id: c.id, name: c.name, ...(c.className ? { className: c.className } : {}), ...(c.ilvl ? { ilvl: c.ilvl } : {}), raids: inOrder(raids), extras };
   });
   return { version: 2, characters, done: v.done ?? {}, periods: v.periods };
 }
 
-/** Validate data loaded from storage, upgrading older versions. Returns null when unusable. */
+/** Validate data loaded from storage, upgrading older versions and putting raids in release order. Returns null when unusable. */
 export function loadPlanner(v: unknown): PlannerState | null {
   const s = v as PlannerState | PlannerV1 | null;
   if (!s || typeof s !== "object" || !Array.isArray(s.characters) || typeof s.done !== "object") return null;
   if (typeof s.periods?.daily !== "number" || typeof s.periods?.weekly !== "number") return null;
   if (s.version === 1) return Array.isArray(s.activities) ? migrateV1(s) : null;
   if (s.version !== 2) return null;
-  return s.characters.every((c) => Array.isArray(c.raids) && Array.isArray(c.extras)) ? s : null;
+  if (!s.characters.every((c) => Array.isArray(c.raids) && Array.isArray(c.extras))) return null;
+  // Swapping a raid used to leave it in the old one's place, so saved lists can be out of order.
+  if (s.characters.every((c) => inOrder(c.raids) === c.raids)) return s;
+  return { ...s, characters: s.characters.map((c) => ({ ...c, raids: inOrder(c.raids) })) };
 }

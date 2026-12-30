@@ -8,6 +8,7 @@ import {
   refreshCharacters,
   regionOf,
   setDefaultRegion,
+  editRaids,
   loadPlanner,
   newCharacter,
   pickRaids,
@@ -19,7 +20,6 @@ import {
   rollover,
   characterGold,
   rosterGold,
-  setRaid,
   setRaidGold,
   toggleAll,
   toggleGate,
@@ -105,15 +105,30 @@ describe("planner", () => {
     expect(after.done).toEqual({});
   });
 
-  it("changes a raid slot, keeping progress only for a difficulty change", () => {
+  it("edits several raids at once, in release order, keeping progress of raids that stay", () => {
     let s = toggleGate(withChar(), "c1", "serca", 0);
-    s = setRaid(s, "c1", 2, { raidId: "serca", mode: 0 });
+    s = toggleGate(s, "c1", "kazeros", 0);
+    s = editRaids(s, "c1", { serca: 0, kazeros: null, belgardin: 1, mordum: 0 });
+    // Kazeros' gold spot goes to the newest raid added; Mordum is a fourth raid, so it pays none.
+    expect(s.characters[0].raids).toEqual([
+      { raidId: "mordum", mode: 0, gold: false },
+      expect.objectContaining({ raidId: "cathedral" }),
+      { raidId: "serca", mode: 0 },
+      { raidId: "belgardin", mode: 1 },
+    ]);
     expect(s.done[progressKey("c1", "serca")]).toEqual([0]);
-    s = setRaid(s, "c1", 2, { raidId: "mordum-extreme", mode: 0 });
-    expect(s.characters[0].raids[2]).toEqual({ raidId: "mordum-extreme", mode: 0 });
-    expect(s.done[progressKey("c1", "serca")]).toBeUndefined();
-    // no duplicates
-    expect(setRaid(s, "c1", 0, { raidId: "cathedral", mode: 0 })).toBe(s);
+    expect(s.done[progressKey("c1", "kazeros")]).toBeUndefined();
+  });
+
+  it("a difficulty change keeps the raid's gold setting", () => {
+    const s = editRaids(setRaidGold(withChar(), "c1", "serca", false), "c1", { serca: 0 });
+    expect(s.characters[0].raids.find((r) => r.raidId === "serca")).toEqual({ raidId: "serca", mode: 0, gold: false });
+  });
+
+  it("puts saved raids that are out of order back in release order", () => {
+    const s = withChar();
+    const mixed = { ...s, characters: s.characters.map((c) => ({ ...c, raids: [...c.raids].reverse() })) };
+    expect(loadPlanner(mixed)).toEqual(s);
   });
 
   it("adds and removes raids in release order", () => {
