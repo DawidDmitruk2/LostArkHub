@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CoinIcon, CombatPowerValue, GoldRatio, goldTotal } from "../components/Gold";
 import { raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import { PART2_TARGET } from "../data/transferChecklist";
 import { applyClears, characterGold, combatPowerFor, defaultState, loadPlanner, raidCleared, raidsLeft, regionOf, rollover, rosterGold, type PlannerState } from "../lib/planner";
-import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration, todaysEvents, nextSpawn, WORLD_EVENTS } from "../lib/resets";
+import { lastDailyReset, lastWeeklyReset, nextDailyReset, nextWeeklyReset, splitDuration } from "../lib/resets";
 import { linkHandler } from "../lib/router";
 import { useStored } from "../lib/store";
 import { useNow } from "../lib/useNow";
@@ -76,53 +76,58 @@ function usePlanner(now: Date) {
   return [state, setState] as const;
 }
 
-const spawnFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+/** Part 2's four Adventure Islands, one up each day, in the in-game schedule's order. Names are a fan translation until the game has official English ones. */
+const ADVENTURE_ISLANDS = ["Twister Island", "Trial Island", "Niheltalop's Shade", "Anous's Treasure Island"];
+/** Stands in for every time until the NA / EU schedule is known. */
+const NO_TIME = "--:--";
 
-/** "12m 05s", "3h 12m", "1d 04h". */
-function shortLeft(ms: number): string {
-  const p = splitDuration(ms);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  if (p.days > 0) return `${p.days}d ${pad(p.hours)}h`;
-  if (p.hours > 0) return `${p.hours}h ${pad(p.minutes)}m`;
-  return `${p.minutes}m ${pad(p.seconds)}s`;
-}
+/** The same events as the in-game schedule tab (World Boss and Adventure Islands), top left of the home page. A click opens the list downward. */
+function Calendar() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
 
-/**
- * Which hourly world events (Chaos Gate / Field Boss) are on today, top left of the home page.
- * Hover (or tap) expands it downward with the time to each event's next spawn.
- */
-function TodayEvents({ now }: { now: Date }) {
-  const events = todaysEvents(now, RESET_SCHEDULE);
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   const head = (
     <>
-      <span className="muted">Today:</span> <span className={events.length ? "todayevents__what" : "muted"}>{events.length ? events.join(" + ") : "No Chaos Gate or Field Boss"}</span>
+      <span className="todayevents__what">Calendar</span>
+      <svg className="todayevents__chevron" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+        <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </>
   );
-  // Today's events, or (on an empty day) when each one is back.
-  const shown = events.length ? events : WORLD_EVENTS;
+  const row = (name: string) => (
+    <li key={name}>
+      <span>{name}</span>
+      <span className="todayevents__left">{NO_TIME}</span>
+    </li>
+  );
   return (
     <div className="todayevents">
       {/* Invisible copy that holds the pill's collapsed size in the layout, so expanding it never pushes the page down. */}
       <p className="todayevents__head todayevents__sizer" aria-hidden="true">
         {head}
       </p>
-      <div className="todayevents__box" tabIndex={0}>
-        <p className="todayevents__head">{head}</p>
-        <div className="todayevents__more">
+      <div className={`todayevents__box ${open ? "is-open" : ""}`} ref={box}>
+        <button type="button" className="todayevents__head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          {head}
+        </button>
+        <div className="todayevents__more" id={id}>
           <ul className="todayevents__list">
-            {shown.map((e) => {
-              const at = nextSpawn(now, e, RESET_SCHEDULE);
-              return (
-                <li key={e}>
-                  <span>{e}</span>
-                  <span className="todayevents__left" title={spawnFmt.format(at)}>
-                    {events.length ? "in " : `${spawnFmt.format(at)} · `}
-                    {shortLeft(at.getTime() - now.getTime())}
-                  </span>
-                </li>
-              );
-            })}
-            <li className="todayevents__note muted">Spawns every hour on the hour</li>
+            {row("World Boss")}
+            <li className="todayevents__note muted">Adventure Islands</li>
+            {ADVENTURE_ISLANDS.map(row)}
           </ul>
         </div>
       </div>
@@ -629,7 +634,7 @@ export function Home() {
     <section className="page page--home">
       <div className="home__hero">
         <div className="home__pills">
-          <TodayEvents now={now} />
+          <Calendar />
           <ServerStatus />
         </div>
         <header className="page__head page__head--center">
