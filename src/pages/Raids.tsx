@@ -316,7 +316,7 @@ export function Raids() {
       ))}
       <UpcomingRaid />
       <ul className="p2foot">
-        <li>Korea plans to drop the item level requirement and check only Combat Power.</li>
+        <li>Since December 30, Korea checks only Combat Power, not item level.</li>
         <li>Each character earns gold from 2 raids a week. Solo is with 3 Companions (NPCs), and all its gold is character-bound.</li>
         <li>Drops are for both gates together, without the extra rewards you can buy.</li>
         <li>Stars on Ancient pieces boost basic effects: purple +3%, gold +6%, white +10%. Don't dismantle them; refine them into your own Ancient piece to keep the bonus.</li>
@@ -324,7 +324,7 @@ export function Raids() {
           Gear chances are from the{" "}
           <a href={translateUrl(GRADE_ODDS_URL)} target="_blank" rel="noopener noreferrer">
             official table
-          </a>. The table lists the gold star as +7%, but in game it shows +6%.
+          </a>, updated December 30.
         </li>
         <li>Guides and min DPS are from Part 1. Art © Smilegate.</li>
       </ul>

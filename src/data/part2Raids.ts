@@ -103,7 +103,7 @@ export type Part2Mode = "companion" | "party";
 /** The difficulties that exist in a mode. */
 export const tiersFor = (raid: Part2Raid, mode: Part2Mode) => raid.tiers.filter((t) => t.modes === "both" || t.modes === mode);
 
-/** Gate 2 chance drops. Sidereal Energy only drops in Party mode (mokoko.co.kr). The Cathedral has no boss card of its own. */
+/** Gate 2 chance drops. Sidereal Energy only drops in Party mode (mokoko.co.kr; Smilegate's December 30 notes call it a display error in Belgardin Solo Hard). The Cathedral has no boss card of its own. */
 export function chanceDrops(raid: Part2Raid, mode: Part2Mode): { icon: string; name: string }[] {
   return [
     ...(mode === "party" ? [{ icon: "sidereal-energy", name: "Sidereal Energy" }] : []),
@@ -122,20 +122,20 @@ export interface Drop {
 
 const sum = (g: [number, number]) => g[0] + g[1];
 
-/** Columns of the official odds table. "Special" Ancient pieces have stronger basic effects. The table says
- * +7% for the middle one, but the game shows +6% (seen on video, December 2026), so we use that. */
+/** Columns of the official odds table. "Special" Ancient pieces have stronger basic effects. */
 export const GRADES = ["Rare", "Epic", "Legendary", "Relic", "Ancient", "Ancient +3%", "Ancient +6%", "Ancient +10%"] as const;
 
 /** Chance in percent per grade for one piece, in GRADES order. */
 const GRADE_ODDS: Record<string, Partial<Record<Part2Tier["name"], number[]>>> = {
-  cathedral: { Normal: [100], Hard: [80, 20], Master: [0, 80, 20] },
-  serca: { Normal: [90, 10], Hard: [0, 90, 10], Master: [0, 0, 70, 30], Nightmare: [0, 0, 0, 70, 27, 2.4, 0.5, 0.1] },
-  belgardin: { Normal: [90, 10], Hard: [0, 90, 10], Master: [0, 0, 60, 25, 15], Nightmare: [0, 0, 0, 70, 27, 2.4, 0.5, 0.1] },
+  cathedral: { Normal: [60, 40], Hard: [0, 60, 40], Master: [0, 40, 60] },
+  serca: { Normal: [60, 40], Hard: [0, 60, 40], Master: [0, 0, 70, 30], Nightmare: [0, 0, 0, 70, 27, 2.4, 0.5, 0.1] },
+  belgardin: { Normal: [60, 40], Hard: [0, 60, 40], Master: [0, 0, 60, 25, 15], Nightmare: [0, 0, 0, 70, 27, 2.4, 0.5, 0.1] },
 };
 
 /**
  * Grade chances per difficulty, only the grades that can drop. Official table for the paid extra rewards (updated
- * December 23, 2026); Smilegate doesn't list odds for the normal reward.
+ * December 30, 2026). That day's patch notes give the same new odds for the gate drops:
+ * https://lostark.game.onstove.com/News/Notice/Views/13645
  */
 export const GRADE_ODDS_URL = "https://m-lostark.game.onstove.com/Probability/확률형 엔드 콘텐츠 더보기 보상";
 export function gradeOdds(raid: Part2Raid, tiers: Part2Tier[]) {
