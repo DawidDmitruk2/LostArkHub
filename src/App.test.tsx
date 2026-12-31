@@ -154,10 +154,10 @@ describe("routing", () => {
     vi.useFakeTimers({ now: Date.UTC(2027, 0, 1) });
     try {
       const html = render("/");
-      expect(html).toContain("Lost Ark Part 2");
+      expect(html).toContain("Lost Ark God&#x27;s Collide");
       expect(html).toContain("19d 00h 00m 00s");
       vi.setSystemTime(Date.UTC(2027, 0, 24));
-      expect(render("/")).not.toContain("Lost Ark Part 2");
+      expect(render("/")).not.toContain("Lost Ark God&#x27;s Collide");
     } finally {
       vi.useRealTimers();
     }

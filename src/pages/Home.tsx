@@ -54,7 +54,7 @@ function Part2Countdown({ now }: { now: Date }) {
       onClick={linkHandler("/extras/transfer")}
       title="Smilegate is targeting January 20 for the servers to reopen with Part 2. The exact time isn't announced, so this counts to the start of that day (UTC)."
     >
-      <span className="eventtimer__name">Lost Ark Part 2</span>
+      <span className="eventtimer__name">Lost Ark God's Collide</span>
       <span className="eventtimer__time">{left > 0 ? parts.join(" ") : "Launch day"}</span>
       <span className="eventtimer__note">Target date: January 20</span>
     </a>
