@@ -58,7 +58,7 @@ It has no clears, logs or damage.
 | Logs endpoint | `functions/api/logs.ts`, `src/lib/logs.ts` + tests, `/api/logs` in `server/worker.ts` |
 | lostark.bible lookups | the fetch and parse code in `src/lib/roster.ts`, `functions/api/roster.ts`, `functions/api/character.ts`. Keep the types and regions |
 | Paste a roster | `src/pages/Planner.tsx` (`parsePastedRoster`, `rosterPageUrl`) |
-| Links on character names | `characterPageUrl` in `Home.tsx` and `Planner.tsx`, `Shared.tsx`, text in `ShareDialog.tsx`. Plain names instead |
+| Links on character names | `characterPageUrl` in `Home.tsx` and `Planner.tsx`, `Shared.tsx`, text in `ShareDialog.tsx`. Names open the character profile instead (step 6); plain names until that is built |
 | Tests | `src/lib/accounts.e2e.test.ts` fakes lostark.bible; point it at the official API |
 
 `savedLogs` is also synced to accounts (`SYNC_FIELDS` in `server/api.ts`). Removing the field deletes people's saved logs, so decide that on purpose.
@@ -69,9 +69,51 @@ It has no clears, logs or damage.
 - `src/App.tsx` footer, `README.md`, the example in `src/pages/Notepad.tsx`, comments in `planner.ts`.
 - `src/data/guides.ts`: the Part 1 list links to LOA Logs.
 
+## 6. Character profiles
+
+Added 2026-12-31. Pressing a character's name opens their profile on our site. Build it after steps 1-3 work.
+
+**Page:** `/character/<region>/<name>`, so it can be linked and the back button works. Names link to it on Home, Planner, Raid groups, Friends and shared rosters.
+
+| Part | Shows | API field |
+|---|---|---|
+| Header | Character image, name, class, server, item level, combat power | `ArmoryProfile` |
+| Gear | Every equipped piece: icon, grade, honing and other upgrade levels, full tooltip | `ArmoryEquipment` |
+| Skills and gems | Skill levels, tripods, the gem on each skill | `ArmorySkills` (`DamageGem`, `HasteGem`) |
+| Engravings | Levels and grades | `ArmoryEngraving` |
+| Ark Passive | Combat styles and points | `ArkPassive` |
+| Ark Grid | Cores, points, Astrogems, active effects | `ArkGrid` |
+
+The schema (read 2026-12-31) has no cards and no separate gem list. A gem that isn't on a skill won't show.
+
+Combat power is only the total from the API. Decided 2026-12-31: no calculated damage or combat power gains per system.
+
+### Approved look
+
+The design was approved on 2026-12-31 and is saved in [`character-profile/`](character-profile/): `Armory.tsx`, `armory.css`, `armorySample.json` and the screenshots `desktop.png` and `phone.png`. To see it again, put the first two in `src/pages`, the sample in `src/data`, and add a route in `App.tsx`.
+
+Before using it on the live site:
+
+- The sample is a real Korean character with the name removed. Replace its data, and don't ship the sample.
+- The engraving and tripod descriptions in the sample are worded as on Lost Ark Codex, which doesn't allow bots. Use the API's own text, or check them against the game.
+- The Ark Grid core names, the core, passive and stat descriptions, and the passive "Martial Arts Enhancement" are our translations. Use the official English ones.
+
+### Getting the data
+
+- `GET /armories/characters/{name}` returns everything above in one request. Add `fetchArmory` to `src/lib/officialApi.ts` and `/api/profile` to the server. Check the server's region, as `fetchOfficialCharacter` does.
+- Load it only when a profile is opened. Use the same 10-minute cache and save nothing (step 3).
+- Most details are inside `Tooltip` text, not separate fields. Parse it on the server, and test against real answers from Western characters: the language and wording are unknown until step 1 passes.
+- The image comes from Smilegate's servers. The site's security header already allows that. Show the class icon if there is no image.
+
+### Still to decide
+
+- Can anyone open any character by name, or only characters already on the site? Open lookup uses up the 100 requests a minute faster.
+- Does a Western answer have the same fields? Check a full one in step 1.
+- Where does the skill code come from? The design has a copy button, but the API's schema has no skill code. The official Korean profile page makes one with its own button.
+
 ## Limits and rules
 
-- 100 requests a minute for the whole site. A roster costs 1 request without combat power, or 1 + one per character (at most 12) with it. Answers are cached for 10 minutes.
+- 100 requests a minute for the whole site. A roster costs 1 request without combat power, or 1 + one per character (at most 12) with it. A character profile costs 1. Answers are cached for 10 minutes.
 - Terms: https://developer-lostark.game.onstove.com/agreement. Ads and donations need approval first. They also forbid storing the content; the usage guide asks for caching. Step 3 avoids storing API content apart from names picked from a roster import. Ask Smilegate (developer-lostark@smilegate.com) to confirm that saving those names and the 10-minute cache are fine, and whether NA and CE characters will be in the API.
 
 ## Also affected by the move to Smilegate

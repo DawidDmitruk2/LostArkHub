@@ -1,0 +1,1952 @@
+{
+ "name": "Sample",
+ "className": "Striker",
+ "server": "Inanna",
+ "region": "NA",
+ "title": "Thunder Striker",
+ "ilvl": 1816.56,
+ "combatPower": 13262.62,
+ "rosterLevel": 383,
+ "level": 70,
+ "image": "https://cdn-lostark.game.onstove.com/armory/7/0A39C27A965617EF53AF4D37F311A301A3A9C821B3040B83B3C1E331E32EF2D4.jpg",
+ "stats": [
+  {
+   "name": "Attack Power",
+   "value": 1069767,
+   "text": "The base value for calculating Damage to foes.\nBase Atk. Power from Strength, Dexterity, Intelligence and Weapon Power: 1,012,999\nAtk. Power from bonus effects: +56,768"
+  },
+  {
+   "name": "Max HP",
+   "value": 732452,
+   "text": "Your character's maximum HP.\nMax HP from Vitality: +622,001\nMax HP from Vitality bonus: +17.71%"
+  },
+  {
+   "name": "Crit",
+   "value": 1476,
+   "text": "Crit Rate +52.82%"
+  },
+  {
+   "name": "Specialization",
+   "value": 175,
+   "text": "Esoteric Skill Damage +5.63%\nEsoteric Meter Gain +17.52%\nAwakening Skill Damage +3.82%"
+  },
+  {
+   "name": "Swiftness",
+   "value": 1577,
+   "text": "Atk. Speed +27.09%\nMove Speed +27.09%\nSkill Cooldown -33.86%"
+  },
+  {
+   "name": "Prowess",
+   "value": 279,
+   "text": "Outgoing Damage +7.98%\nAlly Atk. Power Enhancement Effect +6.98%"
+  }
+ ],
+ "gear": [
+  {
+   "slot": "Weapon",
+   "icon": "efui_iconatlas/fbm_m_item/fbm_m_item_181.png",
+   "ilvl": 1820,
+   "base": [
+    [
+     "Weapon Power",
+     "+145957"
+    ]
+   ],
+   "honing": 25,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+2679"
+    ]
+   ],
+   "refining": 4,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Maximization",
+     "+27",
+     2
+    ],
+    [
+     "Weapon Power",
+     "+0.54%",
+     2
+    ]
+   ]
+  },
+  {
+   "slot": "Vambraces",
+   "icon": "efui_iconatlas/bracer/bracer_38.png",
+   "ilvl": 1825,
+   "base": [
+    [
+     "Weapon Power",
+     "+147180"
+    ],
+    [
+     "Gear basic effect",
+     "+6.00%"
+    ]
+   ],
+   "honing": 25,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+2679"
+    ]
+   ],
+   "refining": 5,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Maximization",
+     "+24",
+     1
+    ],
+    [
+     "Strength / Dexterity / Intelligence",
+     "+6240",
+     1
+    ],
+    [
+     "Weapon Power",
+     "+0.72%",
+     2
+    ]
+   ]
+  },
+  {
+   "slot": "Helm",
+   "icon": "efui_iconatlas/fbm_m_item/fbm_m_item_62.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Physical Defense",
+     "+7728"
+    ],
+    [
+     "Magick Defense",
+     "+8183"
+    ],
+    [
+     "Strength",
+     "+197512"
+    ],
+    [
+     "Vitality stat",
+     "+20967"
+    ]
+   ],
+   "honing": 24,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+832"
+    ],
+    [
+     "Vitality",
+     "+426"
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Max MP",
+     "+14",
+     2
+    ]
+   ]
+  },
+  {
+   "slot": "Pauldrons",
+   "icon": "efui_iconatlas/fbm_m_item/fbm_m_item_165.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Physical Defense",
+     "+7728"
+    ],
+    [
+     "Magick Defense",
+     "+7274"
+    ],
+    [
+     "Strength",
+     "+211292"
+    ],
+    [
+     "Vitality stat",
+     "+18171"
+    ]
+   ],
+   "honing": 24,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+832"
+    ],
+    [
+     "Vitality",
+     "+426"
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Maximization",
+     "+15",
+     4
+    ]
+   ]
+  },
+  {
+   "slot": "Chestpiece",
+   "icon": "efui_iconatlas/fbm_m_item/fbm_m_item_174.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Physical Defense",
+     "+10456"
+    ],
+    [
+     "Magick Defense",
+     "+9092"
+    ],
+    [
+     "Strength",
+     "+158469"
+    ],
+    [
+     "Vitality stat",
+     "+27956"
+    ]
+   ],
+   "honing": 24,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+832"
+    ],
+    [
+     "Vitality",
+     "+426"
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Maximization",
+     "+15",
+     4
+    ]
+   ]
+  },
+  {
+   "slot": "Pants",
+   "icon": "efui_iconatlas/fbm_m_item/fbm_m_item_162.png",
+   "ilvl": 1820,
+   "base": [
+    [
+     "Physical Defense",
+     "+9681"
+    ],
+    [
+     "Magick Defense",
+     "+10142"
+    ],
+    [
+     "Strength",
+     "+177132"
+    ],
+    [
+     "Vitality stat",
+     "+24120"
+    ]
+   ],
+   "honing": 24,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+832"
+    ],
+    [
+     "Vitality",
+     "+426"
+    ]
+   ],
+   "refining": 4,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Maximization",
+     "+15",
+     4
+    ],
+    [
+     "Strength / Dexterity / Intelligence",
+     "+1820",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Gloves",
+   "icon": "efui_iconatlas/fbm_m_item/fbm_m_item_163.png",
+   "ilvl": 1820,
+   "base": [
+    [
+     "Physical Defense",
+     "+6454"
+    ],
+    [
+     "Magick Defense",
+     "+6454"
+    ],
+    [
+     "Strength",
+     "+243261"
+    ],
+    [
+     "Vitality stat",
+     "+14188"
+    ]
+   ],
+   "honing": 24,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+832"
+    ],
+    [
+     "Vitality",
+     "+426"
+    ]
+   ],
+   "refining": 4,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Maximization",
+     "+15",
+     4
+    ],
+    [
+     "Base Attack Power",
+     "+360",
+     2
+    ]
+   ]
+  },
+  {
+   "slot": "Belt",
+   "icon": "efui_iconatlas/belt/belt_38.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Physical Defense",
+     "+8183"
+    ],
+    [
+     "Magick Defense",
+     "+9092"
+    ],
+    [
+     "Strength",
+     "+172249"
+    ],
+    [
+     "Vitality stat",
+     "+20967"
+    ]
+   ],
+   "honing": 20,
+   "honingFx": [
+    [
+     "Attack Amplification",
+     "+609"
+    ],
+    [
+     "Vitality",
+     "+350"
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Maximization",
+     "+15",
+     4
+    ]
+   ]
+  },
+  {
+   "slot": "Necklace",
+   "icon": "efui_iconatlas/acc/acc_215.png",
+   "ilvl": 1820,
+   "base": [
+    [
+     "Physical Defense",
+     "+4794"
+    ],
+    [
+     "Magick Defense",
+     "+5163"
+    ],
+    [
+     "Strength",
+     "+231453"
+    ],
+    [
+     "Vitality stat",
+     "+21850"
+    ]
+   ],
+   "phase": 5,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+0.31%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Skill Power",
+     "+0.80%",
+     4
+    ],
+    [
+     "Base Attack Power",
+     "+923",
+     3
+    ],
+    [
+     "Physical Defense",
+     "+256",
+     2
+    ]
+   ],
+   "refining": 4,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Weapon Power",
+     "+0.23%",
+     2
+    ],
+    [
+     "Max HP",
+     "+228",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Earring",
+   "icon": "efui_iconatlas/acc/acc_115.png",
+   "ilvl": 1810,
+   "base": [
+    [
+     "Physical Defense",
+     "+6724"
+    ],
+    [
+     "Magick Defense",
+     "+5379"
+    ],
+    [
+     "Strength",
+     "+189835"
+    ],
+    [
+     "Vitality stat",
+     "+27541"
+    ]
+   ],
+   "phase": 5,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+0.31%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Skill Damage",
+     "+0.59%",
+     3
+    ],
+    [
+     "Strength / Dexterity / Intelligence",
+     "+1808",
+     1
+    ],
+    [
+     "Magick Defense",
+     "+144",
+     0
+    ]
+   ],
+   "refining": 2,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Earring",
+   "icon": "efui_iconatlas/acc/acc_115.png",
+   "ilvl": 1810,
+   "base": [
+    [
+     "Physical Defense",
+     "+6724"
+    ],
+    [
+     "Magick Defense",
+     "+5379"
+    ],
+    [
+     "Strength",
+     "+189835"
+    ],
+    [
+     "Vitality stat",
+     "+27541"
+    ]
+   ],
+   "phase": 5,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+0.31%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Skill Power",
+     "+0.80%",
+     4
+    ],
+    [
+     "Skill Power",
+     "+0.80%",
+     4
+    ],
+    [
+     "Skill Damage",
+     "+0.80%",
+     4
+    ]
+   ],
+   "refining": 2,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Ring",
+   "icon": "efui_iconatlas/acc/acc_22.png",
+   "ilvl": 1820,
+   "base": [
+    [
+     "Physical Defense",
+     "+8759"
+    ],
+    [
+     "Magick Defense",
+     "+9681"
+    ],
+    [
+     "Strength",
+     "+165323"
+    ],
+    [
+     "Vitality stat",
+     "+26674"
+    ]
+   ],
+   "phase": 5,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+0.31%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Base Attack Power",
+     "+368",
+     1
+    ],
+    [
+     "Max MP",
+     "+8",
+     1
+    ],
+    [
+     "Skill Damage",
+     "+0.22%",
+     2
+    ]
+   ],
+   "refining": 4,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Proficiency",
+     "+5",
+     1
+    ],
+    [
+     "Strength / Dexterity / Intelligence",
+     "+1300",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Ring",
+   "icon": "efui_iconatlas/acc/acc_22.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Physical Defense",
+     "+8638"
+    ],
+    [
+     "Magick Defense",
+     "+9547"
+    ],
+    [
+     "Strength",
+     "+160766"
+    ],
+    [
+     "Vitality stat",
+     "+26279"
+    ]
+   ],
+   "phase": 6,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+0.39%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Skill Damage",
+     "+0.87%",
+     4
+    ],
+    [
+     "Strength / Dexterity / Intelligence",
+     "+4952",
+     3
+    ],
+    [
+     "Skill Power",
+     "+0.26%",
+     1
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Weapon Power",
+     "+0.18%",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Bracelet",
+   "icon": "efui_iconatlas/acc/acc_327.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Physical Defense",
+     "+5273"
+    ],
+    [
+     "Magick Defense",
+     "+5819"
+    ],
+    [
+     "Strength",
+     "+211292"
+    ],
+    [
+     "Vitality stat",
+     "+23763"
+    ]
+   ],
+   "phase": 6,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+0.39%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Magick Defense",
+     "+280",
+     2
+    ],
+    [
+     "Physical Defense",
+     "+157",
+     0
+    ],
+    [
+     "Skill Power",
+     "+0.64%",
+     3
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+200",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Halidom",
+   "icon": "efui_iconatlas/acc/acc_404.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Weapon Power",
+     "+136421"
+    ]
+   ],
+   "phase": 4,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+0.70%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Base Attack Power",
+     "+2508",
+     3
+    ],
+    [
+     "Skill Power",
+     "+0.81%",
+     2
+    ],
+    [
+     "Skill Damage",
+     "+2.17%",
+     4
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Weapon Power",
+     "+0.40%",
+     1
+    ]
+   ]
+  },
+  {
+   "slot": "Sigil",
+   "icon": "efui_iconatlas/acc/acc_504.png",
+   "ilvl": 1815,
+   "base": [
+    [
+     "Weapon Power",
+     "+133665"
+    ]
+   ],
+   "phase": 9,
+   "phaseFx": [
+    [
+     "Base Attack Power",
+     "+1.86%"
+    ]
+   ],
+   "infusionFx": [
+    [
+     "Strength / Dexterity / Intelligence",
+     "+18678",
+     3
+    ],
+    [
+     "Skill Damage",
+     "+2.44%",
+     3
+    ],
+    [
+     "Base Attack Power",
+     "+1848",
+     2
+    ]
+   ],
+   "refining": 3,
+   "refiningFx": [
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+600",
+     1
+    ],
+    [
+     "Base Attack Power",
+     "+1080",
+     2
+    ]
+   ]
+  }
+ ],
+ "engravings": [
+  {
+   "name": "Grudge",
+   "icon": "efui_iconatlas/buff/buff_71.png",
+   "books": 4,
+   "slot": 7,
+   "text": "Damage +26.25% to Boss or above monsters. Incoming Damage +20.00%."
+  },
+  {
+   "name": "Raid Captain",
+   "icon": "efui_iconatlas/buff/buff_210.png",
+   "books": 4,
+   "slot": 7,
+   "text": "Outgoing Damage +61.15% of basic Move Speed bonus percentage."
+  },
+  {
+   "name": "Adrenaline",
+   "icon": "efui_iconatlas/ability/ability_235.png",
+   "books": 4,
+   "slot": 2,
+   "text": "After using skills (excluding Movement Skills and Basic Attacks), Atk. Power +1.14% for 20s. Stacks up to 6 times. When max stacks are reached, Crit Rate +20.00%. Any Cooldown reduction due to skill cancel is applied after the end of the skill."
+  },
+  {
+   "name": "Keen Blunt Weapon",
+   "icon": "efui_iconatlas/achieve/achieve_03_40.png",
+   "books": 4,
+   "slot": 0,
+   "text": "+52.00% Crit Damage but your attacks have a chance to inflict -20.00% Damage."
+  },
+  {
+   "name": "Ambush Master",
+   "icon": "efui_iconatlas/buff/buff_148.png",
+   "books": 4,
+   "slot": 0,
+   "text": "Outgoing Damage +7.60%. Back Attack Damage +15.00%."
+  }
+ ],
+ "style": {
+  "name": "Esoteric Flurry",
+  "icon": "efui_iconatlas/ark_passive_bmm/ark_passive_bmm_1.png",
+  "nodes": [
+   {
+    "name": "Esoteric Flurry",
+    "icon": "efui_iconatlas/ark_passive_bmm/ark_passive_bmm_1.png",
+    "text": "Only 1 Esoteric Orb is used when using Esoteric Skill."
+   },
+   {
+    "name": "Untouchable",
+    "icon": "efui_iconatlas/ark_passive_bmm/ark_passive_bmm_3.png",
+    "text": "Incoming Damage -10.0% while using a Movement Skill. Esoteric Skill Damage +26.5%."
+   },
+   {
+    "name": "Esoteric Skill Focus",
+    "icon": "efui_iconatlas/ark_passive_01/ark_passive_01_15.png",
+    "text": "Esoteric Skill Damage +43.5%."
+   },
+   {
+    "name": "Rear Ambush",
+    "icon": "efui_iconatlas/ark_passive_01/ark_passive_01_16.png",
+    "text": "Outgoing Damage +6.0%. Back Attack Damage +7.0%."
+   },
+   {
+    "name": "Flurry Enhancement",
+    "icon": "efui_iconatlas/ark_passive_bmm/ark_passive_bmm_7.png",
+    "text": "Normal Skill Damage +36.0%. On Normal Skill use, gain 0.5 Esoteric Orb. Esoteric Skill Atk. Speed +10.0%. Esoteric Skill Damage +20.0%."
+   },
+   {
+    "name": "Martial Arts Enhancement",
+    "icon": "efui_iconatlas/ark_passive_bmm/ark_passive_bmm_6.png",
+    "text": "Outgoing Damage +6.0%. Crit Rate +6.0%. When using a Normal Skill after an Esoteric Skill, Normal Skill Damage +10.0%."
+   }
+  ],
+  "points": [
+   {
+    "name": "Crit",
+    "icon": "efui_iconatlas/ark_passive_evolution/ark_passive_evolution_1.png",
+    "points": 14,
+    "text": "Crit affects your chance to land a critical hit.",
+    "amount": "+1,400"
+   },
+   {
+    "name": "Specialization",
+    "icon": "efui_iconatlas/ark_passive_evolution/ark_passive_evolution_2.png",
+    "points": 1,
+    "text": "Specialization affects your class-specific effects and Awakening Skill Damage.",
+    "amount": "+100"
+   },
+   {
+    "name": "Swiftness",
+    "icon": "efui_iconatlas/ark_passive_evolution/ark_passive_evolution_4.png",
+    "points": 15,
+    "text": "Swiftness affects Atk. Speed, Move Speed and Cooldown.",
+    "amount": "+1,500"
+   },
+   {
+    "name": "Prowess",
+    "icon": "efui_iconatlas/ark_passive_evolution/ark_passive_evolution_26.png",
+    "points": 2,
+    "text": "Prowess affects Outgoing Damage and ally Atk. Power enhancement.",
+    "amount": "+200"
+   }
+  ]
+ },
+ "cores": [
+  {
+   "type": "Order",
+   "planet": "Sun",
+   "name": "Mountain Lord",
+   "points": 19,
+   "icon": "efui_iconatlas/use/use_13_96.png",
+   "grade": "ancient",
+   "gems": [
+    {
+     "icon": "efui_iconatlas/use/use_13_202.png",
+     "grade": "ancient",
+     "points": 5,
+     "fx": [
+      [
+       "Attack Power",
+       5,
+       "+0.27%"
+      ],
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_202.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Brand Power",
+       4,
+       "+0.66%"
+      ],
+      [
+       "Additional Damage",
+       4,
+       "+0.32%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_203.png",
+     "grade": "relic",
+     "points": 4,
+     "fx": [
+      [
+       "Attack Power",
+       3,
+       "+0.16%"
+      ],
+      [
+       "Boss Damage",
+       5,
+       "+0.54%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_203.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Attack Power",
+       5,
+       "+0.27%"
+      ],
+      [
+       "Boss Damage",
+       5,
+       "+0.54%"
+      ]
+     ]
+    }
+   ],
+   "options": [
+    [
+     10,
+     "Outgoing Damage +1.5%."
+    ],
+    [
+     14,
+     "When Destiny is triggered, gain [Destiny: Mountain Lord] for 10.0s.\n[Destiny: Mountain Lord]: Esoteric Skill Damage -80.0%, except Esoteric Skill: Lightning Tiger Strike. Esoteric Skill: Lightning Tiger Strike Damage +20.0%. When it hits, gain [Destiny: Tiger's Call] for 10.0s.\n[Destiny: Tiger's Call]: Normal Skill Damage +30.0%. Normal Skills use 1 stack to reduce Esoteric Skill: Lightning Tiger Strike Cooldown by 3.2s. Stacks up to 2 times."
+    ],
+    [
+     17,
+     "While [Destiny: Mountain Lord] is active, its Esoteric Skill: Lightning Tiger Strike Damage bonus changes to +32.0%."
+    ],
+    [
+     18,
+     "Outgoing Damage +0.16%."
+    ],
+    [
+     19,
+     "Outgoing Damage +0.16%."
+    ],
+    [
+     20,
+     "Outgoing Damage +0.16%."
+    ]
+   ]
+  },
+  {
+   "type": "Order",
+   "planet": "Moon",
+   "name": "Sky-breaking Thunder Tiger",
+   "points": 20,
+   "icon": "efui_iconatlas/use/use_13_97.png",
+   "grade": "ancient",
+   "gems": [
+    {
+     "icon": "efui_iconatlas/use/use_13_202.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ],
+      [
+       "Ally Damage",
+       1,
+       "+0.05%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_202.png",
+     "grade": "ancient",
+     "points": 5,
+     "fx": [
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ],
+      [
+       "Attack Power",
+       4,
+       "+0.21%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_203.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Attack Power",
+       2,
+       "+0.10%"
+      ],
+      [
+       "Boss Damage",
+       5,
+       "+0.54%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_204.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Additional Damage",
+       4,
+       "+0.32%"
+      ],
+      [
+       "Boss Damage",
+       3,
+       "+0.32%"
+      ]
+     ]
+    }
+   ],
+   "options": [
+    [
+     10,
+     "Outgoing Damage +1.5%."
+    ],
+    [
+     14,
+     "Using Esoteric Skill: Lightning Tiger Strike triggers Destiny."
+    ],
+    [
+     17,
+     "Esoteric Skill: Lightning Tiger Strike Damage +9.0%."
+    ],
+    [
+     18,
+     "On Crit hit, Outgoing Damage +0.21%."
+    ],
+    [
+     19,
+     "On Crit hit, Outgoing Damage +0.21%."
+    ],
+    [
+     20,
+     "On Crit hit, Outgoing Damage +0.21%."
+    ]
+   ]
+  },
+  {
+   "type": "Order",
+   "planet": "Star",
+   "name": "Transcendent Lightning Barrage",
+   "points": 20,
+   "icon": "efui_iconatlas/use/use_13_98.png",
+   "grade": "ancient",
+   "gems": [
+    {
+     "icon": "efui_iconatlas/use/use_13_202.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Ally Damage",
+       2,
+       "+0.10%"
+      ],
+      [
+       "Attack Power",
+       5,
+       "+0.27%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_202.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Ally Damage",
+       2,
+       "+0.10%"
+      ],
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_202.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Attack Power",
+       2,
+       "+0.10%"
+      ],
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_203.png",
+     "grade": "legendary",
+     "points": 5,
+     "fx": [
+      [
+       "Attack Power",
+       3,
+       "+0.16%"
+      ],
+      [
+       "Boss Damage",
+       4,
+       "+0.43%"
+      ]
+     ]
+    }
+   ],
+   "options": [
+    [
+     10,
+     "Esoteric Skill: Lightning Tiger Strike Damage +3.0%."
+    ],
+    [
+     14,
+     "Esoteric Skill: Lightning Tiger Strike Damage +5.0%."
+    ],
+    [
+     17,
+     "Esoteric Skill: Lightning Tiger Strike Damage +9.0% when the [Consecutive Kick] tripod is applied."
+    ],
+    [
+     18,
+     "Crit Damage +0.52%."
+    ],
+    [
+     19,
+     "Crit Damage +0.52%."
+    ],
+    [
+     20,
+     "Crit Damage +0.52%."
+    ]
+   ]
+  },
+  {
+   "type": "Chaos",
+   "planet": "Sun",
+   "name": "Flashy Attack",
+   "points": 18,
+   "icon": "efui_iconatlas/use/use_13_99.png",
+   "grade": "ancient",
+   "gems": [
+    {
+     "icon": "efui_iconatlas/use/use_13_205.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Additional Damage",
+       2,
+       "+0.16%"
+      ],
+      [
+       "Attack Power",
+       5,
+       "+0.27%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_205.png",
+     "grade": "legendary",
+     "points": 5,
+     "fx": [
+      [
+       "Ally Damage",
+       2,
+       "+0.10%"
+      ],
+      [
+       "Additional Damage",
+       3,
+       "+0.24%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_206.png",
+     "grade": "relic",
+     "points": 4,
+     "fx": [
+      [
+       "Boss Damage",
+       4,
+       "+0.43%"
+      ],
+      [
+       "Attack Power",
+       3,
+       "+0.16%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_207.png",
+     "grade": "relic",
+     "points": 4,
+     "fx": [
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ],
+      [
+       "Boss Damage",
+       4,
+       "+0.43%"
+      ]
+     ]
+    }
+   ],
+   "options": [
+    [
+     10,
+     "On Crit hit, Outgoing Damage +0.55%."
+    ],
+    [
+     14,
+     "Outgoing Damage +0.50%."
+    ],
+    [
+     17,
+     "Outgoing Damage +1.70%. On Crit hit, Outgoing Damage +1.10%."
+    ],
+    [
+     18,
+     "Outgoing Damage +0.16%."
+    ],
+    [
+     19,
+     "Outgoing Damage +0.16%."
+    ],
+    [
+     20,
+     "Outgoing Damage +0.16%."
+    ]
+   ]
+  },
+  {
+   "type": "Chaos",
+   "planet": "Moon",
+   "name": "Smoldering Strike",
+   "points": 20,
+   "icon": "efui_iconatlas/use/use_13_100.png",
+   "grade": "ancient",
+   "gems": [
+    {
+     "icon": "efui_iconatlas/use/use_13_205.png",
+     "grade": "ancient",
+     "points": 5,
+     "fx": [
+      [
+       "Brand Power",
+       4,
+       "+0.66%"
+      ],
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_205.png",
+     "grade": "ancient",
+     "points": 5,
+     "fx": [
+      [
+       "Attack Power",
+       5,
+       "+0.27%"
+      ],
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_207.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Boss Damage",
+       5,
+       "+0.54%"
+      ],
+      [
+       "Additional Damage",
+       3,
+       "+0.24%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_207.png",
+     "grade": "ancient",
+     "points": 5,
+     "fx": [
+      [
+       "Boss Damage",
+       5,
+       "+0.54%"
+      ],
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ]
+     ]
+    }
+   ],
+   "options": [
+    [
+     10,
+     "Attacks that hit Boss or above monsters inflict Burn for 6.0s, dealing Damage."
+    ],
+    [
+     14,
+     "Damage +0.50% to Boss or above monsters."
+    ],
+    [
+     17,
+     "Damage +2.00% to Boss or above monsters. Burn Damage +150%."
+    ],
+    [
+     18,
+     "Damage +0.16% to Boss or above monsters."
+    ],
+    [
+     19,
+     "Damage +0.16% to Boss or above monsters."
+    ],
+    [
+     20,
+     "Damage +0.16% to Boss or above monsters."
+    ]
+   ]
+  },
+  {
+   "type": "Chaos",
+   "planet": "Star",
+   "name": "Attack",
+   "points": 17,
+   "icon": "efui_iconatlas/use/use_13_101.png",
+   "grade": "ancient",
+   "gems": [
+    {
+     "icon": "efui_iconatlas/use/use_13_205.png",
+     "grade": "relic",
+     "points": 4,
+     "fx": [
+      [
+       "Attack Power",
+       4,
+       "+0.21%"
+      ],
+      [
+       "Additional Damage",
+       4,
+       "+0.32%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_205.png",
+     "grade": "relic",
+     "points": 4,
+     "fx": [
+      [
+       "Additional Damage",
+       4,
+       "+0.32%"
+      ],
+      [
+       "Attack Power",
+       5,
+       "+0.27%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_205.png",
+     "grade": "relic",
+     "points": 4,
+     "fx": [
+      [
+       "Additional Damage",
+       4,
+       "+0.32%"
+      ],
+      [
+       "Attack Power",
+       5,
+       "+0.27%"
+      ]
+     ]
+    },
+    {
+     "icon": "efui_iconatlas/use/use_13_207.png",
+     "grade": "relic",
+     "points": 5,
+     "fx": [
+      [
+       "Boss Damage",
+       4,
+       "+0.43%"
+      ],
+      [
+       "Additional Damage",
+       5,
+       "+0.40%"
+      ]
+     ]
+    }
+   ],
+   "options": [
+    [
+     10,
+     "Atk. Power +900."
+    ],
+    [
+     14,
+     "Atk. Power +0.55%."
+    ],
+    [
+     17,
+     "Atk. Power +1.65%. Atk. Power +2,700."
+    ],
+    [
+     18,
+     "Atk. Power +0.16%."
+    ],
+    [
+     19,
+     "Atk. Power +0.16%."
+    ],
+    [
+     20,
+     "Atk. Power +0.16%."
+    ]
+   ]
+  }
+ ],
+ "gridFx": [
+  [
+   "Additional Damage",
+   78,
+   "+6.30%"
+  ],
+  [
+   "Attack Power",
+   56,
+   "+3.03%"
+  ],
+  [
+   "Boss Damage",
+   44,
+   "+4.76%"
+  ],
+  [
+   "Brand Power",
+   8,
+   "+1.33%"
+  ],
+  [
+   "Ally Damage",
+   7,
+   "+0.36%"
+  ]
+ ],
+ "skillCode": "SAMPLE0SKILL0CODE0SAMPLE0SKILL0CODE0SAMPLE0SKILL0CODE0SAMPLE0SKILL0CODE0SAMPLE0SKILL0CODE0SAMPLE0SKILL0CODE0SAMPLE0SKILL0CODE0SA",
+ "skills": [
+  {
+   "name": "Flash Heat Fang",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_3.png",
+   "level": 14,
+   "tripods": [
+    {
+     "name": "Wide Hit",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_7.png",
+     "slot": 3,
+     "text": "AoE Radius +20%."
+    },
+    {
+     "name": "Weak Point Detection",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_33.png",
+     "slot": 3,
+     "text": "Damage to Push-Immune foes +96.0%."
+    },
+    {
+     "name": "Final Strike",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_3_40.png",
+     "slot": 1,
+     "text": "The final attack changes into a Powerful Blow. Damage +240.0%."
+    }
+   ],
+   "cooldown": {
+    "level": 9,
+    "icon": "efui_iconatlas/use/use_13_54.png",
+    "percent": 22
+   }
+  },
+  {
+   "name": "Vicious Tiger Dance",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_32.png",
+   "level": 14,
+   "tripods": [
+    {
+     "name": "Focus Attack",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_35.png",
+     "slot": 1,
+     "text": "Esoteric Meter gain -50.0%. Damage to foes +45.0%."
+    },
+    {
+     "name": "Focus Hit",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_39.png",
+     "slot": 3,
+     "text": "Instantly rotate to launch a powerful forward kick. Damage to foes +60.0%."
+    },
+    {
+     "name": "Tiger Fang",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_3_49.png",
+     "slot": 2,
+     "text": "Draws upon the power of the White Tiger. Crit Damage +230.0%."
+    }
+   ],
+   "cooldown": {
+    "level": 10,
+    "icon": "efui_iconatlas/use/use_13_55.png",
+    "percent": 24
+   },
+   "damage": {
+    "level": 10,
+    "icon": "efui_iconatlas/use/use_13_55.png",
+    "percent": 44
+   }
+  },
+  {
+   "name": "Lightning Whisper",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_28.png",
+   "level": 14,
+   "tripods": [
+    {
+     "name": "Weakness Exposure",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_45.png",
+     "slot": 3,
+     "text": "On hit, foe Crit Resistance to attacks by all party members -9.0% for 24.0s."
+    },
+    {
+     "name": "Transferable Lightning",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_8.png",
+     "slot": 2,
+     "text": "On hit, inflict Lightning Damage every 1s for 6s. Lightning energy jumps to foes within 4 meters 1 time to inflict Damage."
+    },
+    {
+     "name": "Efficient Extortion",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_3_56.png",
+     "slot": 1,
+     "text": "Cooldown -4.0s. On hit, Esoteric Meter +38.0%."
+    }
+   ],
+   "cooldown": {
+    "level": 9,
+    "icon": "efui_iconatlas/use/use_13_54.png",
+    "percent": 22
+   },
+   "damage": {
+    "level": 9,
+    "icon": "efui_iconatlas/use/use_13_54.png",
+    "percent": 40
+   }
+  },
+  {
+   "name": "Sweeping Kick",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_26.png",
+   "level": 14,
+   "tripods": [
+    {
+     "name": "Weak Point Detection",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_33.png",
+     "slot": 2,
+     "text": "Damage to Push-Immune foes +60.0%."
+    },
+    {
+     "name": "Light of Justice",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_18.png",
+     "slot": 1,
+     "text": "Element is now [Holy]. Damage to foes +70.0%. Attack Range +20%."
+    },
+    {
+     "name": "Pure Excellence",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_3_39.png",
+     "slot": 1,
+     "text": "Changes to Normal Mode. Lower your stance and gather energy at the bottom of your feet before jumping forward and performing 1 extreme kick, inflicting +205.0% Damage and knocking down foes."
+    }
+   ],
+   "damage": {
+    "level": 10,
+    "icon": "efui_iconatlas/use/use_13_55.png",
+    "percent": 44
+   },
+   "cooldown": {
+    "level": 9,
+    "icon": "efui_iconatlas/use/use_13_54.png",
+    "percent": 22
+   }
+  },
+  {
+   "name": "Esoteric Skill: Tiger Emerges",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_34.png",
+   "level": 14,
+   "tripods": [
+    {
+     "name": "Tenacity",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_23.png",
+     "slot": 1,
+     "text": "On skill use, grants Push Immunity."
+    },
+    {
+     "name": "Enhanced Strike",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_0.png",
+     "slot": 2,
+     "text": "Damage to foes +70.0%."
+    },
+    {
+     "name": "Ascension",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_3_129.png",
+     "slot": 2,
+     "text": "A giant tiger head shoots up and attacks on the last hit, inflicting an additional 140.0% of Base Damage in a 100% wider area."
+    }
+   ]
+  },
+  {
+   "name": "Esoteric Skill: Lightning Tiger Strike",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_35.png",
+   "level": 14,
+   "tripods": [
+    {
+     "name": "Enhanced Strike",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_0.png",
+     "slot": 2,
+     "text": "Damage to foes +40.0%."
+    },
+    {
+     "name": "Weak Point Detection",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_33.png",
+     "slot": 1,
+     "text": "Damage to Push-Immune foes +70.0%."
+    },
+    {
+     "name": "Consecutive Kick",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_3_38.png",
+     "slot": 2,
+     "text": "After skill use, use the skill again for an extra attack toward the target location with no preparatory action. Inflicts +105.0% of the base skill Damage."
+    }
+   ],
+   "cooldown": {
+    "level": 10,
+    "icon": "efui_iconatlas/use/use_13_55.png",
+    "percent": 24
+   },
+   "damage": {
+    "level": 10,
+    "icon": "efui_iconatlas/use/use_13_55.png",
+    "percent": 44
+   }
+  },
+  {
+   "name": "Sky Shattering Blow",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_14.png",
+   "level": 8,
+   "tripods": [
+    {
+     "name": "Weakness Exposure",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_45.png",
+     "slot": 2,
+     "text": "On hit, foe Crit Resistance to attacks by all party members -9.0% for 12.0s."
+    },
+    {
+     "name": "Blessing of the Wind",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_16.png",
+     "slot": 3,
+     "text": "On combo attack hit, Atk. Speed +19.2% and Move Speed +19.2% for 4.0s."
+    }
+   ],
+   "cooldown": {
+    "level": 10,
+    "icon": "efui_iconatlas/use/use_13_55.png",
+    "percent": 24
+   }
+  },
+  {
+   "name": "Storm Dragon Kick",
+   "icon": "efui_iconatlas/bm_skill/bm_skill_01_29.png",
+   "level": 7,
+   "tripods": [
+    {
+     "name": "Excellent Mobility",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_1_10.png",
+     "slot": 1,
+     "text": "Move Distance +4.0 meter(s) with the first kick."
+    },
+    {
+     "name": "Enhanced Strike",
+     "icon": "efui_iconatlas/tripod_tier/tripod_tier_2_0.png",
+     "slot": 2,
+     "text": "Damage to foes +60.0%."
+    }
+   ]
+  }
+ ]
+}

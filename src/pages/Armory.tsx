@@ -1,0 +1,480 @@
+/**
+ * Approved look of the character profile (docs/official-api-switch.md, step 6), with fixed sample data. Not part of the site.
+ * To see it again: put this file and armory.css in src/pages, armorySample.json in src/data, and add a route in App.tsx.
+ */
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { CombatPowerIcon } from "../components/Gold";
+import sample from "../data/armorySample.json";
+import { GRADES } from "../lib/infusion";
+import "./armory.css";
+
+/** `grade` is an index in GRADES. The top one is "Highest" for Magick Infusion and Spark for Refining. */
+type Fx = [name: string, value: string, grade: number];
+interface Gear {
+  slot: string;
+  icon: string;
+  ilvl: number;
+  honing?: number;
+  refining: number;
+  refiningFx: Fx[];
+  phase?: number;
+  infusionFx?: Fx[];
+}
+interface Gem {
+  level: number;
+  icon: string;
+  percent: number;
+}
+interface Skill {
+  name: string;
+  icon: string;
+  level: number;
+  tripods: { name: string; icon: string; slot: number; text: string }[];
+  damage?: Gem;
+  cooldown?: Gem;
+}
+interface Core {
+  type: string;
+  planet: string;
+  name: string;
+  points: number;
+  icon: string;
+  grade: string;
+  options: [points: number, text: string][];
+  gems: { icon: string; grade: string; points: number; fx: [name: string, level: number, value: string][] }[];
+}
+
+const c = sample;
+const GEAR = sample.gear as unknown as Gear[];
+const SKILLS = sample.skills as Skill[];
+const CORES = sample.cores as unknown as Core[];
+const TOP = GRADES.length - 1;
+
+const img = (path: string) => `https://cdn-lostark.game.onstove.com/${path}`;
+const num = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** What an Ark Grid total does, where its short name doesn't say it. */
+const GRID_TEXT: Record<string, string> = { "Attack Power": "Atk. Power", "Boss Damage": "Damage to Boss or above monsters", "Ally Damage": "Ally Damage Enhancement Effect" };
+const grouped = (value: string) => value.replace(/\d+/, (d) => Number(d).toLocaleString("en-US"));
+
+const Star = ({ label }: { label: string }) => (
+  <span className="arm-star" role="img" aria-label={label}>
+    ✦
+  </span>
+);
+
+const GAP = 8;
+const EDGE = 12;
+
+/** Anything with a hover box: opens on hover, keyboard focus or tap, in the site's info box style. Drawn over the page so nothing clips it. */
+function Tip({ className = "", icon, title, sub, body, children }: { className?: string; icon?: string; title: string; sub?: ReactNode; body?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const target = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open || !target.current || !box.current) return;
+    const at = target.current.getBoundingClientRect();
+    const { offsetWidth: w, offsetHeight: h, style } = box.current;
+    const above = at.top - h - GAP;
+    const below = Math.min(at.bottom + GAP, window.innerHeight - h - EDGE);
+    style.top = `${above >= EDGE ? above : Math.max(EDGE, below)}px`;
+    style.left = `${Math.max(EDGE, Math.min(at.left + at.width / 2 - w / 2, document.documentElement.clientWidth - w - EDGE))}px`;
+    style.visibility = "visible";
+    const close = () => setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const onDown = (e: PointerEvent) => !target.current?.contains(e.target as Node) && close();
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={target}
+        type="button"
+        className={`arm-hover ${className}`}
+        aria-describedby={open ? id : undefined}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+      >
+        {children}
+      </button>
+      {open &&
+        createPortal(
+          <div ref={box} id={id} role="tooltip" className="infotip arm-tip">
+            <div className="arm-tip__head">
+              {icon && <img src={img(icon)} alt="" width={34} height={34} />}
+              <span>
+                <strong>{title}</strong>
+                {sub && <small>{sub}</small>}
+              </span>
+            </div>
+            {body}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+function TipLines({ title, fx, top }: { title: string; fx: Fx[]; top: string }) {
+  return (
+    <div className="arm-tip__part">
+      <b>{title}</b>
+      {fx.map(([name, value, grade], i) => (
+        <span key={i} className="arm-tip__line">
+          {name}
+          <i className={`gm__grade--${grade}`}>
+            {grade === TOP && <Star label={top} />}
+            {grouped(value)}
+          </i>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function GearRow({ g }: { g: Gear }) {
+  return (
+    <li>
+      <Tip
+        className="arm-gear"
+        icon={g.icon}
+        title={g.slot + (g.honing === undefined ? "" : ` +${g.honing}`)}
+        sub={`Ancient · Item level ${g.ilvl}`}
+        body={
+          <>
+            {g.infusionFx && <TipLines title={`Magick Infusion · Phase ${g.phase}`} fx={g.infusionFx} top="Highest" />}
+            <TipLines title={`Refining · ${g.refining} of 5`} fx={g.refiningFx} top="Spark" />
+          </>
+        }
+      >
+        <span className="arm-gear__piece">
+          <span className="arm-icon arm-icon--ancient">
+            <img src={img(g.icon)} alt="" width={44} height={44} />
+          </span>
+          <span className="arm-gear__ilvl">{g.ilvl}</span>
+        </span>
+        <span className="arm-gear__main">
+          <span className="arm-gear__name">
+            {g.slot}
+            {g.honing !== undefined && <b>+{g.honing}</b>}
+          </span>
+          {/* One diamond per refining line; a Spark line's diamond is gold. */}
+          <span className="arm-gear__levels">
+            <span className="arm-pips" role="img" aria-label={`Refining ${g.refining} of 5`}>
+              {[0, 1, 2, 3, 4].map((n) => (
+                <span key={n} data-on={n < g.refining || undefined} data-spark={g.refiningFx[n]?.[2] === TOP || undefined} />
+              ))}
+            </span>
+            {g.phase !== undefined && <span className="arm-phase">Phase {g.phase}</span>}
+          </span>
+        </span>
+        {g.infusionFx && (
+          <span className="arm-infusion">
+            {g.infusionFx.map(([name, value, grade], i) => (
+              <span key={i}>
+                <span>{name.replace("Strength / Dexterity / Intelligence", "Main stat")}</span>
+                <i className={`gm__grade--${grade}`}>{grouped(value)}</i>
+                {grade === TOP && <Star label="Highest" />}
+              </span>
+            ))}
+          </span>
+        )}
+      </Tip>
+    </li>
+  );
+}
+
+function GemChip({ gem, kind }: { gem?: Gem; kind: "damage" | "cooldown" }) {
+  if (!gem) return <span className="arm-gem arm-gem--none" />;
+  return (
+    <Tip
+      className="arm-gem"
+      icon={gem.icon}
+      title={`Level ${gem.level} gem`}
+      sub={kind === "damage" ? "Damage slot" : "Cooldown slot"}
+      body={<p>{kind === "damage" ? `Damage +${gem.percent.toFixed(2)}%` : `Cooldown -${gem.percent.toFixed(2)}%`}</p>}
+    >
+      <img data-kind={kind} src={img(gem.icon)} alt={`${cap(kind)} gem`} width={30} height={30} />
+      <b>{gem.level}</b>
+    </Tip>
+  );
+}
+
+function SkillCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+    } catch {
+      /* clipboard blocked: the code can still be selected by hand */
+    }
+  };
+  return (
+    <div className="arm-code">
+      <span className="muted small">Skill code</span>
+      <code title={code}>{code}</code>
+      <button type="button" className="arm-code__copy" data-done={copied || undefined} onClick={() => void copy()}>
+        <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {copied ? <path d="M3 8.5l3.2 3.2L13 4.8" /> : <path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3" />}
+        </svg>
+        <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+      </button>
+    </div>
+  );
+}
+
+export default function Armory() {
+  const gems = SKILLS.flatMap((s) => [s.damage, s.cooldown]).filter((g): g is Gem => !!g);
+  return (
+    <section className="page armory">
+      <p className="arm-note muted small">Design preview with sample data. Hover or tap anything for details.</p>
+
+      <div className="arm-top">
+        <div className="arm-side">
+          <aside className="card arm-hero">
+          <img className="arm-hero__img" src={c.image} alt={`${c.name}, ${c.className}`} width={612} height={708} />
+          <div className="arm-hero__info">
+            <span className="arm-hero__title">{c.title}</span>
+            <h1>{c.name}</h1>
+            <p className="muted small">
+              {c.className} · {c.server} ({c.region})
+            </p>
+            <dl className="arm-hero__nums">
+              <div>
+                <dt>Item level</dt>
+                <dd>{num(c.ilvl, 2)}</dd>
+              </div>
+              <div className="arm-cp">
+                <dt>Combat power</dt>
+                <dd>
+                  <CombatPowerIcon size={16} />
+                  {num(c.combatPower, 2)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </aside>
+        <section className="card arm-box">
+          <h2>Stats</h2>
+          <ul className="arm-list arm-list--tight">
+            {c.stats.map((s) => (
+              <li key={s.name}>
+                <Tip className="arm-row" title={s.name} sub={num(s.value)} body={<p>{s.text}</p>}>
+                  <span className="muted">{s.name}</span>
+                  <span className="arm-num">{num(s.value)}</span>
+                </Tip>
+              </li>
+            ))}
+          </ul>
+        </section>
+        </div>
+
+        <section className="card arm-box arm-equip">
+          <h2>Gear</h2>
+          <ul className="arm-equip__grid">
+            {GEAR.map((g, i) => (
+              <GearRow key={i} g={g} />
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      <div className="arm-two">
+        <section className="card arm-box">
+          <h2>Engravings</h2>
+          <ul className="arm-list arm-list--tight">
+            {c.engravings.map((e) => (
+              <li key={e.name}>
+                <Tip
+                  className="arm-row"
+                  icon={e.icon}
+                  title={e.name}
+                  sub={
+                    <>
+                      <span className="arm-relic">Relic Lv. {e.books}</span> · <span className="arm-slotlv">Slot Lv. {e.slot}</span>
+                    </>
+                  }
+                  body={<p>{e.text}</p>}
+                >
+                  <span className="arm-engr">
+                    <img src={img(e.icon)} alt="" width={30} height={30} />
+                    {e.name}
+                  </span>
+                  <span className="arm-list__end">
+                    <span className="arm-relic">Relic Lv. {e.books}</span>
+                    <span className="arm-slotlv" data-zero={!e.slot || undefined}>
+                      Slot Lv. {e.slot}
+                    </span>
+                  </span>
+                </Tip>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card arm-box arm-ark">
+          <h2>Ark Passive</h2>
+          <div className="arm-style">
+            {/* The first node is the style itself. */}
+            <Tip className="arm-style__main" icon={c.style.icon} title={c.style.name} sub="Combat Style" body={<p>{c.style.nodes[0].text}</p>}>
+              <img src={img(c.style.icon)} alt="" width={68} height={68} />
+              <span>
+                <span className="muted small">Combat Style</span>
+                <b>{c.style.name}</b>
+              </span>
+            </Tip>
+            <ul className="arm-points">
+              {c.style.points.map((p) => (
+                <li key={p.name}>
+                  <Tip className="arm-point" icon={p.icon} title={p.name} sub={`${p.points} ${p.points === 1 ? "point" : "points"}`} body={<><b className="arm-tip__amount">{p.name} {p.amount}</b><p>{p.text}</p></>}>
+                    <span className="arm-point__ring">
+                        <img src={img(p.icon)} alt="" width={40} height={40} />
+                      </span>
+                      <b>{p.points}</b>
+                      <span className="arm-point__name">{p.name === "Specialization" ? "Spec" : p.name}</span>
+                    </Tip>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <ul className="arm-nodes">
+            {c.style.nodes.slice(1).map((n) => (
+              <li key={n.name}>
+                <Tip className="arm-node" icon={n.icon} title={n.name} sub={`${c.style.name} passive`} body={<p>{n.text}</p>}>
+                  <img src={img(n.icon)} alt="" width={50} height={50} />
+                  <span>{n.name}</span>
+                </Tip>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      <section className="card arm-box">
+        <header className="arm-box__head">
+          <h2>Ark Grid</h2>
+          <ul className="arm-totals">
+            {c.gridFx.map(([name, level, value]) => (
+              <li key={name}>
+                <Tip title={String(name)} sub={`Level ${level}, from all Astrogems`} body={<p>{GRID_TEXT[name] ?? name} {value}</p>}>
+                  {name} <i>{level}</i>
+                </Tip>
+              </li>
+            ))}
+          </ul>
+        </header>
+        <ul className="arm-cores">
+          {CORES.map((core) => (
+            <li key={core.type + core.planet}>
+              <Tip
+                className="arm-core"
+                icon={core.icon}
+                title={core.name}
+                sub={`${cap(core.grade)} core · ${core.type} ${core.planet} · ${core.points} points`}
+                body={
+                  <ul className="arm-tip__opts">
+                    {core.options.map(([points, text]) => (
+                      <li key={points} data-off={points > core.points || undefined}>
+                        <b>{points}P</b>
+                        {text}
+                      </li>
+                    ))}
+                  </ul>
+                }
+              >
+                <span className={`arm-icon arm-icon--${core.grade}`}>
+                  <img src={img(core.icon)} alt="" width={44} height={44} />
+                </span>
+                <span className="arm-cores__main">
+                  <span className="muted">
+                    {core.type} {core.planet}
+                  </span>
+                  <span className="arm-cores__name">{core.name}</span>
+                </span>
+                <b className="arm-cores__pts">{core.points}P</b>
+              </Tip>
+              <span className="arm-cores__gems">
+                {core.gems.map((g, i) => (
+                  <Tip
+                    key={i}
+                    className={`arm-astro arm-astro--${g.grade}`}
+                    icon={g.icon}
+                    title={`${core.type} Astrogem`}
+                    sub={`${cap(g.grade)} · ${g.points} ${core.type} points`}
+                    body={
+                      <div className="arm-tip__part">
+                        {g.fx.map(([name, level, value]) => (
+                          <span key={name} className="arm-tip__line">
+                            {name} Lv. {level}
+                            <i>{value}</i>
+                          </span>
+                        ))}
+                      </div>
+                    }
+                  >
+                    <img src={img(g.icon)} alt={`Astrogem ${i + 1}`} width={26} height={26} />
+                  </Tip>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card arm-box">
+        <header className="arm-box__head">
+          <h2>Skills and gems</h2>
+          <span className="muted small">
+            {gems.length} gems, average level {num(gems.reduce((a, g) => a + g.level, 0) / gems.length, 1)}
+          </span>
+        </header>
+        <ul className="arm-skills">
+          {SKILLS.map((s) => (
+            <li key={s.name}>
+              <span className="arm-icon">
+                <img src={img(s.icon)} alt="" width={44} height={44} />
+                <b>{s.level}</b>
+              </span>
+              <span className="arm-skills__name">{s.name}</span>
+              <span className="arm-tripods">
+                {s.tripods.map((t, i) => (
+                  <Tip key={i} className="arm-tripod" icon={t.icon} title={t.name} sub={`Tier ${i + 1}, option ${t.slot}`} body={<p>{t.text}</p>}>
+                    <img src={img(t.icon)} alt={t.name} width={32} height={32} />
+                    <b>{t.slot}</b>
+                  </Tip>
+                ))}
+              </span>
+              <span className="arm-skills__gems">
+                <GemChip gem={s.damage} kind="damage" />
+                <GemChip gem={s.cooldown} kind="cooldown" />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <SkillCode code={c.skillCode} />
+      </section>
+    </section>
+  );
+}
