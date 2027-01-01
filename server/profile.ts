@@ -197,7 +197,7 @@ function skills(l: Loadout): ProfileSkill[] {
   };
   return (l.skills ?? []).flatMap((s) => {
     const known = T.skills[s.id];
-    if (!known || !s.tripods?.length) return [];
+    if (!known?.[0] || !s.tripods?.length) return [];
     const damage = gem(s.id, "damage");
     const cooldown = gem(s.id, "cooldown");
     const tripods = s.tripods.flatMap((slot, tier) => {

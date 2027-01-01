@@ -2,7 +2,7 @@
  * The Armory: the planner's characters, and a page for each with their systems from lostark.bible (/api/profile). The gear is an example
  * under a cover until Part 2: its new slots and Magick Infusion don't exist in the West yet.
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { CombatPowerIcon } from "../components/Gold";
 import { RosterImport } from "../components/RosterImport";
@@ -44,6 +44,13 @@ const TOP = GRADES.length - 1;
 const NODE_LEVELS = [50, 52, 54, 56, 58, 60];
 
 const img = (path: string) => `https://cdn-lostark.game.onstove.com/${path}`;
+
+/** One of the game's small icons, from our own copy in public/icons: the game's server is slow. One we don't have yet (new in a patch) still comes from there. */
+function Icon({ path, ...rest }: { path: string } & Omit<ComponentProps<"img">, "src" | "onError">) {
+  const own = /\/ark_passive_(?!evolution)/.test(path) ? styleImg(path) : `/icons/${path.slice(path.lastIndexOf("/") + 1).replace(".png", ".webp")}`;
+  const [missing, setMissing] = useState<string>();
+  return <img {...rest} src={missing === own ? img(path) : own} onError={() => setMissing(own)} />;
+}
 /** Combat Style icons: public/ark has a sharper, upscaled copy of each one (the official ones are only 64px). */
 const styleImg = (path: string) => `/ark/${path.slice(path.lastIndexOf("/") + 1).replace(".png", ".webp")}`;
 const num = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -123,7 +130,7 @@ function Tip({ className = "", icon, title, sub, body, children }: { className?:
         createPortal(
           <div ref={box} id={id} role="tooltip" className="infotip arm-tip">
             <div className="arm-tip__head">
-              {icon && <img src={styleImg(icon)} alt="" width={34} height={34} />}
+              {icon && <Icon path={icon} alt="" width={34} height={34} />}
               <span>
                 <strong>{title}</strong>
                 {sub && <small>{sub}</small>}
@@ -214,7 +221,7 @@ function GemChip({ gem, kind }: { gem?: ProfileGem; kind: "damage" | "cooldown" 
       sub={kind === "damage" ? "Damage slot" : "Cooldown slot"}
       body={<p>{kind === "damage" ? `Damage +${gem.percent.toFixed(2)}%` : `Cooldown -${gem.percent.toFixed(2)}%`}</p>}
     >
-      <img data-kind={kind} src={img(gem.icon)} alt={`${cap(kind)} gem`} width={30} height={30} />
+      <Icon data-kind={kind} path={gem.icon} alt={`${cap(kind)} gem`} width={30} height={30} />
       <b>{gem.level}</b>
     </Tip>
   );
@@ -618,7 +625,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
               {style && (
                 <>
                   <Tip className="arm-style" icon={style.icon} title={style.name} sub={`Combat Style · Combat Level ${NODE_LEVELS[0]}`}>
-                    <img src={styleImg(style.icon)} alt="" width={76} height={76} />
+                    <Icon path={style.icon} alt="" width={76} height={76} />
                     <span>
                       <span className="muted small">Combat Style</span>
                       <b>{style.name}</b>
@@ -628,7 +635,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
                     {style.nodes.slice(1).map((n, i) => (
                       <li key={i}>
                         <Tip className="arm-node" icon={n.icon} title={n.name} sub={`Combat Level ${NODE_LEVELS[i + 1]}`}>
-                          <img src={styleImg(n.icon)} alt={n.name} width={42} height={42} />
+                          <Icon path={n.icon} alt={n.name} width={42} height={42} />
                           <span>Lv. {NODE_LEVELS[i + 1]}</span>
                         </Tip>
                       </li>
@@ -638,7 +645,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
                     {style.points.map((p) => (
                       <li key={p.name}>
                         <Tip className="arm-point" icon={p.icon} title={p.name} sub={`${p.points} ${p.points === 1 ? "point" : "points"}`} body={<><b className="arm-tip__amount">{p.name} +{num(p.points * STAT_PER_POINT)}</b><p>{p.text}</p></>}>
-                          <img src={img(p.icon)} alt="" width={26} height={26} />
+                          <Icon path={p.icon} alt="" width={26} height={26} />
                           <span>{p.name === "Specialization" ? "Spec" : p.name}</span>
                           <b>{p.points}</b>
                         </Tip>
@@ -665,7 +672,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
                   return (
                     <li key={e.name}>
                       <Tip className="arm-row arm-engr" icon={e.icon} title={e.name} sub={<span className="arm-engr__levels">{levels}</span>} body={e.text && <p>{e.text}</p>}>
-                        <img src={img(e.icon)} alt="" width={30} height={30} />
+                        <Icon path={e.icon} alt="" width={30} height={30} />
                         <span>
                           <b>{e.name}</b>
                           <span className="arm-engr__levels">{levels}</span>
@@ -713,7 +720,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
                 }
               >
                 <span className={`arm-icon arm-icon--${core.grade}`}>
-                  <img src={img(core.icon)} alt="" width={44} height={44} />
+                  <Icon path={core.icon} alt="" width={44} height={44} />
                   {core.number && <b className="arm-cores__num" data-n={core.number}>{core.number}</b>}
                 </span>
                 <span className="arm-cores__main">
@@ -743,7 +750,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
                       </div>
                     }
                   >
-                    <img src={img(g.icon)} alt={`Astrogem ${i + 1}`} width={26} height={26} />
+                    <Icon path={g.icon} alt={`Astrogem ${i + 1}`} width={26} height={26} />
                   </Tip>
                 ))}
               </span>
@@ -761,14 +768,14 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
           {c.skills.map((s) => (
             <li key={s.name}>
               <span className="arm-icon">
-                <img src={img(s.icon)} alt="" width={44} height={44} />
+                <Icon path={s.icon} alt="" width={44} height={44} />
                 <b>{s.level}</b>
               </span>
               <span className="arm-skills__name">{s.name}</span>
               <span className="arm-tripods">
                 {s.tripods.map((t, i) => (
                   <Tip key={i} className="arm-tripod" icon={t.icon} title={t.name} sub={`Tier ${i + 1}, option ${t.slot}`}>
-                    <img src={img(t.icon)} alt={t.name} width={32} height={32} />
+                    <Icon path={t.icon} alt={t.name} width={32} height={32} />
                     <b>{t.slot}</b>
                   </Tip>
                 ))}
