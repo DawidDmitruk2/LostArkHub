@@ -12,6 +12,8 @@ export function Modal(props: {
   wide?: boolean;
   /** Red-tinted dialog over a darker, blurred page, for destructive confirmations. */
   danger?: boolean;
+  /** Keeps the dialog's top edge this far (px) from the top of the window instead of centring it. */
+  top?: number;
 }) {
   const { onClose } = props;
   useEffect(() => {
@@ -26,7 +28,7 @@ export function Modal(props: {
   }, [onClose]);
 
   return createPortal(
-    <div className={`modal ${props.danger ? "modal--danger" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`modal ${props.danger ? "modal--danger" : ""}`} style={props.top === undefined ? undefined : { alignItems: "start", paddingTop: props.top }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`raidpop ${props.wide ? "raidpop--wide" : ""} ${props.danger ? "raidpop--danger" : ""}`} role="dialog" aria-modal="true" aria-label={props.label}>
         <header className="raidpop__head">
           <div>

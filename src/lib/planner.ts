@@ -48,6 +48,8 @@ export interface Character {
   ilvl?: number;
   combatPower?: CombatPower;
   raids: RaidSlot[];
+  /** The raids are in an order of their own (moved by hand, or a raid was added later). Without it they load in release order. */
+  customOrder?: true;
   extras: Activity[];
 }
 
@@ -225,13 +227,26 @@ const releaseOf = (r: RaidSlot) => raidById(r.raidId)?.release ?? 0;
 const inOrder = (raids: RaidSlot[]): RaidSlot[] =>
   raids.every((r, i) => i === 0 || releaseOf(raids[i - 1]) <= releaseOf(r)) ? raids : [...raids].sort((a, b) => releaseOf(a) - releaseOf(b));
 
+/** The character with this raid list, noting whether it is in an order of its own. */
+function withRaids(c: Character, raids: RaidSlot[]): Character {
+  const { customOrder: _, ...rest } = c;
+  return { ...rest, raids, ...(inOrder(raids) === raids ? {} : { customOrder: true as const }) };
+}
+
+/** Raids that were on the list `before` keep their order; the ones added since go below them, oldest first. */
+function addedLast(c: Character, before: RaidSlot[]): Character {
+  const had = new Set(before.map((r) => r.raidId));
+  const added = c.raids.filter((r) => !had.has(r.raidId));
+  return added.length ? withRaids(c, [...c.raids.filter((r) => had.has(r.raidId)), ...inOrder(added)]) : c;
+}
+
 /** Edits to a character's raid list: raid id -> the difficulty to run it at, or null to take it off the list. */
 export type RaidEdits = Record<string, number | null>;
 
 /**
  * Change several raids of a character at once. A raid that stays keeps its ticks and gold setting, even at another
  * difficulty. Raids are removed before others are added, so a swapped-in raid can take over the freed gold spot;
- * when there are more new raids than spots, the newest ones get them.
+ * when there are more new raids than spots, the newest ones get them. New raids go to the bottom of the list, oldest first.
  */
 export function editRaids(state: PlannerState, charId: string, edits: RaidEdits): PlannerState {
   let next = state;
@@ -240,15 +255,42 @@ export function editRaids(state: PlannerState, charId: string, edits: RaidEdits)
   const slots = Object.entries(edits).flatMap(([raidId, mode]) => (mode === null ? [] : [{ raidId, mode }]));
   // addRaid skips raids already on the list.
   for (const slot of slots.sort((a, b) => releaseOf(b) - releaseOf(a))) next = addRaid(next, charId, slot);
+  const before = state.characters.find((c) => c.id === charId)?.raids ?? [];
+  return mapChar(next, charId, (c) => addedLast(c, before));
+}
+
+/** Add a raid at the bottom of a character's list. */
+export function addRaid(state: PlannerState, charId: string, slot: RaidSlot): PlannerState {
+  if (!raidById(slot.raidId)) return state;
+  return mapChar(state, charId, (c) => {
+    if (c.raids.some((r) => r.raidId === slot.raidId)) return c;
+    return withRaids(c, [...c.raids, withGoldDefault(c, slot)]);
+  });
+}
+
+/** The list with the item at `from` moved to the place of the one at `to`, or the same list when nothing moves. */
+function moved<T>(list: T[], from: number, to: number): T[] {
+  if (from < 0 || to < 0 || from === to) return list;
+  const next = [...list];
+  next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }
 
-export function addRaid(state: PlannerState, charId: string, slot: RaidSlot): PlannerState {
-  const raid = raidById(slot.raidId);
-  if (!raid) return state;
+/** Move a raid to the place of another one on the character's list. */
+export function moveRaid(state: PlannerState, charId: string, raidId: string, toRaidId: string): PlannerState {
   return mapChar(state, charId, (c) => {
-    if (c.raids.some((r) => r.raidId === slot.raidId)) return c;
-    return { ...c, raids: inOrder([...c.raids, withGoldDefault(c, slot)]) };
+    const at = (id: string) => c.raids.findIndex((r) => r.raidId === id);
+    const raids = moved(c.raids, at(raidId), at(toRaidId));
+    return raids === c.raids ? c : withRaids(c, raids);
+  });
+}
+
+/** Move a custom activity to the place of another one on the character's list. */
+export function moveActivity(state: PlannerState, charId: string, actId: string, toActId: string): PlannerState {
+  return mapChar(state, charId, (c) => {
+    const at = (id: string) => c.extras.findIndex((a) => a.id === id);
+    const extras = moved(c.extras, at(actId), at(toActId));
+    return extras === c.extras ? c : { ...c, extras };
   });
 }
 
@@ -420,7 +462,7 @@ export function applyClears(
       c = addRaid({ ...state, characters: [c] }, c.id, { raidId, mode }).characters[0];
       raidsAdded++;
     }
-    return c;
+    return addedLast(c, char.raids);
   });
   // A raid already on the list but logged at another difficulty switches to the logged one (progress is kept).
   let modesFixed = 0;
@@ -513,7 +555,7 @@ function migrateV1(v: PlannerV1): PlannerState {
   return { version: 2, characters, done: v.done ?? {}, periods: v.periods };
 }
 
-/** Validate data loaded from storage, upgrading older versions and putting raids in release order. Returns null when unusable. */
+/** Validate data loaded from storage, upgrading older versions and putting raids in release order unless they have an order of their own. Returns null when unusable. */
 export function loadPlanner(v: unknown): PlannerState | null {
   const s = v as PlannerState | PlannerV1 | null;
   if (!s || typeof s !== "object" || !Array.isArray(s.characters) || typeof s.done !== "object") return null;
@@ -522,6 +564,7 @@ export function loadPlanner(v: unknown): PlannerState | null {
   if (s.version !== 2) return null;
   if (!s.characters.every((c) => Array.isArray(c.raids) && Array.isArray(c.extras))) return null;
   // Swapping a raid used to leave it in the old one's place, so saved lists can be out of order.
-  if (s.characters.every((c) => inOrder(c.raids) === c.raids)) return s;
-  return { ...s, characters: s.characters.map((c) => ({ ...c, raids: inOrder(c.raids) })) };
+  const raidsOf = (c: Character) => (c.customOrder ? c.raids : inOrder(c.raids));
+  if (s.characters.every((c) => raidsOf(c) === c.raids)) return s;
+  return { ...s, characters: s.characters.map((c) => ({ ...c, raids: raidsOf(c) })) };
 }

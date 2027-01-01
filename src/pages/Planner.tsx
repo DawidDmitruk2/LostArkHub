@@ -2,7 +2,7 @@ import { CloseIcon } from "../components/CloseIcon";
 import { DiscordConnect } from "../components/DiscordConnect";
 import { Modal } from "../components/Modal";
 import { RosterShare } from "../components/RosterShare";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type SubmitEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
 import { CLASSES, classIcon } from "../data/classes";
 import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
@@ -24,6 +24,8 @@ import {
   regionOf,
   setDefaultRegion,
   loadPlanner,
+  moveActivity,
+  moveRaid,
   newCharacter,
   progressKey,
   removeActivity,
@@ -73,6 +75,130 @@ function CheckIcon() {
   );
 }
 
+/** What a row needs to be moved within its list: its handlers and how far it is shifted during a drag. */
+interface RowMove {
+  id: string;
+  /** This row is the one being dragged. */
+  dragging: boolean;
+  /** Set during a drag: the dragged row follows the pointer, the others slide aside. */
+  transform?: string;
+  onPointerDown: (e: ReactPointerEvent<HTMLElement>) => void;
+  onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => void;
+}
+
+/** How far (px) past the sides of its list the pointer can go before letting go puts the row back. */
+const DRAG_OUT = 60;
+
+/**
+ * Reordering within one list, by dragging a row's grip or with the arrow keys on it.
+ * `onMove` gets the moved id and the id whose place it takes. Rows can't be moved when there is nothing to reorder.
+ */
+function useReorder(ids: string[], onMove: (id: string, toId: string) => void): { list: RefObject<HTMLUListElement | null>; sorting: boolean; moveOf: (id: string) => RowMove | undefined } {
+  const list = useRef<HTMLUListElement>(null);
+  /** `room`: the height the dragged row takes up, gap included. */
+  const [drag, setDrag] = useState<{ id: string; from: number; to: number; dx: number; dy: number; room: number } | null>(null);
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+
+  const start = (e: ReactPointerEvent<HTMLElement>, id: string) => {
+    if (e.button !== 0 || stop.current || !list.current) return;
+    const { pointerId } = e;
+    // Everything is measured once, in page coordinates, so scrolling during the drag is fine.
+    const rows = [...list.current.children].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top + window.scrollY, height: r.height };
+    });
+    const box = list.current.getBoundingClientRect();
+    const from = ids.indexOf(id);
+    const me = rows[from];
+    if (!me) return;
+    const room = rows.length > from + 1 ? rows[from + 1].top - me.top : me.top + me.height - (rows[from - 1].top + rows[from - 1].height);
+    const x0 = e.clientX;
+    const y0 = e.clientY + window.scrollY;
+    let last = { x: e.clientX, y: e.clientY };
+    let active = false;
+    let to = from;
+
+    const update = () => {
+      const dx = last.x - x0;
+      const dy = last.y + window.scrollY - y0;
+      if (!active && Math.hypot(dx, dy) < 6) return;
+      if (!active) document.body.classList.add("is-dragging");
+      active = true;
+      // A row makes way once the dragged one covers half of it.
+      const middle = (i: number) => rows[i].top + rows[i].height / 2;
+      to = from;
+      if (last.x >= box.left - DRAG_OUT && last.x <= box.right + DRAG_OUT) {
+        while (to < rows.length - 1 && to >= from && me.top + me.height + dy > middle(to + 1)) to++;
+        while (to > 0 && to <= from && me.top + dy < middle(to - 1)) to--;
+      }
+      setDrag({ id, from, to, dx, dy, room });
+    };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      last = { x: ev.clientX, y: ev.clientY };
+      update();
+      if (active) ev.preventDefault();
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("keydown", cancel);
+      document.body.classList.remove("is-dragging");
+      stop.current = null;
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+      setDrag(null);
+      if (active && ev.type === "pointerup" && to !== from) onMove(id, ids[to]);
+    };
+    const cancel = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      cleanup();
+      setDrag(null);
+    };
+    stop.current = cleanup;
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("keydown", cancel);
+  };
+
+  const transformOf = (id: string, at: number): string | undefined => {
+    if (!drag) return undefined;
+    if (drag.id === id) return `translate(${drag.dx}px, ${drag.dy}px)`;
+    if (at > drag.from && at <= drag.to) return `translateY(${-drag.room}px)`;
+    if (at < drag.from && at >= drag.to) return `translateY(${drag.room}px)`;
+    return undefined;
+  };
+
+  const moveOf = (id: string): RowMove | undefined => {
+    if (ids.length < 2) return undefined;
+    const at = ids.indexOf(id);
+    return {
+      id,
+      dragging: drag?.id === id,
+      transform: transformOf(id, at),
+      onPointerDown: (e) => start(e, id),
+      onKeyDown: (e) => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        const to = ids[at + (e.key === "ArrowUp" ? -1 : 1)];
+        if (!to) return;
+        const grip = e.currentTarget;
+        onMove(id, to);
+        // Moving the row in the page can drop the focus.
+        requestAnimationFrame(() => grip.focus());
+      },
+    };
+  };
+  return { list, sorting: !!drag, moveOf };
+}
+
 /** One checklist row: check button, a title (text or raid picker), gate pills and a remove button. */
 function Row(props: {
   label: string;
@@ -87,11 +213,29 @@ function Row(props: {
   onGate: (g: number) => void;
   onAll: () => void;
   onRemove: () => void;
+  move?: RowMove;
 }) {
+  const { move } = props;
   const complete = props.done.length >= props.gates;
   const pct = props.gates > 0 ? Math.min(100, (props.done.length / props.gates) * 100) : 0;
   return (
-    <li className={`activity ${complete ? "is-complete" : ""}`} style={{ "--progress": `${pct}%` } as CSSProperties}>
+    <li
+      data-move={move?.id}
+      className={`activity ${complete ? "is-complete" : ""} ${move ? "is-movable" : ""} ${move?.dragging ? "is-moving" : ""}`}
+      style={{ "--progress": `${pct}%`, transform: move?.transform } as CSSProperties}
+    >
+      {move && (
+        <button
+          type="button"
+          className="activity__grip"
+          title="Drag to rearrange"
+          aria-label={`Move ${props.label}: drag, or use the up and down arrow keys`}
+          onPointerDown={move.onPointerDown}
+          onKeyDown={move.onKeyDown}
+        >
+          ⋮
+        </button>
+      )}
       <div className="activity__top">
         <button
           className="activity__check"
@@ -214,24 +358,20 @@ function RaidEditor({ char, setState, onClose }: { char: Character; setState: Se
   );
 }
 
+const BLANK_ACTIVITY = { name: "", gates: 0, reset: "weekly" as ResetKind };
+
+/** The "+" button on a character card and its dialog: pick a raid, or type in a custom activity. */
 function AddActivity({ char, setState }: { char: Character; setState: SetState }) {
   const [open, setOpen] = useState<"raid" | "custom" | null>(null);
-  const blank = { name: "", gates: 0, reset: "weekly" as ResetKind };
-  const [form, setForm] = useState(blank);
+  const [form, setForm] = useState(BLANK_ACTIVITY);
+  /** The custom form is shorter than the raid list: it keeps the list's top edge, so only the bottom moves. */
+  const [top, setTop] = useState<number>();
 
-  if (!open) {
-    return (
-      <button className="addsquare" onClick={() => setOpen("raid")} aria-label={`Add activity to ${char.name}`}>
-        <span aria-hidden="true">+</span>
-        <span className="addsquare__label">Add activity</span>
-      </button>
-    );
-  }
-
-  const close = () => {
-    setForm(blank);
+  const close = useCallback(() => {
+    setForm(BLANK_ACTIVITY);
     setOpen(null);
-  };
+    setTop(undefined);
+  }, []);
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
@@ -240,59 +380,78 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
   };
 
   return (
-    <div className="addform addform--card">
-      <div className="minitabs" role="tablist">
-        <button role="tab" aria-selected={open === "raid"} onClick={() => setOpen("raid")}>
-          Raid
-        </button>
-        <button role="tab" aria-selected={open === "custom"} onClick={() => setOpen("custom")}>
-          Custom
-        </button>
-        <button className="iconbtn minitabs__close" onClick={close} aria-label="Cancel">
-          <CloseIcon />
-        </button>
-      </div>
-      {open === "raid" ? (
-        <RaidList
-          char={char}
-          locked={new Set(char.raids.map((r) => r.raidId))}
-          onPick={(slot) => {
-            setState((s) => addRaid(s, char.id, slot));
-            close();
-          }}
-        />
-      ) : (
-        <form className="addform__custom" onSubmit={submit}>
-          <label className="field">
-            <span className="small muted">Name</span>
-            <input autoFocus maxLength={40} placeholder="e.g. Chaos Dungeon" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          </label>
-          <div className="addform__row">
-            <label className="field">
-              <span className="small muted">Gates (optional)</span>
-              <select value={form.gates} onChange={(e) => setForm({ ...form, gates: Number(e.target.value) })}>
-                <option value={0}>None</option>
-                {[2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span className="small muted">Resets</span>
-              <select value={form.reset} onChange={(e) => setForm({ ...form, reset: e.target.value as ResetKind })}>
-                <option value="weekly">Weekly</option>
-                <option value="daily">Daily</option>
-              </select>
-            </label>
+    <>
+      <button className="addsquare" onClick={() => setOpen("raid")} aria-haspopup="dialog" aria-label={`Add activity to ${char.name}`}>
+        <span aria-hidden="true">+</span>
+        <span className="addsquare__label">Add activity</span>
+      </button>
+      {open && (
+        <Modal label={`Add activity to ${char.name}`} eyebrow={char.name} title="Add activity" onClose={close} top={top}>
+          <div className="minitabs" role="tablist">
+            <button
+              role="tab"
+              aria-selected={open === "raid"}
+              onClick={() => {
+                setTop(undefined);
+                setOpen("raid");
+              }}
+            >
+              Raid
+            </button>
+            <button
+              role="tab"
+              aria-selected={open === "custom"}
+              onClick={(e) => {
+                setTop(e.currentTarget.closest("[role=dialog]")?.getBoundingClientRect().top);
+                setOpen("custom");
+              }}
+            >
+              Custom
+            </button>
           </div>
-          <button className="btn" type="submit" disabled={!form.name.trim()}>
-            Add
-          </button>
-        </form>
+          {open === "raid" ? (
+            <RaidList
+              char={char}
+              locked={new Set(char.raids.map((r) => r.raidId))}
+              onPick={(slot) => {
+                setState((s) => addRaid(s, char.id, slot));
+                close();
+              }}
+            />
+          ) : (
+            <form className="addform__custom" onSubmit={submit}>
+              <label className="field">
+                <span className="small muted">Name</span>
+                <input autoFocus maxLength={40} placeholder="e.g. Chaos Dungeon" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </label>
+              <div className="addform__row">
+                <label className="field">
+                  <span className="small muted">Gates (optional)</span>
+                  <select value={form.gates} onChange={(e) => setForm({ ...form, gates: Number(e.target.value) })}>
+                    <option value={0}>None</option>
+                    {[2, 3, 4].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="small muted">Resets</span>
+                  <select value={form.reset} onChange={(e) => setForm({ ...form, reset: e.target.value as ResetKind })}>
+                    <option value="weekly">Weekly</option>
+                    <option value="daily">Daily</option>
+                  </select>
+                </label>
+              </div>
+              <button className="btn" type="submit" disabled={!form.name.trim()}>
+                Add
+              </button>
+            </form>
+          )}
+        </Modal>
       )}
-    </div>
+    </>
   );
 }
 
@@ -308,6 +467,15 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
   const finished = items.filter((i) => gatesOf(i.id).length >= i.gates).length;
   const gold = characterGold(state, char);
   const goldFull = goldRaidCount(char) >= GOLD_RAIDS;
+  const raids = char.raids.filter((r) => raidById(r.raidId));
+  const raidOrder = useReorder(
+    raids.map((r) => r.raidId),
+    (id, to) => setState((s) => moveRaid(s, char.id, id, to)),
+  );
+  const extraOrder = useReorder(
+    char.extras.map((a) => a.id),
+    (id, to) => setState((s) => moveActivity(s, char.id, id, to)),
+  );
 
   return (
     <article className="charcard">
@@ -381,8 +549,8 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
         </button>
       </header>
 
-      <ul className="activities">
-        {char.raids.map((slot) => {
+      <ul className={`activities ${raidOrder.sorting ? "is-sorting" : ""}`} ref={raidOrder.list}>
+        {raids.map((slot) => {
           const raid = raidById(slot.raidId);
           if (!raid) return null;
           const mode = raid.modes[slot.mode] ?? raid.modes[0];
@@ -392,6 +560,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           return (
             <Row
               key={slot.raidId}
+              move={raidOrder.moveOf(slot.raidId)}
               label={raid.name}
               title={
                 <div className="raidpick">
@@ -431,9 +600,13 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
             />
           );
         })}
+      </ul>
+      {raids.length > 0 && char.extras.length > 0 && <p className="activities__divider">Custom</p>}
+      <ul className={`activities ${extraOrder.sorting ? "is-sorting" : ""}`} ref={extraOrder.list}>
         {char.extras.map((a) => (
           <Row
             key={a.id}
+            move={extraOrder.moveOf(a.id)}
             label={a.name}
             title={<span className="activity__name">{a.name}</span>}
             meta={`${a.reset === "daily" ? "Daily" : "Weekly"}${a.gates ? ` · ${gatesOf(a.id).length}/${a.gates} gates` : ""}`}

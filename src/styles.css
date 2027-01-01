@@ -405,7 +405,7 @@ button.todayevents__head { width: 100%; border: 0; border-radius: 15px; backgrou
 /* Fixed columns so a typical 6-character roster lays out evenly: 3 + 3 on desktop, 2 + 2 + 2 on tablets, 1 per row on phones. */
 .charcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 /* Cards in a row share a height; keep each card's add button on its bottom edge so they line up. */
-.charcard > .addsquare, .charcard > .addform--card { margin-top: auto; }
+.charcard > .addsquare { margin-top: auto; }
 @media (max-width: 900px) { .charcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .charcards { grid-template-columns: minmax(0, 1fr); } }
 .charcard {
@@ -425,6 +425,27 @@ button.todayevents__head { width: 100%; border: 0; border-radius: 15px; backgrou
   background: rgb(0 0 0 / 0.22); border: 1px solid var(--border); border-radius: 10px;
   transition: border-color 0.2s, background 0.2s;
 }
+.activities:empty { display: none; }
+.activities__divider {
+  display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted);
+  font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.activities__divider::before, .activities__divider::after { content: ""; flex: 1; height: 1px; background: var(--border-strong); }
+/* The row's left side, from just outside its edge to the name; the check button sits on top. The dots are in the
+   row's left padding, so they take no room. Shows on hover; touch screens always show it. */
+.activity__grip {
+  position: absolute; left: -10px; top: 0; bottom: 0; width: 44px; padding: 0 0 0 10px; border: none; background: none; color: var(--muted);
+  font: inherit; font-size: 0.8rem; line-height: 1; text-align: left; opacity: 0; cursor: grab; touch-action: none; transition: opacity 0.15s;
+}
+.activity:hover .activity__grip, .activity__grip:focus-visible, .is-moving .activity__grip { opacity: 0.8; }
+@media (hover: none) {
+  .activity.is-movable { padding-left: 20px; }
+  .activity__grip { width: 30px; padding-left: 18px; opacity: 0.6; }
+}
+/* During a drag the tile follows the pointer and the others slide aside. */
+.is-sorting .activity { transition: transform 0.16s ease-out; }
+.is-sorting .activity.is-moving { z-index: 20; transition: none; background: var(--surface-solid); border-color: var(--gold); box-shadow: 0 12px 30px rgb(0 0 0 / 0.5); }
+@media (prefers-reduced-motion: reduce) { .is-sorting .activity { transition: none; } }
 .activity__top { display: flex; align-items: center; gap: 9px; }
 .activity:hover { border-color: var(--border-strong); }
 .activity.is-complete { background: var(--green-soft); border-color: rgb(95 208 138 / 0.3); }
@@ -438,6 +459,7 @@ button.todayevents__head { width: 100%; border: 0; border-radius: 15px; backgrou
 }
 @media (prefers-reduced-motion: reduce) { .activity::before { transition: none; } }
 .activity__check {
+  position: relative; z-index: 1;
   width: 22px; height: 22px; padding: 0; flex: none; display: grid; place-items: center; cursor: pointer;
   border-radius: 50%; border: 2px solid var(--border-strong); background: transparent; color: transparent;
   transition: all 0.2s;
@@ -514,9 +536,7 @@ button.todayevents__head { width: 100%; border: 0; border-radius: 15px; backgrou
   background: transparent; border: 1px solid transparent; color: var(--muted);
 }
 .minitabs button[role="tab"][aria-selected="true"] { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
-.minitabs__close { margin-left: auto; }
 .addform__custom { display: flex; flex-direction: column; gap: 10px; }
-.addform--card .raidlist { max-height: 300px; overflow: auto; }
 .linkbtn { background: none; border: none; padding: 0; cursor: pointer; color: var(--gold); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .linkbtn:hover { color: var(--gold-2); }
 .roster__paste { display: flex; flex-direction: column; gap: 10px; }
@@ -568,8 +588,6 @@ button.todayevents__head { width: 100%; border: 0; border-radius: 15px; backgrou
   padding: 14px; border-radius: 14px; background: rgb(0 0 0 / 0.22); border: 1px solid var(--border);
 }
 .addform .field:not(.field--grow) { flex: 0 1 120px; }
-.addform--card { flex-direction: column; align-items: stretch; padding: 12px; }
-.addform--card .field:not(.field--grow) { flex: none; }
 .addform__row { display: flex; gap: 10px; }
 .addform__row .field { flex: 1 !important; }
 .addform__hint { flex-basis: 100%; }
