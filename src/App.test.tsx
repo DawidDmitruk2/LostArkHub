@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // renderToString can't wait for lazy pages, so the tests render the real pages directly.
 vi.mock("./pages/lazy", async () => {
-  const [b, f, g, gu, l, n, no, p, r, s, t, r1, inf, ref, cx] = await Promise.all([
+  const [b, f, g, gu, l, n, no, p, r, s, t, r1, inf, ref, cx, ar] = await Promise.all([
     import("./pages/Builds"),
     import("./pages/Friends"),
     import("./pages/Groups"),
@@ -21,9 +21,10 @@ vi.mock("./pages/lazy", async () => {
     import("./pages/InfusionSim"),
     import("./pages/RefiningSim"),
     import("./pages/Codex"),
+    import("./pages/Armory"),
   ]);
   return {
-    Builds: b.Builds, Friends: f.Friends, Groups: g.Groups, Guides: gu.Guides, Privacy: l.Privacy, Terms: l.Terms,
+    Armory: ar.Armory, Builds: b.Builds, Friends: f.Friends, Groups: g.Groups, Guides: gu.Guides, Privacy: l.Privacy, Terms: l.Terms,
     News: n.News, Notepad: no.Notepad, Planner: p.Planner, Raids: r.Raids, Shared: s.Shared, Transfer: t.Transfer,
     Part1Raids: r1.Part1Raids, Part1Guides: gu.Part1Guides, InfusionSim: inf.InfusionSim, RefiningSim: ref.RefiningSim, Codex: cx.Codex, preloadPages: () => {},
   };
@@ -143,6 +144,12 @@ describe("routing", () => {
     expect(html).toContain('id="tracer"');
     expect(html.slice(html.indexOf("<h2>Gunner"))).toMatch(/href="#tracer"[^>]*>.*?Tracer/);
     expect(html).toMatch(/<h2>Gunner<\/h2>/);
+  });
+
+  it("the armory is in the menu, between Home and Planner", () => {
+    const html = render("/armory");
+    expect(html).toMatch(/>Home<\/a><a href="\/armory"[^>]*aria-current="page"[^>]*>Armory<\/a><a href="\/planner"/);
+    expect(html).toContain("arm-pick");
   });
 
   it("the codex lists every item with its sources", () => {

@@ -1,41 +1,96 @@
 /* Character profile design preview (Armory.tsx). Every class starts with "arm". */
-.armory { gap: 14px; --relic: #ff7a2e; --ancient: #e3c7a1; --legendary: #f9ae00; }
+.armory { gap: 14px; --line: rgb(255 255 255 / 0.06); --relic: #ff7a2e; --ancient: #e3c7a1; --legendary: #f9ae00; }
 .armory ul { list-style: none; margin: 0; padding: 0; }
 .armory i { font-style: normal; }
 .arm-note { text-align: center; }
-/* 632px: the gear list with its infusion values. The character card shrinks before that does. */
-.arm-top { display: grid; grid-template-columns: minmax(260px, 430px) minmax(632px, 1fr); gap: 14px; }
-.arm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-/* Character and stats in one card. The line between them stops short of the edges, and the portrait fades into the card's colour. */
-.arm-side { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; --side: #12151e; background: var(--side); }
-.arm-side .arm-box { margin: 0 20px; padding: 16px 0; border-top: 1px solid var(--border-strong); }
-.arm-side .arm-hero { flex: 1; }
-.arm-box { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.page.armory { gap: 10px; }
+/* Back to the roster, and the arrows to the characters before and after. In a row above the sheet, or beside it when there's room. */
+.arm-nav { display: flex; align-items: center; gap: 22px; height: 28px; }
+.arm-back { margin-right: auto; display: flex; align-items: center; gap: 7px; padding: 4px; color: var(--muted); font-size: 0.84rem; }
+.arm-nav svg { display: block; flex: none; opacity: 0.5; transition: opacity 0.15s; }
+.arm-nav :hover > svg { opacity: 1; }
+.arm-arrow { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.84rem; cursor: pointer; transition: color 0.15s; }
+.arm-arrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arm-arrow--next { flex-direction: row-reverse; }
+.arm-arrow--next svg { rotate: 180deg; }
+.arm-back:hover, .arm-arrow:hover { color: var(--gold-2); }
+@media (max-width: 720px) {
+  .arm-nav { gap: 14px; }
+}
+/* --half: half the sheet's width. The arrows sit in the middle of the space beside it. */
+@media (min-width: 1700px), (min-width: 1560px) and (max-height: 1000px) {
+  .armory { --half: 720px; --above: 93px; position: relative; }
+  .arm-nav { display: contents; }
+  .arm-back { position: absolute; top: 0; right: calc(100% + 20px); flex-direction: column; gap: 6px; }
+  .arm-arrow { position: fixed; z-index: 5; top: calc(50vh + 32px); translate: 0 -50%; flex-direction: column; gap: 6px; width: calc(50vw - var(--half) - 16px); padding: 18px 0; }
+  .arm-arrow span { max-width: 100%; }
+  .arm-arrow--previous { left: 0; }
+  .arm-arrow--next { right: 0; }
+}
+/* Made to show the whole character on one 1080p screen without scrolling. The footer and the note start below. 65px is the top bar. */
+main > .page.page.armory { max-width: 1440px; }
+/* Otherwise a reload comes back 30px down: this page starts higher than its loading state. */
+html:has(.armory) { overflow-anchor: none; }
+main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
+@media (min-width: 1340px) {
+  /* Taller windows: the sheet fills the height and its rows spread out. --above is the top bar, the row of arrows if it is there, and the space around the sheet. */
+  .arm-sheet { --scale: 1; zoom: var(--scale); display: flex; flex-direction: column; min-height: min((100vh - var(--above, 131px)) / var(--scale), 1120px); }
+  .arm-sheet > .arm-top { flex: 4 0 auto; }
+  .arm-sheet > .arm-box { flex: 1 0 auto; }
+  .arm-sheet > .arm-box:last-child { flex-grow: 2; }
+  .arm-cores, .arm-skills { flex: 1; align-content: space-evenly; }
+  .arm-engrs { flex: 1; display: grid; align-content: space-between; }
+}
+@media (min-width: 1340px) and (max-height: 1000px) {
+  .arm-sheet { --scale: 0.9; }
+  main > .page.page.armory { --half: 648px; max-width: 1296px; }
+}
+@media (min-width: 1340px) and (max-height: 930px) {
+  .arm-sheet { --scale: 0.87; }
+  main > .page.page.armory { --half: 626px; max-width: 1252px; }
+}
+/* One sheet. The lines between its sections join each other and stop 8px short of the edges. */
+.arm-sheet { padding: 0; overflow: hidden; background: #12151e; }
+.arm-sheet > .arm-box { position: relative; }
+.arm-sheet > .arm-box::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--line); }
+.arm-sheet h2 { font-size: 1rem; }
+.arm-top { position: relative; isolation: isolate; display: grid; grid-template-columns: 268px minmax(0, 1fr) 278px; gap: 36px; padding: 14px 20px; }
+.arm-box { padding: 11px 20px 13px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .arm-box h2 { font-size: 1rem; }
 .arm-box__head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
 .arm-num { font-variant-numeric: tabular-nums; }
 
-.arm-icon { position: relative; flex: none; width: 42px; height: 42px; border-radius: 9px; border: 1px solid var(--border-strong); background: rgb(0 0 0 / 0.35); }
+.arm-icon { position: relative; flex: none; width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--border-strong); background: rgb(0 0 0 / 0.35); }
 .arm-icon > img { display: block; width: 100%; height: 100%; border-radius: 8px; object-fit: cover; }
 .arm-icon--ancient { border-color: rgb(227 199 161 / 0.55); background: linear-gradient(135deg, #3d3325, #8d7a5b); }
 .arm-icon--relic { border-color: rgb(255 122 46 / 0.6); background: linear-gradient(135deg, #341a09, #a24006); }
 .arm-icon > b { position: absolute; right: -5px; bottom: -5px; min-width: 20px; padding: 0 4px; border-radius: 6px; background: #0b0d12; border: 1px solid var(--border-strong); font-size: 0.68rem; line-height: 1.5; text-align: center; }
 
-/* Portrait: the picture's own background is #15181d, so the card uses it and the edges disappear. */
-.arm-hero { position: relative; overflow: hidden; padding: 0; background: #15181d; display: flex; flex-direction: column; justify-content: flex-end; min-height: 400px; }
-.arm-hero__img { position: absolute; inset: 0 0 auto; width: 100%; height: calc(100% - 90px); object-fit: cover; object-position: 50% 18%; }
-/* The sample's portrait has wide empty borders. Smilegate's own pictures don't: drop this class with them. */
-.arm-hero__img--wide { scale: 2.9; transform-origin: 51% 54%; }
-.arm-hero__info { position: relative; padding: 90px 20px 18px; background: linear-gradient(transparent, rgb(18 21 30 / 0.88) 50%, var(--side) 85%); }
-.arm-hero__where { position: absolute; top: 14px; left: 20px; margin: 0; color: var(--muted); font-size: 0.75rem; opacity: 0.75; }
-.arm-hero__title { display: flex; align-items: center; gap: 6px; color: #8df901; font-size: 0.8rem; }
+.arm-art { position: absolute; z-index: -1; inset: 0 auto 0 -112px; width: 540px; overflow: hidden; mask-image: linear-gradient(90deg, #000 50%, rgb(0 0 0 / 0.13) 75%, transparent), linear-gradient(#000 60%, rgb(0 0 0 / 0.35)); mask-composite: intersect; }
+/* Keeps the class and server readable over bright weapons. */
+.arm-portrait::after { content: ""; position: absolute; inset: 0 0 auto; height: 52px; background: linear-gradient(rgb(18 21 30 / 0.85) 45%, transparent); }
+/* No portrait: the class icon, large and faint. */
+.arm-art[data-icon] img { position: absolute; top: 60px; left: 150px; width: 220px; height: 220px; object-fit: contain; opacity: 0.22; }
+/* These portraits have wide empty borders and everyone stands somewhere else in them. --body is how tall the character gets, --head where the top of the head goes, --mid where the middle goes.
+   Smilegate's own pictures don't have the borders: drop this class with them. */
+.arm-art { --body: 520px; --head: 24px; --mid: 261px; }
+.arm-portrait:not([data-icon]) img { --size: calc(var(--body) / var(--height)); position: absolute; width: var(--size); max-width: none; height: auto; top: calc(var(--head) - var(--size) * var(--top)); left: calc(var(--mid) - var(--size) * var(--x)); }
+.arm-hero { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; text-shadow: 0 1px 8px #000, 0 0 3px #000; }
+.arm-hero__info { position: relative; }
+/* Darkens the portrait behind the name and stats. */
+.arm-hero__info::before { content: ""; position: absolute; z-index: -1; inset: -40px -30px -20px -20px; background: linear-gradient(transparent, rgb(18 21 30 / 0.75) 45%); mask-image: linear-gradient(90deg, #000 80%, transparent); }
+.arm-hero__where { margin: -4px 0 0; color: var(--muted); font-size: 0.75rem; opacity: 0.85; }
+.arm-stats { display: grid; margin-top: 6px; font-size: 0.85rem; }
+.arm-stats .arm-row { padding-block: 1px; }
+/* A dark pill, so the title stays readable on a bright portrait. */
+.arm-hero__title { width: fit-content; display: flex; align-items: center; gap: 7px; margin: 0 0 3px -4px; padding: 2px 12px 2px 8px; border: 1px solid color-mix(in srgb, currentcolor 35%, transparent); border-radius: 999px; background: rgb(10 12 18 / 0.78); color: #8df901; font-size: 0.84rem; font-weight: 600; text-shadow: none; }
 .arm-hero__title[data-grade="2"] { color: #00b5ff; }
 .arm-hero__title[data-grade="3"] { color: #f99200; }
 .arm-hero__title[data-grade="4"] { color: #fa5d00; }
 .arm-hero__title[data-grade="5"] { color: #e3c7a1; }
 .arm-hero__title img { height: 20px; width: auto; }
-.arm-hero h1 { font-size: 1.7rem; }
-.arm-hero__nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 0; }
+.arm-hero h1 { font-size: 1.6rem; line-height: 1.2; }
+.arm-hero__nums { display: flex; gap: 28px; margin: 4px 0 0; }
 .arm-hero__nums dt { color: var(--muted); font-size: 0.75rem; }
 .arm-hero__nums dd { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .arm-cp dd { color: var(--red); }
@@ -66,82 +121,87 @@
 .arm-tip__opts b { color: var(--gold); }
 .arm-tip__opts [data-off] { opacity: 0.4; }
 .arm-relic { color: #ff7a2e; }
+.arm-legendary { color: #f9ae00; }
 .arm-slotlv { color: var(--blue); }
-.arm-slotlv[data-zero] { color: var(--muted); }
 .arm-star { margin-inline: 3px; color: #ffd866; text-shadow: 0 0 8px #ffb020; }
 
-/* Armor in the first column, accessories in the second, with rows lined up. */
-.arm-equip__grid { flex: 1; display: grid; grid-template: repeat(8, auto) / 196px minmax(0, 1fr); grid-auto-flow: column; align-content: space-between; gap: 2px 4px; }
+/* Armor in the first column, accessories in the second, with rows lined up. The block sits in the middle of its space. */
+.arm-equip { min-width: 0; display: flex; flex-direction: column; gap: 6px; width: max-content; max-width: 100%; justify-self: center; }
+.arm-equip h2 { padding-left: 8px; }
+.arm-equip { position: relative; }
+.arm-preview { position: absolute; inset: 28px 0 -4px; margin: 0; display: grid; place-items: center; border-radius: 12px; background: rgb(8 10 16 / 0.84); color: var(--text); font-size: 1.15rem; font-weight: 600; letter-spacing: 0.04em; }
+.arm-equip__grid { flex: 1; display: grid; grid-template: repeat(8, auto) / auto auto; grid-auto-flow: column; align-content: space-between; gap: 2px 4px; }
 .arm-equip__grid > li { display: flex; min-width: 0; }
-.arm-gear { width: 100%; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 10px; transition: background 0.15s; }
+.arm-gear { width: 100%; display: flex; align-items: center; gap: 11px; padding: 2px 8px; border-radius: 10px; transition: background 0.15s; }
 .arm-gear:hover, .arm-gear:focus-visible, .arm-row:hover { background: var(--surface-2); }
-.arm-gear__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.arm-gear__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .arm-gear__name { display: flex; align-items: baseline; gap: 7px; font-size: 0.92rem; font-weight: 600; }
 .arm-gear__name b { color: var(--gold-2); font-variant-numeric: tabular-nums; }
 .arm-gear__levels { display: flex; align-items: center; gap: 9px; line-height: 1.2; white-space: nowrap; }
 .arm-phase { color: var(--nm); font-size: 0.76rem; font-weight: 600; }
-.arm-gear__piece { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .arm-gear__ilvl { line-height: 1.3; color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 .arm-pips { display: flex; gap: 4px; padding-left: 1px; }
 .arm-pips > span { width: 7px; height: 7px; rotate: 45deg; border-radius: 1px; background: var(--surface-3); }
 .arm-pips > [data-on] { background: var(--blue); }
 .arm-pips > [data-spark] { background: #ffb547; box-shadow: 0 0 6px rgb(255 176 32 / 0.7); }
 /* The three rolled Magick Infusion lines, coloured by grade like in the sim; the Highest grade glows. */
-.arm-gear:has(.arm-infusion) .arm-gear__main { flex: none; width: 116px; }
+.arm-gear:has(.arm-infusion) .arm-gear__main { flex: none; width: 112px; }
 /* Effect, value, star: fixed columns, so the plus signs line up on every accessory, with or without a star. */
-.arm-infusion { display: grid; grid-template-columns: 126px 54px 16px; gap: 1px 0; align-items: baseline; color: var(--muted); font-size: 0.8rem; line-height: 1.5; white-space: nowrap; }
+.arm-infusion { display: grid; grid-template-columns: 116px 51px 12px; gap: 1px 0; align-items: baseline; color: var(--muted); font-size: 0.8rem; line-height: 1.32; white-space: nowrap; }
 .arm-infusion > span { display: contents; }
 .arm-infusion > span > span:first-child { grid-column: 1; }
 .arm-infusion i { grid-column: 2; }
-.arm-infusion .arm-star { grid-column: 3; margin: 0 0 0 5px; }
+.arm-infusion .arm-star { grid-column: 3; margin: 0; }
 .arm-infusion i { font-weight: 600; font-variant-numeric: tabular-nums; }
 .arm-infusion .gm__grade--0 { color: #ece6df; } .arm-infusion .gm__grade--1 { color: #8be04a; } .arm-infusion .gm__grade--2 { color: #3db4ff; } .arm-infusion .gm__grade--3 { color: #d25cff; } .arm-infusion .gm__grade--4 { color: #ffab4a; text-shadow: 0 0 10px rgb(255 154 46 / 0.5); }
 
-.arm-list { display: flex; flex-direction: column; gap: 7px; font-size: 0.9rem; }
-.arm-list > li, .arm-row { display: flex; justify-content: space-between; gap: 12px; }
-.arm-list--tight { gap: 1px; }
-.arm-row { width: calc(100% + 16px); margin: 0 -8px; padding: 4px 8px; border-radius: 8px; transition: background 0.15s; }
-.arm-row { align-items: center; }
-.arm-engr { display: flex; align-items: center; gap: 10px; }
+.arm-row { width: calc(100% + 16px); margin: 0 -8px; padding: 3px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 8px; transition: background 0.15s; }
+.arm-engrs { font-size: 0.9rem; }
+.arm-row.arm-engr { justify-content: flex-start; padding-block: 2px; }
 .arm-engr img { flex: none; border-radius: 7px; border: 1px solid var(--border-strong); }
-.arm-list__end { display: flex; gap: 12px; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
-.arm-list__end .arm-slotlv { min-width: 62px; text-align: right; }
+.arm-engr > span { display: flex; flex-direction: column; line-height: 1.3; }
+.arm-engr b { font-weight: 600; }
+.arm-engr__levels { display: flex; gap: 10px; font-size: 0.76rem; }
 
-/* Ark Passive, like the in-game window: the style and its chain of nodes, with the stats beside them. */
-.arm-ark { container-type: inline-size; position: relative; overflow: hidden; }
-.arm-ark > * { position: relative; }
-.arm-ark > .arm-ark__glow { position: absolute; top: -60px; left: -60px; width: 75%; height: 280px; object-fit: cover; filter: blur(44px); opacity: 0.16; mask-image: radial-gradient(closest-side, #000 30%, transparent); pointer-events: none; }
-.arm-ark__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px; }
-.arm-ark__main { display: grid; gap: 26px; min-width: 0; }
-.arm-style { display: flex; align-items: center; gap: 16px; }
-.arm-style img { flex: none; border-radius: 50%; border: 2px solid var(--gold); box-shadow: 0 0 0 4px rgb(10 12 18 / 0.6), 0 0 0 5px rgb(224 183 90 / 0.35), 0 6px 22px rgb(0 0 0 / 0.5); }
+/* Ark Passive, like in the game: the style and its chain of nodes, then the stats. Engravings below. */
+.arm-build { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+/* --gap: from the line to the content. --end: extra space on the right, so both sides are equal. */
+.arm-build { --gap: 38px; --end: 18px; padding-right: var(--end); }
+.arm-build::before { content: ""; position: absolute; top: -6px; bottom: -14px; left: calc(-1 * var(--gap)); width: 1px; background: var(--line); }
+.arm-build > section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* The Ark Passive parts spread out over the height the gear list gives them. */
+.arm-build > section:first-child { flex: 1; justify-content: space-between; }
+.arm-build > section:last-child { position: relative; gap: 4px; padding-top: 11px; }
+.arm-build > section:last-child::before { content: ""; position: absolute; inset: 0 calc(-12px - var(--end)) auto calc(1px - var(--gap)); height: 1px; background: var(--line); }
+.arm-build > section:first-child h2 { text-align: center; }
+.arm-style { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.arm-style img { flex: none; width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--gold); box-shadow: 0 0 0 4px rgb(10 12 18 / 0.6), 0 0 0 5px rgb(224 183 90 / 0.35), 0 6px 22px rgb(0 0 0 / 0.5); }
 .arm-style > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.arm-style b { color: var(--gold-2); font-size: 1.6rem; line-height: 1.12; text-shadow: 0 2px 10px rgb(0 0 0 / 0.6); }
+.arm-style b { color: var(--gold-2); font-size: 1.4rem; line-height: 1.12; }
 
 .arm-nodes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .arm-nodes > li { position: relative; }
 /* The line into a node is grey when that node isn't selected. */
-.arm-nodes > li + li::before { content: ""; position: absolute; top: 20px; left: calc(-50% + 25px); width: calc(100% - 50px); height: 2px; background: rgb(224 183 90 / 0.55); }
-.arm-node { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.arm-nodes > li + li::before { content: ""; position: absolute; top: 18px; left: calc(-50% + 21px); width: calc(100% - 42px); height: 2px; background: rgb(224 183 90 / 0.55); }
+.arm-node { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .arm-node > span { color: #c3c8d6; font-size: 0.72rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.arm-node img { display: block; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #b08d45; background: #12141c; transition: border-color 0.15s, box-shadow 0.15s; }
+.arm-node img { display: block; width: 38px; height: 38px; border-radius: 50%; border: 2px solid #b08d45; background: #12141c; transition: border-color 0.15s, box-shadow 0.15s; }
 .arm-node:hover img { border-color: var(--gold-2); box-shadow: 0 0 12px 2px rgb(224 183 90 / 0.4); }
 .arm-nodes > li[data-off]::before { background: var(--border-strong); }
 .arm-nodes > [data-off] img { border-color: #6b7080; filter: grayscale(1) brightness(0.5); box-shadow: none; }
 .arm-nodes > [data-off] .arm-node > span { color: var(--muted); opacity: 0.7; }
 
-.arm-points { display: grid; min-width: 148px; }
-.armory .arm-points { padding-left: 16px; border-left: 1px solid var(--border); }
-.arm-points > li + li { border-top: 1px solid var(--border); }
-.arm-point { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 0; font-size: 0.84rem; }
-.arm-point img { flex: none; display: block; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.arm-points { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.arm-point { width: 100%; display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 6px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.84rem; transition: border-color 0.15s; }
+.arm-point:hover { border-color: var(--border-strong); }
+.arm-point img { flex: none; display: block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 .arm-point > span { flex: 1; color: var(--muted); transition: color 0.15s; }
 .arm-point:hover > span { color: var(--text); }
 .arm-point b { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 
 .arm-totals { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); font-size: 0.82rem; }
 .arm-totals i { color: var(--gold-2); font-weight: 600; font-variant-numeric: tabular-nums; }
-.arm-cores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 26px; }
+.arm-cores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 26px; }
 .arm-cores li { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .arm-core { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
 .arm-cores__main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; font-size: 0.74rem; }
@@ -160,52 +220,64 @@
 .arm-astro--relic { border-color: var(--relic); }
 .arm-astro--legendary { border-color: var(--legendary); }
 
-.arm-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 34px; }
+.arm-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 34px; }
 .arm-skills li { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .arm-skills__name { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.3; }
-.arm-tripods { display: grid; grid-template-columns: repeat(3, 32px); gap: 8px; }
-.arm-tripod { position: relative; width: 32px; height: 32px; }
-.arm-tripod img { display: block; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-strong); background: rgb(0 0 0 / 0.4); transition: border-color 0.15s; }
+.arm-tripods { display: grid; grid-template-columns: repeat(3, 30px); gap: 8px; }
+.arm-tripod { position: relative; width: 30px; height: 30px; }
+.arm-tripod img { display: block; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border-strong); background: rgb(0 0 0 / 0.4); transition: border-color 0.15s; }
 .arm-tripod:hover img { border-color: var(--gold); }
 .arm-tripod b { position: absolute; right: -4px; bottom: -4px; width: 15px; border-radius: 5px; background: #0b0d12; border: 1px solid var(--border-strong); color: var(--gold-2); font-size: 0.62rem; line-height: 1.35; text-align: center; }
-.arm-skills__gems { display: grid; grid-template-columns: 32px 32px; gap: 8px; padding-left: 13px; border-left: 1px solid var(--border); }
-.arm-gem { position: relative; width: 32px; height: 32px; }
-.arm-gem img { display: block; width: 32px; height: 32px; padding: 2px; border-radius: 8px; border: 1px solid rgb(255 112 112 / 0.5); background: rgb(255 112 112 / 0.08); }
+.arm-skills__gems { display: grid; grid-template-columns: 30px 30px; gap: 8px; padding-left: 13px; border-left: 1px solid var(--border); }
+.arm-gem { position: relative; width: 30px; height: 30px; }
+.arm-gem img { display: block; width: 30px; height: 30px; padding: 2px; border-radius: 8px; border: 1px solid rgb(255 112 112 / 0.5); background: rgb(255 112 112 / 0.08); }
 .arm-gem img[data-kind="cooldown"] { border-color: rgb(127 176 255 / 0.5); background: rgb(127 176 255 / 0.08); }
 .arm-gem b { position: absolute; right: -4px; bottom: -4px; min-width: 17px; padding: 0 2px; border-radius: 5px; background: #0b0d12; border: 1px solid var(--border-strong); color: var(--ancient); font-size: 0.64rem; line-height: 1.35; text-align: center; }
 .arm-gem--none { border-radius: 8px; border: 1px dashed var(--border); }
 
-.arm-code { display: flex; align-items: center; gap: 12px; margin-top: 4px; padding: 8px 8px 8px 14px; border-radius: 10px; border: 1px solid var(--border); background: rgb(0 0 0 / 0.22); }
-.arm-code > span { white-space: nowrap; }
-.arm-code code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b9bfce; font-size: 0.78rem; }
-.arm-code__copy { display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 999px; border: 1px solid rgb(224 183 90 / 0.4); background: var(--gold-soft); color: var(--gold-2); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: border-color 0.15s; }
+.arm-code { display: flex; align-items: center; gap: 10px; }
+.arm-code__copy { display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px; border-radius: 999px; border: 1px solid rgb(224 183 90 / 0.4); background: var(--gold-soft); color: var(--gold-2); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: border-color 0.15s; }
 .arm-code__copy:hover { border-color: var(--gold); }
 .arm-code__copy[data-done] { border-color: rgb(95 208 138 / 0.5); background: var(--green-soft); color: var(--green); }
 
-@container (max-width: 460px) {
-  .arm-style b { font-size: 1.3rem; }
+@media (min-width: 1340px) and (min-height: 1080px) {
+  .arm-art { --body: 616px; --head: 33px; --mid: 310px; left: -150px; width: 640px; }
+  .arm-build > section:last-child { flex: 0.6; }
 }
-/* Narrow with the stats still beside the nodes: smaller icons leave room for the line. */
-@container (min-width: 401px) and (max-width: 460px) {
-  .arm-node img { width: 34px; height: 34px; }
-  .arm-nodes > li + li::before { top: 16px; left: calc(-50% + 20px); width: calc(100% - 40px); }
+@media (min-width: 1460px) {
+  .arm-top { grid-template-columns: 300px minmax(0, 1fr) 346px; gap: 44px; }
+  .arm-build { --gap: 56px; --end: 36px; }
 }
-@container (max-width: 400px) {
-  .arm-ark__body { grid-template-columns: minmax(0, 1fr); }
-  .armory .arm-points { padding: 4px 0 0; border: 0; border-top: 1px solid var(--border); }
-}
-@media (max-width: 1100px) {
+/* Less room: Ark Passive and Engravings go side by side under the rest. */
+@media (max-width: 1339px) {
+  .arm-top { grid-template-columns: minmax(250px, 1fr) auto; }
+  .arm-art { bottom: auto; height: 540px; }
+  .arm-build::before { inset: 0 -12px auto; width: auto; height: 1px; }
+  .arm-build { --end: 0px; padding-top: 20px; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .arm-build > section:last-child { padding-top: 0; }
+  .arm-build > section:last-child::before { inset: -19px auto -14px -20px; width: 1px; height: auto; }
   .arm-cores { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 980px) {
+/* Portrait on top, everything else under it. */
+@media (max-width: 860px) {
   .arm-top { grid-template-columns: minmax(0, 1fr); }
-  .arm-hero { min-height: 460px; }
-  .arm-hero__img { object-fit: contain; }
-  .arm-hero__img--wide { transform-origin: 51% 46%; }
+  .arm-art { inset: 0 0 auto; width: auto; height: 560px; mask-image: linear-gradient(#000 60%, transparent); }
+  .arm-art { --body: 637px; --head: 32px; --mid: calc(50% - 11px); }
+  .arm-hero { height: 540px; }
+  .arm-hero__info { max-width: 360px; }
+  .arm-skills { grid-template-columns: minmax(0, 1fr); }
+  .arm-equip { width: auto; justify-self: stretch; }
+  .arm-equip__grid { grid-template-columns: auto minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
-  .arm-two, .arm-cores, .arm-skills { grid-template-columns: minmax(0, 1fr); }
-  .arm-equip__grid { grid-template: none / minmax(0, 1fr); grid-auto-flow: row; gap: 6px; }
+  .arm-build, .arm-cores, .arm-skills { grid-template-columns: minmax(0, 1fr); }
+  .arm-build { gap: 22px; }
+  .arm-build > section:last-child { padding-top: 18px; }
+  .arm-build > section:last-child::before { inset: 0 -4px auto; width: auto; height: 1px; }
+  .arm-build::before { inset-inline: -4px; }
+  .arm-top { padding: 14px 12px; }
+  .arm-equip h2 { padding-left: 1px; }
+  .arm-equip__grid { grid-template: none / minmax(0, 1fr); grid-auto-flow: row; gap: 2px; }
   .arm-box { padding: 14px 12px; }
   .arm-gear { padding-inline: 1px; gap: 8px; }
   .arm-gear:has(.arm-infusion) .arm-gear__main { width: 111px; }
@@ -223,3 +295,31 @@
   .arm-infusion { margin-left: 50px; }
 }
 .arm-decimals { font-size: 0.65em; opacity: 0.85; }
+
+/* The roster: three cards in a row, and as tall as needed for every row to fit on one screen. --rows comes from the page; 93px is the top bar and the space around the cards. */
+.arm-roster { --h: clamp(200px, (100vh - 93px - (var(--rows) - 1) * 16px) / var(--rows), 520px); --w: calc(var(--h) * 0.76); display: flex; flex-wrap: wrap; gap: 16px; width: min(100%, var(--w) * 3 + 33px); margin-inline: auto !important; }
+.arm-roster li { container-type: inline-size; width: min(var(--w), (100% - 32px) / 3); }
+.arm-pick { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; height: var(--h); padding: 12px 14px; overflow: hidden; background: #12151e; color: var(--text); text-shadow: 0 1px 8px #000, 0 0 3px #000; transition: border-color 0.15s; }
+.arm-pick:hover, .arm-pick:focus-visible { border-color: rgb(224 183 90 / 0.6); }
+.arm-pick__art { --body: calc(var(--h) * 1.38); --head: calc(var(--h) * 0.08); --mid: 50%; position: absolute; z-index: -1; inset: 0; mask-image: linear-gradient(#000 55%, rgb(0 0 0 / 0.25)); }
+.arm-pick__art[data-icon] img { position: absolute; top: 22%; left: 30%; width: 40%; height: auto; opacity: 0.22; }
+.arm-pick__info { position: relative; }
+.arm-pick__info::before { content: ""; position: absolute; z-index: -1; inset: -50px -14px -12px; background: linear-gradient(transparent, rgb(18 21 30 / 0.85) 60%); }
+.arm-pick__info b { font-size: 1.25rem; line-height: 1.3; }
+.arm-pick .arm-hero__nums { margin-bottom: 0; }
+@container (max-width: 250px) {
+  .arm-pick { padding: 10px 12px; }
+  .arm-pick__info b { font-size: 1.05rem; }
+  .arm-pick .arm-hero__nums { gap: 10px; margin-top: 2px; }
+  .arm-pick .arm-hero__nums dt { font-size: 0.68rem; }
+  .arm-pick .arm-hero__nums dd { font-size: 0.88rem; gap: 4px; }
+  .arm-pick .arm-hero__nums svg { width: 12px; }
+}
+@media (max-width: 720px) {
+  .arm-roster { --h: 260px; gap: 10px; width: 100%; }
+  .arm-roster li { width: calc((100% - 10px) / 2); }
+}
+
+/* Between the roster and a character (leave() in Armory.tsx): the view you left stays up as a copy until the animation ends, with the sheet always on top. */
+.arm-ghost { pointer-events: none; margin: 0 !important; }
+.arm-sheet { position: relative; z-index: 1; }

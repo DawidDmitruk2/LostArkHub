@@ -12,7 +12,8 @@ export function usePath(): string {
 }
 
 export function navigate(to: string) {
-  if (to === window.location.pathname) return;
+  // With a query (/armory?character=Name), the same page's tab goes back to its start.
+  if (to === window.location.pathname + window.location.search) return;
   window.history.pushState(null, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo({ top: 0 });

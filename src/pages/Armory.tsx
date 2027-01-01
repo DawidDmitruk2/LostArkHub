@@ -1,13 +1,16 @@
 /**
- * Approved look of the character profile (docs/official-api-switch.md, step 6), with fixed sample data. Not part of the site.
- * To see it again: put this file and armory.css in src/pages, armorySample.json in src/data, and add a route in App.tsx.
+ * The Armory: the planner's characters, and a profile for each. A preview until the official API is connected (docs/official-api-switch.md,
+ * step 6): only the characters in armorySample.json have saved data, and some of it is an example.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { CombatPowerIcon } from "../components/Gold";
 import sample from "../data/armorySample.json";
+import { classIcon } from "../data/classes";
 import { titleStyle } from "../data/titles";
 import { GRADES } from "../lib/infusion";
+import { combatPowerFor, defaultState, loadPlanner, regionOf, type PlannerState } from "../lib/planner";
+import { useStored } from "../lib/store";
 import "./armory.css";
 
 /** `grade` is an index in GRADES. The top one is "Highest" for Magick Infusion and Spark for Refining. */
@@ -48,17 +51,48 @@ interface Core {
   gems: { icon: string; grade: string; points: number; fx: [name: string, level: number, value: string][] }[];
 }
 
-const c = sample;
-const TITLE = titleStyle(c.title);
-const GEAR = sample.gear as unknown as Gear[];
-const SKILLS = sample.skills as Skill[];
-const CORES = sample.cores as unknown as Core[];
+interface Character {
+  name: string;
+  className: string;
+  server: string;
+  region: string;
+  title: string;
+  ilvl: number;
+  combatPower: number;
+  image: string;
+  /** Where the character stands in the portrait: middle of the head, top of the head and body height, as parts of the picture. */
+  frame: [x: number, top: number, height: number];
+  stats: { name: string; value: number; text: string }[];
+  /** Gear names, icons, levels and honing are real. Refining, infusion, the belt and the new accessory slots don't exist in the West yet: examples. */
+  gear: Gear[];
+  engravings: { name: string; icon: string; books: number; legendary?: boolean; slot: number; text: string }[];
+  /** A Combat Style is a fixed chain: the style itself, then five nodes. `off` is a node the player hasn't selected. */
+  style: { name: string; icon: string; nodes: { name: string; icon: string; text: string; off?: boolean }[]; points: { name: string; icon: string; points: number; text: string; amount: string }[] };
+  cores: Core[];
+  gridFx: [name: string, level: number, value: string][];
+  skillCode: string;
+  skills: Skill[];
+}
+
+const CHARACTERS = sample as unknown as Character[];
+/** Armor from helm to belt, with the weapon and vambraces last, then the accessories. */
+const isWeapon = (g: Gear) => g.slot === "Weapon" || g.slot === "Vambraces";
+const gearOrder = (gear: Gear[]) => {
+  const armor = gear.filter((g) => g.phase === undefined);
+  return [...armor.filter((g) => !isWeapon(g)), ...armor.filter(isWeapon), ...gear.filter((g) => g.phase !== undefined)];
+};
 const TOP = GRADES.length - 1;
-/** A Combat Style is a fixed chain: the style itself, then five nodes. Each opens at the next of these combat levels. `off` is a node the player hasn't selected. */
-const STYLE_NODES: { name: string; icon: string; text: string; off?: boolean }[] = sample.style.nodes;
+/** The combat levels that open a Combat Style's nodes. */
 const NODE_LEVELS = [50, 52, 54, 56, 58, 60];
 
 const img = (path: string) => `https://cdn-lostark.game.onstove.com/${path}`;
+const iconName = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(".png", "");
+/** Combat Style icons: public/ark has a sharper, upscaled copy of each one used here (the official ones are only 64px). Other icons come from the official site. */
+const SHARP_ICONS = new Set(CHARACTERS.flatMap((c) => c.style.nodes.map((n) => iconName(n.icon))));
+const styleImg = (path: string) => {
+  const name = iconName(path);
+  return SHARP_ICONS.has(name) ? `/ark/${name}.webp` : img(path);
+};
 const num = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 /** A number with two small decimals, like combat power on the rest of the site. */
 const Decimals = ({ value }: { value: number }) => {
@@ -75,7 +109,6 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const GRID_TEXT: Record<string, string> = { "Attack Power": "Atk. Power", "Boss Damage": "Damage to Boss or above monsters", "Ally Damage": "Ally Damage Enhancement Effect", "Ally Attack": "Ally Atk. Power Enhancement Effect" };
 /** Damage effects first, then support. */
 const GRID_ORDER = ["Attack Power", "Boss Damage", "Additional Damage", "Brand Power", "Ally Damage", "Ally Attack"];
-const GRID_FX = [...(sample.gridFx as [name: string, level: number, value: string][])].sort((a, b) => GRID_ORDER.indexOf(a[0]) - GRID_ORDER.indexOf(b[0]));
 const grouped = (value: string) => value.replace(/\d+/, (d) => Number(d).toLocaleString("en-US"));
 
 const Star = ({ label }: { label: string }) => (
@@ -137,7 +170,7 @@ function Tip({ className = "", icon, title, sub, body, children }: { className?:
         createPortal(
           <div ref={box} id={id} role="tooltip" className="infotip arm-tip">
             <div className="arm-tip__head">
-              {icon && <img src={img(icon)} alt="" width={34} height={34} />}
+              {icon && <img src={styleImg(icon)} alt="" width={34} height={34} />}
               <span>
                 <strong>{title}</strong>
                 {sub && <small>{sub}</small>}
@@ -183,11 +216,8 @@ function GearRow({ g }: { g: Gear }) {
           </>
         }
       >
-        <span className="arm-gear__piece">
-          <span className="arm-icon arm-icon--ancient">
-            <img src={img(g.icon)} alt="" width={44} height={44} />
-          </span>
-          <span className="arm-gear__ilvl">{g.ilvl}</span>
+        <span className="arm-icon arm-icon--ancient">
+          <img src={img(g.icon)} alt="" width={44} height={44} />
         </span>
         <span className="arm-gear__main">
           <span className="arm-gear__name">
@@ -196,6 +226,7 @@ function GearRow({ g }: { g: Gear }) {
           </span>
           {/* One diamond per refining line; a Spark line's diamond is gold. */}
           <span className="arm-gear__levels">
+            {g.phase === undefined && <span className="arm-gear__ilvl">{g.ilvl}</span>}
             <span className="arm-pips" role="img" aria-label={`Refining ${g.refining} of 5`}>
               {[0, 1, 2, 3, 4].map((n) => (
                 <span key={n} data-on={n < g.refining || undefined} data-spark={g.refiningFx[n]?.[2] === TOP || undefined} />
@@ -248,142 +279,360 @@ function SkillCode({ code }: { code: string }) {
       await navigator.clipboard.writeText(code);
       setCopied(true);
     } catch {
-      /* clipboard blocked: the code can still be selected by hand */
+      /* clipboard blocked: the button just stays on "Copy" */
     }
   };
   return (
-    <div className="arm-code">
+    <span className="arm-code">
       <span className="muted small">Skill code</span>
-      <code title={code}>{code}</code>
-      <button type="button" className="arm-code__copy" data-done={copied || undefined} onClick={() => void copy()}>
+      <button type="button" className="arm-code__copy" title={code} data-done={copied || undefined} onClick={() => void copy()}>
         <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {copied ? <path d="M3 8.5l3.2 3.2L13 4.8" /> : <path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3" />}
         </svg>
         <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
       </button>
+    </span>
+  );
+}
+
+/** What the page shows about one character. Without a saved copy, only the header is theirs. */
+interface Profile {
+  name: string;
+  className?: string;
+  where: string;
+  ilvl?: number;
+  combatPower?: number;
+  saved?: Character;
+}
+const savedProfile = (c: Character): Profile => ({ name: c.name, className: c.className, where: `${c.server} (${c.region})`, ilvl: c.ilvl, combatPower: c.combatPower, saved: c });
+
+/** Only read here, never saved, so the reset times don't matter. */
+const NO_PLANNER = () => defaultState({ daily: 0, weekly: 0 });
+
+/** The planner's characters in its order. Without any, just the first saved one. */
+function useProfiles(): Profile[] {
+  const [planner] = useStored<PlannerState>("planner", NO_PLANNER, loadPlanner);
+  if (!planner.characters.length) return [savedProfile(CHARACTERS[0])];
+  return planner.characters.map((char) => {
+    const region = regionOf(planner, char);
+    const saved = CHARACTERS.find((c) => c.name.toLowerCase() === char.name.toLowerCase() && c.region === region);
+    return saved ? savedProfile(saved) : { name: char.name, className: char.className, where: region, ilvl: char.ilvl, combatPower: combatPowerFor(char)?.score };
+  });
+}
+
+const PARAM = "character";
+
+/** An arrow pointing left; the next arrow is the same one mirrored. */
+const ArrowIcon = () => (
+  <svg viewBox="0 0 22 14" width={22} height={14} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 2 2 7l5 5M2 7h18" />
+  </svg>
+);
+
+function Arrow({ to, name, onClick }: { to: "previous" | "next"; name: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`arm-arrow arm-arrow--${to}`} aria-label={`${cap(to)} character: ${name}`} onClick={onClick}>
+      <ArrowIcon />
+      <span>{name}</span>
+    </button>
+  );
+}
+
+const ROWS = ".arm-equip li, .arm-style, .arm-nodes, .arm-points, .arm-engrs li, .arm-cores > li, .arm-skills > li";
+
+/** Switching characters: the portrait fades in, and the name and then every row rise into place one after another, in under half a second. */
+function riseIn(sheet: HTMLElement) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const rise = (el: Element | null, delay: number) =>
+    el?.animate([{ opacity: 0, translate: "0 18px" }, { opacity: 1, translate: "0 0" }], { duration: 200, delay, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "backwards" });
+  sheet.querySelector(".arm-art")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
+  rise(sheet.querySelector(".arm-hero__info"), 0);
+  sheet.querySelectorAll(ROWS).forEach((row, i) => rise(row, 15 + i * 5));
+}
+
+const SHEET = ".arm-sheet";
+const CARD = ".arm-pick[data-last]";
+const OPENING = 420;
+/** Ends the animation between the roster and a character right away. */
+let stopOpening = () => {};
+
+/** Keeps a picture of the view about to go away. Call the result once the other view is there, to play the animation between the two. */
+function leave() {
+  const view = document.querySelector<HTMLElement>(`${SHEET}, .arm-roster`);
+  if (!view || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const nav = document.querySelector<HTMLElement>(".arm-nav");
+  const ghosts = [view, nav].flatMap((el) => {
+    if (!el) return [];
+    const ghost = el.cloneNode(true) as HTMLElement;
+    ghost.inert = true;
+    ghost.ariaHidden = "true";
+    ghost.classList.add("arm-ghost");
+    // On wide windows the arrows each have their own fixed place, and the nav itself has no box.
+    if (getComputedStyle(el).display === "contents") return [ghost];
+    const box = el.getBoundingClientRect();
+    const zoom = Number(getComputedStyle(el).zoom) || 1;
+    Object.assign(ghost.style, { position: "fixed", left: `${box.left / zoom}px`, top: `${box.top / zoom}px`, width: `${box.width / zoom}px`, height: `${box.height / zoom}px` });
+    return [ghost];
+  });
+  return (opening: boolean) => {
+    const now = document.querySelector<HTMLElement>(opening ? SHEET : ".arm-roster");
+    const page = now?.parentElement;
+    if (!now || !page) return;
+    // Every page of the site fades and slides in, which would move everything measured here.
+    page.style.animation = "none";
+    page.append(...ghosts);
+    const [sheet, roster] = opening ? [now, ghosts[0]] : [ghosts[0], now];
+    const animations = openUp(sheet, roster);
+    stopOpening = () => {
+      stopOpening = () => {};
+      animations.forEach((a) => a.cancel());
+      ghosts.forEach((g) => g.remove());
+    };
+    // Closing is the same animation backwards.
+    if (!opening)
+      animations.forEach((a) => {
+        a.playbackRate = -1;
+        a.currentTime = OPENING;
+      });
+    const stop = stopOpening;
+    Promise.all(animations.map((a) => a.finished)).then(stop, () => {});
+  };
+}
+
+/** The card widens into the sheet while its portrait moves to its place there, then the rest of the sheet fades in. Nothing may take longer than OPENING. */
+function openUp(sheet: HTMLElement, roster: HTMLElement): Animation[] {
+  const card = roster.querySelector<HTMLElement>(CARD);
+  if (!card) return [];
+  const animations: Animation[] = [];
+  const play = (el: Element, frames: Keyframe[], duration: number, delay = 0, easing = "linear") => animations.push(el.animate(frames, { duration, delay, easing, fill: "both" }));
+  const fade = (el: Element, from: number, to: number, duration: number, delay = 0) => play(el, [{ opacity: from }, { opacity: to }], duration, delay);
+  const GROW = [360, 0, "cubic-bezier(0.45, 0.05, 0.2, 1)"] as const;
+  const zoom = Number(getComputedStyle(sheet).zoom) || 1;
+  const s = sheet.getBoundingClientRect();
+  const c = card.getBoundingClientRect();
+  const clip = (top: number, right: number, bottom: number, left: number) => ({ clipPath: `inset(${[top, right, bottom, left].map((n) => `${n / zoom}px`).join(" ")} round 14px)` });
+
+  // On phones the sheet is longer than the screen: only the part you see opens up.
+  play(sheet, [clip(c.top - s.top, s.right - c.right, s.bottom - c.bottom, c.left - s.left), clip(Math.max(0, -s.top), 0, Math.max(0, s.bottom - window.innerHeight), 0)], ...GROW);
+  fade(sheet, 0, 1, 90);
+
+  const art = sheet.querySelector(".arm-art");
+  const to = art?.querySelector("img")?.getBoundingClientRect();
+  const from = card.querySelector("img")?.getBoundingClientRect();
+  if (art && to?.width && from?.width) {
+    const a = art.getBoundingClientRect();
+    const scale = from.width / to.width;
+    const x = from.left - a.left - (to.left - a.left) * scale;
+    const y = from.top - a.top - (to.top - a.top) * scale;
+    play(art, [{ transformOrigin: "0 0", transform: `translate(${x / zoom}px, ${y / zoom}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "translate(0px, 0px) scale(1)" }], ...GROW);
+  }
+  sheet.querySelectorAll(".arm-hero, .arm-equip, .arm-build, .arm-box").forEach((part, i) => fade(part, 0, 1, 170, 150 + i * 20));
+  roster.querySelectorAll(".arm-pick").forEach((pick) => (pick === card ? fade(pick, 1, 0, 60, 180) : fade(pick, 1, 0, 230)));
+  document.querySelectorAll(".arm-back, .arm-arrow").forEach((arrow) => fade(arrow, 0, 1, 150, 250));
+  return animations;
+}
+
+/** The character's picture, or their class icon without a saved copy or when the picture doesn't load. The element around it sets how big and where (--body, --head, --mid in the CSS). */
+function Portrait({ who, className }: { who: Profile; className: string }) {
+  const [broken, setBroken] = useState(false);
+  const image = broken ? undefined : who.saved?.image;
+  // The same icons, big enough to stay sharp at this size.
+  const icon = classIcon(who.className)?.replace("/classes/", "/classes/large/");
+  const [x, top, height] = who.saved?.frame ?? [0, 0, 1];
+  return (
+    <div className={`arm-portrait ${className}`} data-icon={!image || undefined} style={{ "--x": x, "--top": top, "--height": height } as CSSProperties}>
+      {image ? <img src={image} alt="" decoding="sync" onError={() => setBroken(true)} /> : icon && <img src={icon} alt="" />}
     </div>
   );
 }
 
-export default function Armory() {
+function Levels({ who }: { who: Profile }) {
+  return (
+    <dl className="arm-hero__nums">
+      <div>
+        <dt>Item level</dt>
+        {/* The planner only keeps whole item levels. */}
+        <dd>{!who.ilvl ? "–" : who.saved ? <Decimals value={who.ilvl} /> : num(who.ilvl)}</dd>
+      </div>
+      <div className="arm-cp">
+        <dt>Combat power</dt>
+        <dd>
+          <CombatPowerIcon size={16} />
+          {who.combatPower ? <Decimals value={who.combatPower} /> : "–"}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+const plainClick = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+const addressOf = (name: string) => `/armory?${PARAM}=${encodeURIComponent(name)}`;
+const openInAddress = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(PARAM));
+
+/** /armory is the roster, /armory?character=Name one of its characters. Going between them, that character's card opens up into the sheet, or the sheet closes into the card. */
+export function Armory() {
+  const profiles = useProfiles();
+  const [open, setOpen] = useState(openInAddress);
+  /** The card that opens into the sheet, and the sheet closes into. */
+  const [card, setCard] = useState(open);
+  const at = profiles.findIndex((p) => p.name === open);
+
+  const go = (next: string | null) => {
+    stopOpening();
+    if (next) flushSync(() => setCard(next));
+    const left = leave();
+    flushSync(() => setOpen(next));
+    window.scrollTo({ top: 0 });
+    if (!next) document.querySelector(CARD)?.scrollIntoView({ block: "nearest" });
+    left?.(next !== null);
+  };
+  const goTo = (next: string | null) => (e: MouseEvent) => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    window.history.pushState(null, "", next ? addressOf(next) : "/armory");
+    go(next);
+  };
+  useEffect(() => {
+    // The browser's own back and forward. Leaving the Armory also ends up here.
+    const onPop = () => {
+      stopOpening();
+      if (window.location.pathname === "/armory") setOpen(openInAddress());
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  if (at < 0) {
+    return (
+      <section className="page armory">
+        <h1 className="sr-only">Armory</h1>
+        <ul className="arm-roster" style={{ "--rows": Math.ceil(profiles.length / 3) } as CSSProperties}>
+          {profiles.map((who) => (
+            <li key={who.name}>
+              <a className="card arm-pick" href={addressOf(who.name)} data-last={who.name === card || undefined} onClick={goTo(who.name)}>
+                <Portrait who={who} className="arm-pick__art" />
+                <span className="arm-hero__where">{who.className}</span>
+                <span className="arm-pick__info">
+                  <b>{who.name}</b>
+                  <Levels who={who} />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  return (
+    <CharacterView
+      profiles={profiles}
+      at={at}
+      onBack={goTo(null)}
+      onSwitch={(next) => {
+        stopOpening();
+        setOpen(next);
+        setCard(next);
+        window.history.replaceState(null, "", addressOf(next));
+      }}
+    />
+  );
+}
+
+function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Profile[]; at: number; onBack: (e: MouseEvent) => void; onSwitch: (name: string) => void }) {
+  const who = profiles[at];
+  const beside = (step: number) => profiles[(at + step + profiles.length) % profiles.length].name;
+  const sheet = useRef<HTMLDivElement>(null);
+  // Only switching plays the animation, not opening the page.
+  const switched = useRef(false);
+  useLayoutEffect(() => {
+    if (switched.current && sheet.current) riseIn(sheet.current);
+  }, [who.name]);
+  const show = (next: string) => {
+    switched.current = true;
+    onSwitch(next);
+  };
+  const c = who.saved ?? CHARACTERS[0];
+  const title = titleStyle(c.title);
+  const gridFx = [...c.gridFx].sort((a, b) => GRID_ORDER.indexOf(a[0]) - GRID_ORDER.indexOf(b[0]));
+
   return (
     <section className="page armory">
-      <p className="arm-note muted small">Design preview with a Part 1 character. Part 2 parts are examples: infusion, refining, the new gear slots and the Ark Passive points. Hover or tap anything for details.</p>
-
-      <div className="arm-top">
-        <div className="card arm-side">
+      <nav className="arm-nav" aria-label="Characters">
+        <a className="arm-back" href="/armory" title="Back to all characters" onClick={onBack}>
+          <ArrowIcon />
+          Back
+        </a>
+        {profiles.length > 1 && (
+          <>
+            <Arrow to="previous" name={beside(-1)} onClick={() => show(beside(-1))} />
+            <Arrow to="next" name={beside(1)} onClick={() => show(beside(1))} />
+          </>
+        )}
+      </nav>
+      {/* The key starts the sheet fresh, so the last character's pictures don't stay up while the new ones load. */}
+      <div key={who.name} ref={sheet} className="card arm-sheet">
+        <div className="arm-top">
+          {/* The portrait runs on behind the gear and fades out there. */}
+          <Portrait who={who} className="arm-art" />
           <div className="arm-hero">
-          <img className="arm-hero__img arm-hero__img--wide" src={c.image} alt={`${c.name}, ${c.className}`} width={612} height={708} />
-          <p className="arm-hero__where">
-            {c.className} · {c.server} ({c.region})
-          </p>
-          <div className="arm-hero__info">
-            <span className="arm-hero__title" data-grade={TITLE.grade}>
-              {TITLE.icon && <img src={TITLE.icon} alt="" height={20} />}
-              {c.title}
-            </span>
-            <h1>{c.name}</h1>
-            <dl className="arm-hero__nums">
-              <div>
-                <dt>Item level</dt>
-                <dd><Decimals value={c.ilvl} /></dd>
-              </div>
-              <div className="arm-cp">
-                <dt>Combat power</dt>
-                <dd>
-                  <CombatPowerIcon size={16} />
-                  <Decimals value={c.combatPower} />
-                </dd>
-              </div>
-            </dl>
+            <p className="arm-hero__where">{[who.className, who.where].filter(Boolean).join(" · ")}</p>
+            <div className="arm-hero__info">
+              {who.saved && (
+                <span className="arm-hero__title" data-grade={title.grade}>
+                  {title.icon && <img src={title.icon} alt="" height={20} />}
+                  {c.title}
+                </span>
+              )}
+              <h1 aria-live="polite">{who.name}</h1>
+              <Levels who={who} />
+              <ul className="arm-stats">
+                {c.stats.map((s) => (
+                  <li key={s.name}>
+                    <Tip className="arm-row" title={s.name} sub={num(s.value)} body={<p>{s.text}</p>}>
+                      <span className="muted">{s.name}</span>
+                      <span className="arm-num">{num(s.value)}</span>
+                    </Tip>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-        </div>
-        <section className="arm-box">
-          <h2>Stats</h2>
-          <ul className="arm-list arm-list--tight">
-            {c.stats.map((s) => (
-              <li key={s.name}>
-                <Tip className="arm-row" title={s.name} sub={num(s.value)} body={<p>{s.text}</p>}>
-                  <span className="muted">{s.name}</span>
-                  <span className="arm-num">{num(s.value)}</span>
-                </Tip>
-              </li>
-            ))}
-          </ul>
-        </section>
-        </div>
 
-        <section className="card arm-box arm-equip">
-          <h2>Gear</h2>
-          <ul className="arm-equip__grid">
-            {GEAR.map((g, i) => (
-              <GearRow key={i} g={g} />
-            ))}
-          </ul>
-        </section>
-      </div>
+          <section className="arm-equip">
+            <h2>Gear</h2>
+            {/* Part of what's in here is an example, so it's covered and can't be opened. */}
+            <ul className="arm-equip__grid" inert>
+              {gearOrder(c.gear).map((g, i) => (
+                <GearRow key={i} g={g} />
+              ))}
+            </ul>
+            <p className="arm-preview">Preview</p>
+          </section>
 
-      <div className="arm-two">
-        <section className="card arm-box">
-          <h2>Engravings</h2>
-          <ul className="arm-list arm-list--tight">
-            {c.engravings.map((e) => (
-              <li key={e.name}>
-                <Tip
-                  className="arm-row"
-                  icon={e.icon}
-                  title={e.name}
-                  sub={
-                    <>
-                      <span className="arm-relic">Relic Lv. {e.books}</span> · <span className="arm-slotlv">Slot Lv. {e.slot}</span>
-                    </>
-                  }
-                  body={<p>{e.text}</p>}
-                >
-                  <span className="arm-engr">
-                    <img src={img(e.icon)} alt="" width={30} height={30} />
-                    {e.name}
-                  </span>
-                  <span className="arm-list__end">
-                    <span className="arm-relic">Relic Lv. {e.books}</span>
-                    <span className="arm-slotlv" data-zero={!e.slot || undefined}>
-                      Slot Lv. {e.slot}
-                    </span>
-                  </span>
-                </Tip>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="card arm-box arm-ark">
-          {/* The style's own icon, enlarged and blurred, colours the card behind the style. */}
-          <img className="arm-ark__glow" src={img(c.style.icon)} alt="" aria-hidden="true" />
-          <h2>Ark Passive</h2>
-          <div className="arm-ark__body">
-            <div className="arm-ark__main">
-              <Tip className="arm-style" icon={c.style.icon} title={c.style.name} sub={`Combat Style · Combat Level ${NODE_LEVELS[0]}`} body={STYLE_NODES[0].text && <p>{STYLE_NODES[0].text}</p>}>
-                <img src={img(c.style.icon)} alt="" width={76} height={76} />
+          <div className="arm-build">
+            <section>
+              <h2>Ark Passive</h2>
+              <Tip className="arm-style" icon={c.style.icon} title={c.style.name} sub={`Combat Style · Combat Level ${NODE_LEVELS[0]}`} body={c.style.nodes[0].text && <p>{c.style.nodes[0].text}</p>}>
+                <img src={styleImg(c.style.icon)} alt="" width={76} height={76} />
                 <span>
                   <span className="muted small">Combat Style</span>
                   <b>{c.style.name}</b>
                 </span>
               </Tip>
               <ul className="arm-nodes">
-                {STYLE_NODES.slice(1).map((n, i) => {
+                {c.style.nodes.slice(1).map((n, i) => {
                   const level = NODE_LEVELS[i + 1];
                   return (
                     <li key={n.name} data-off={n.off || undefined}>
                       <Tip className="arm-node" icon={n.icon} title={n.name} sub={n.off ? `Not selected · Combat Level ${level}` : `Combat Level ${level}`} body={n.text && <p>{n.text}</p>}>
-                        <img src={img(n.icon)} alt={n.off ? `${n.name}, not selected` : n.name} width={42} height={42} />
+                        <img src={styleImg(n.icon)} alt={n.off ? `${n.name}, not selected` : n.name} width={42} height={42} />
                         <span>Lv. {level}</span>
                       </Tip>
                     </li>
                   );
                 })}
               </ul>
-            </div>
-            <ul className="arm-points">
+              <ul className="arm-points">
               {c.style.points.map((p) => (
                 <li key={p.name}>
                   <Tip className="arm-point" icon={p.icon} title={p.name} sub={`${p.points} ${p.points === 1 ? "point" : "points"}`} body={<><b className="arm-tip__amount">{p.name} {p.amount}</b><p>{p.text}</p></>}>
@@ -394,15 +643,39 @@ export default function Armory() {
                 </li>
               ))}
             </ul>
+            </section>
+            <section>
+              <h2>Engravings</h2>
+              <ul className="arm-engrs">
+                {c.engravings.map((e) => {
+                  const levels = (
+                    <>
+                      {e.legendary ? <span className="arm-legendary">Legendary</span> : <span className="arm-relic">Relic Lv. {e.books}</span>}
+                      {e.slot > 0 && <span className="arm-slotlv">Slot Lv. {e.slot}</span>}
+                    </>
+                  );
+                  return (
+                    <li key={e.name}>
+                      <Tip className="arm-row arm-engr" icon={e.icon} title={e.name} sub={<span className="arm-engr__levels">{levels}</span>} body={<p>{e.text}</p>}>
+                        <img src={img(e.icon)} alt="" width={30} height={30} />
+                        <span>
+                          <b>{e.name}</b>
+                          <span className="arm-engr__levels">{levels}</span>
+                        </span>
+                      </Tip>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           </div>
-        </section>
-      </div>
+        </div>
 
-      <section className="card arm-box">
+      <section className="arm-box">
         <header className="arm-box__head">
           <h2>Ark Grid</h2>
           <ul className="arm-totals">
-            {GRID_FX.map(([name, level, value]) => (
+            {gridFx.map(([name, level, value]) => (
               <li key={name}>
                 <Tip title={String(name)} sub={`Level ${level}, from all Astrogems`} body={<p>{GRID_TEXT[name] ?? name} {value}</p>}>
                   {name} <i>{level}</i>
@@ -412,7 +685,7 @@ export default function Armory() {
           </ul>
         </header>
         <ul className="arm-cores">
-          {CORES.map((core) => (
+          {c.cores.map((core) => (
             <li key={core.type + core.planet}>
               <Tip
                 className="arm-core"
@@ -470,10 +743,13 @@ export default function Armory() {
         </ul>
       </section>
 
-      <section className="card arm-box">
-        <h2>Skills and gems</h2>
+      <section className="arm-box">
+        <header className="arm-box__head">
+          <h2>Skills and gems</h2>
+          <SkillCode code={c.skillCode} />
+        </header>
         <ul className="arm-skills">
-          {SKILLS.map((s) => (
+          {c.skills.map((s) => (
             <li key={s.name}>
               <span className="arm-icon">
                 <img src={img(s.icon)} alt="" width={44} height={44} />
@@ -495,8 +771,14 @@ export default function Armory() {
             </li>
           ))}
         </ul>
-        <SkillCode code={c.skillCode} />
       </section>
+      </div>
+
+      <p className="arm-note muted small">
+        {who.saved
+          ? "Design preview with a saved copy from January 1. Refining, Magick Infusion, the belt, the new accessories, Ark Passive points and the skill code are examples. Hover or tap anything for details."
+          : "Design preview. There is no saved copy of this character, so everything below the name is an example."}
+      </p>
     </section>
   );
 }

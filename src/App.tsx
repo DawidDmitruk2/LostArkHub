@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Account } from "./components/Account";
 import { Starfield } from "./components/Starfield";
 import { TabMenu } from "./components/TabMenu";
@@ -8,13 +8,11 @@ import { useNewsDots, type NewsDots } from "./lib/newsAlerts";
 import { linkHandler, usePath } from "./lib/router";
 import { NEWS_PATHS } from "./lib/newsTabs";
 import { Home } from "./pages/Home";
-import { Builds, Codex, Friends, Groups, Guides, InfusionSim, News, Notepad, Part1Guides, Part1Raids, Planner, Privacy, Raids, RefiningSim, Shared, Terms, Transfer, preloadPages } from "./pages/lazy";
-
-/** Character profile design with sample data, at /armory. Local dev server only: production builds leave it out. */
-const Armory = import.meta.env.DEV ? lazy(() => import("./pages/Armory")) : null;
+import { Armory, Builds, Codex, Friends, Groups, Guides, InfusionSim, News, Notepad, Part1Guides, Part1Raids, Planner, Privacy, Raids, RefiningSim, Shared, Terms, Transfer, preloadPages } from "./pages/lazy";
 
 const TABS = [
   { path: "/", label: "Home" },
+  { path: "/armory", label: "Armory" },
   { path: "/planner", label: "Planner" },
   { path: "/raids", label: "Raids" },
   { path: "/guides", label: "Guides" },
@@ -74,6 +72,7 @@ function Part1Page({ path }: { path: string }) {
 
 function Page({ path, dots }: { path: string; dots: NewsDots }) {
   if (path === "/") return <Home />;
+  if (path === "/armory") return <Armory />;
   if (path === "/planner") return <Planner />;
   if (path === "/raids" || path.startsWith("/raids/")) return <Raids />;
   if (path === "/builds") return <Builds />;
@@ -90,7 +89,6 @@ function Page({ path, dots }: { path: string; dots: NewsDots }) {
   if (path === "/extras" || path === "/extras/groups") return <Groups />;
   if (path === "/extras/notepad") return <Notepad />;
   if (path === "/extras/transfer") return <Transfer />;
-  if (Armory && path === "/armory") return <Armory />;
   if (path === "/privacy") return <Privacy />;
   if (path === "/terms") return <Terms />;
   if (path === "/auth/callback")

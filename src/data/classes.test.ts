@@ -7,6 +7,7 @@ describe("classIcon", () => {
     for (const c of CLASSES) {
       const icon = classIcon(c.name)!;
       expect(existsSync(`public${icon}`), c.name).toBe(true);
+      expect(existsSync(`public${icon.replace("/classes/", "/classes/large/")}`), `${c.name}, large`).toBe(true);
     }
     expect(classIcon("guardian knight")).toBe("/classes/guardian-knight.webp");
   });

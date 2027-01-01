@@ -20,6 +20,7 @@ Reset countdowns, a weekly raid planner that follows you across devices, and eve
 | | Feature | What it does |
 |:-:|---|---|
 | ⏳ | **Home** | Live countdowns to the daily and weekly reset (NA & EU) and to Part 2, server status, plus a quick look at your roster. |
+| 🛡️ | **Armory** | Preview: your planner characters as cards, each with a profile page. |
 | ✅ | **Planner** | Weekly checklist per character, gate by gate. Syncs clears from public lostark.bible logs, tracks gold per raid, character and roster, and lets you pick your 3 gold raids. Raids and activities stay put at reset; only the ticks clear. |
 | ⚔️ | **Raids** | Part 2 entry requirements, gold and drops for Belgardin, Serca and Horizon Cathedral, Solo or Party, with special gear chances and links to Maxroll and Memorizer guides. |
 | 👥 | **Raid groups** | Plan 4- and 8-player groups from your roster and friends, and share them by link. |

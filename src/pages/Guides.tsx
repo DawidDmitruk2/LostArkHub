@@ -251,14 +251,16 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
       ) : (
         <>
           <h1 className="sr-only">Guides</h1>
-          {canEdit && (
-            <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-              {editing ? "Done" : "Edit guides"}
-            </button>
-          )}
+          <div className="page__row">
+            {tabs}
+            {canEdit && (
+              <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+                {editing ? "Done" : "Edit guides"}
+              </button>
+            )}
+          </div>
         </>
       )}
-      {tabs}
 
       {!loaded ? (
         <p className="empty" aria-busy="true">

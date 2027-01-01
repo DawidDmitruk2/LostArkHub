@@ -260,14 +260,16 @@ export function Builds({ part1 = false }: { part1?: boolean }) {
       ) : (
         <>
           <h1 className="sr-only">Guides</h1>
-          {canEdit && (
-            <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-              {editing ? "Done" : "Edit classes"}
-            </button>
-          )}
+          <div className="page__row">
+            <GuideTabs path="/builds" />
+            {canEdit && (
+              <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+                {editing ? "Done" : "Edit classes"}
+              </button>
+            )}
+          </div>
         </>
       )}
-      {!part1 && <GuideTabs path="/builds" />}
 
       <div className="toolbar">
         <input

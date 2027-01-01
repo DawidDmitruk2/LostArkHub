@@ -22,6 +22,7 @@ function retry<T>(chunk: Promise<T>): Promise<T> {
 // Every page but Home loads on demand, so the first visit only downloads what it shows. The background
 // prefetch uses these directly: a failed prefetch must not reload the page.
 const loaders = {
+  Armory: () => import("./Armory"),
   Builds: () => import("./Builds"),
   Codex: () => import("./Codex"),
   Friends: () => import("./Friends"),
@@ -39,6 +40,7 @@ const loaders = {
   Transfer: () => import("./Transfer"),
 };
 
+export const Armory = lazy(() => retry(loaders.Armory()).then((m) => ({ default: m.Armory })));
 export const Builds = lazy(() => retry(loaders.Builds()).then((m) => ({ default: m.Builds })));
 export const Codex = lazy(() => retry(loaders.Codex()).then((m) => ({ default: m.Codex })));
 export const Friends = lazy(() => retry(loaders.Friends()).then((m) => ({ default: m.Friends })));

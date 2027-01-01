@@ -112,13 +112,15 @@ export function Codex() {
   return (
     <section className="page">
       <h1 className="sr-only">Item codex</h1>
-      {canEdit && (
-        <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-          {editing ? "Done" : "Edit codex"}
-        </button>
-      )}
       <div className="toolbar">
-        <input className="search" type="search" placeholder="Search an item, use or source…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="page__row">
+          <input className="search" type="search" placeholder="Search an item, use or source…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)} />
+          {canEdit && (
+            <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+              {editing ? "Done" : "Edit codex"}
+            </button>
+          )}
+        </div>
         <div className="chips chips--plain" role="group" aria-label="Filter by category">
           {(["All", ...CODEX_CATEGORIES] as const).map((c) => (
             <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>

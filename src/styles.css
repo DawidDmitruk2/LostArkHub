@@ -1562,8 +1562,12 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 /* ---------- Guides: owner editing ---------- */
 .guides__head { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .guides__head > .btn { flex: none; }
-/* Pages without a visible title: the edit button gets its own row. */
-.page__edit { align-self: flex-end; }
+/* Pages without a visible title: the edit button sits at the right end of the tabs or the search. */
+.page__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page__row > .search { flex: 1; min-width: 0; }
+.page__row > .subtabs { margin-top: 0; }
+.page__row:has(> .subtabs) { margin-top: -8px; }
+.page__edit { flex: none; margin-left: auto; }
 /* Phones: the edit button sits beside the title, so the text below keeps the full width. */
 @media (max-width: 560px) { .guides__head > .btn { position: absolute; top: 0; right: 0; } }
 .guidetile { position: relative; display: flex; }
