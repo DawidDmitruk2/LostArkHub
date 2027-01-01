@@ -1,5 +1,11 @@
+import { PART2_RAIDS, type Part2Difficulty } from "./part2Raids.ts";
+import { TRANSITION_MAINTENANCE } from "./transferChecklist.ts";
+
 /**
- * Raids the planner can track, from Mordum up, in release order (oldest first).
+ * Raids the planner can track. Part 1 numbers apply until the transition maintenance starts, then the Part 2 ones at
+ * the bottom take over by themselves (see `part2Live`).
+ *
+ * Part 1: raids from Mordum up, in release order (oldest first).
  * Item levels are the entry requirements per difficulty; check them after balance patches.
  *
  * Gold per gate and the bound share come from lostmokokos.com (community Tylobic sheet, Sept 2026 patch).
@@ -23,6 +29,8 @@ export interface RaidMode {
    * difficulty indexes don't shift, and never picked automatically.
    */
   solo?: true;
+  /** No longer offered; only keeps the place of a stored difficulty index. */
+  retired?: true;
 }
 
 export interface PlannerRaid {
@@ -38,7 +46,7 @@ export interface PlannerRaid {
   extreme?: boolean;
 }
 
-export const PLANNER_RAIDS: PlannerRaid[] = [
+export const PART1_PLANNER_RAIDS: PlannerRaid[] = [
   {
     id: "mordum",
     name: "Mordum",
@@ -77,7 +85,7 @@ export const PLANNER_RAIDS: PlannerRaid[] = [
   },
   {
     id: "cathedral",
-    name: "Horizon Cathedral",
+    name: "Cathedral",
     gates: 2,
     players: 4,
     release: 4,
@@ -133,11 +141,50 @@ export const PLANNER_RAIDS: PlannerRaid[] = [
   },
 ];
 
-/** A raid's difficulties in display order: Solo/Matching first, then Normal upward. Keeps each mode's index. */
-export const modesInOrder = (raid: PlannerRaid) =>
-  raid.modes.map((mode, index) => ({ mode, index })).sort((a, b) => Number(!!b.mode.solo) - Number(!!a.mode.solo));
+/**
+ * Part 2 difficulties in stored order. Indexes keep the meaning they had in Part 1 (Serca 2 is Nightmare in both), so
+ * Master comes last where Nightmare already existed, and Matching (3) became Normal, which is with Companions.
+ */
+const PART2_ORDER: Record<string, Part2Difficulty[]> = {
+  cathedral: ["Normal", "Hard", "Master"],
+  serca: ["Normal", "Hard", "Nightmare", "Normal", "Master"],
+  belgardin: ["Normal", "Hard", "Nightmare", "Normal", "Master"],
+};
 
-export const raidById = (id: string) => PLANNER_RAIDS.find((r) => r.id === id);
+/** Part 2 raids, with the item levels and Party gold of `PART2_RAIDS`. With Companions all of the gold is bound. */
+export const PART2_PLANNER_RAIDS: PlannerRaid[] = PART1_PLANNER_RAIDS.flatMap((old) => {
+  const raid = PART2_RAIDS.find((r) => r.slug === old.id);
+  if (!raid) return [];
+  const modes = PART2_ORDER[raid.slug].map((name, i, all): RaidMode => {
+    const t = raid.tiers.find((tier) => tier.name === name)!;
+    return { label: name, ilvl: t.ilvl, gold: t.gold, bound: t.partyBound / (t.gold[0] + t.gold[1]), ...(all.indexOf(name) < i ? { retired: true } : {}) };
+  });
+  return [{ ...old, modes }];
+});
+
+/** Only on the dev server: adding ?part2 to a page's address shows it as it will be in Part 2. */
+export const part2Preview = (): boolean => !!import.meta.env?.DEV && typeof location !== "undefined" && new URLSearchParams(location.search).has("part2");
+
+/** Whether the Part 2 numbers apply: from the start of the transition maintenance (January 17 PT). */
+export const part2Live = (): boolean => Date.now() >= TRANSITION_MAINTENANCE || part2Preview();
+
+/** The raids that can be picked now. */
+export const plannerRaids = (): PlannerRaid[] => (part2Live() ? PART2_PLANNER_RAIDS : PART1_PLANNER_RAIDS);
+
+/** How many (non-Extreme) raids a character can earn gold from each week. */
+export const goldRaidLimit = () => (part2Live() ? 2 : 3);
+
+/** A raid's difficulties in display order: Solo/Matching first, then by item level. Keeps each mode's index. */
+export const modesInOrder = (raid: PlannerRaid) =>
+  raid.modes
+    .map((mode, index) => ({ mode, index }))
+    .filter(({ mode }) => !mode.retired)
+    .sort((a, b) => Number(!!b.mode.solo) - Number(!!a.mode.solo) || a.mode.ilvl - b.mode.ilvl);
+
+export const part1RaidById = (id: string) => PART1_PLANNER_RAIDS.find((r) => r.id === id);
+
+/** A raid by id. Raids that Part 2 drops are still found, so old raid groups keep their name. */
+export const raidById = (id: string) => plannerRaids().find((r) => r.id === id) ?? part1RaidById(id);
 
 /** Gold for a set of gates of one difficulty, split into bound and tradable gold. */
 export function modeGold(mode: RaidMode, gates?: number[]): { bound: number; unbound: number } {

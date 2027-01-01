@@ -188,3 +188,4 @@
   .arm-gear:has(.arm-infusion) { flex-wrap: wrap; }
   .arm-infusion { margin-left: 50px; }
 }
+.arm-decimals { font-size: 0.65em; opacity: 0.85; }

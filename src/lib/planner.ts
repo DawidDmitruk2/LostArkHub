@@ -1,4 +1,4 @@
-import { PLANNER_RAIDS, modeGold, raidById } from "../data/plannerRaids.ts";
+import { goldRaidLimit, modeGold, part2Live, plannerRaids, raidById } from "../data/plannerRaids.ts";
 
 /** lostark.bible region (same values as ROSTER_REGIONS in roster.ts). */
 export type Region = "NA" | "CE";
@@ -17,18 +17,15 @@ export interface Activity {
 export interface RaidSlot {
   raidId: string;
   mode: number;
-  /** false when the character doesn't take gold from this raid (only 3 raids a week pay gold). */
+  /** false when the character doesn't take gold from this raid (only 3 raids a week pay gold, 2 in Part 2). */
   gold?: false;
 }
-
-/** How many (non-Extreme) raids a character can earn gold from each week. */
-export const GOLD_RAIDS = 3;
 
 /** Combat power as shown on lostark.bible: red for DPS, green for supports. */
 export interface CombatPower {
   score: number;
   support?: boolean;
-  /** lostark.bible estimated it (shown with "≈"). */
+  /** lostark.bible estimated it (said in the tooltip). */
   estimate?: boolean;
 }
 
@@ -37,7 +34,7 @@ export type Role = "dps" | "support";
 export interface Character {
   id: string;
   name: string;
-  /** Support or DPS, for classes that can play both (Paladin, Valkyrie, Bard, Artist). */
+  /** Support or DPS as last seen by the character lookup, for classes that can play both (Paladin, Valkyrie, Bard, Artist). */
   role?: Role;
   /** Best combat power per role, read from lostark.bible for support-capable classes. */
   cpByRole?: { dps?: number; support?: number };
@@ -48,8 +45,6 @@ export interface Character {
   ilvl?: number;
   combatPower?: CombatPower;
   raids: RaidSlot[];
-  /** The raids are in an order of their own (moved by hand, or a raid was added later). Without it they load in release order. */
-  customOrder?: true;
   extras: Activity[];
 }
 
@@ -65,6 +60,8 @@ export interface PlannerState {
    * characters saved before each character had its own.
    */
   region?: Region;
+  /** The raids are Part 2 ones (see `toPart2`). */
+  part2?: true;
 }
 
 /** The lostark.bible region a character's logs and page are read from. */
@@ -89,17 +86,17 @@ export function bestMode(raidId: string, ilvl: number): number {
   let best = -1;
   // Solo / Matching modes pay like Normal but are never picked automatically.
   raid.modes.forEach((m, i) => {
-    if (!m.solo && m.ilvl <= ilvl && (best < 0 || m.ilvl >= raid.modes[best].ilvl)) best = i;
+    if (!m.solo && !m.retired && m.ilvl <= ilvl && (best < 0 || m.ilvl >= raid.modes[best].ilvl)) best = i;
   });
   return best;
 }
 
-/** The three newest (non-Extreme) raids the item level can enter, at their highest difficulty, oldest first. */
+/** The newest (non-Extreme) raids the item level can enter, as many as pay gold (3, or 2 in Part 2), at their highest difficulty, oldest first. */
 export function pickRaids(ilvl: number | undefined): RaidSlot[] {
   if (!ilvl) return [];
-  return PLANNER_RAIDS.filter((r) => !r.extreme && bestMode(r.id, ilvl) >= 0)
+  return plannerRaids().filter((r) => !r.extreme && bestMode(r.id, ilvl) >= 0)
     .sort((a, b) => b.release - a.release)
-    .slice(0, 3)
+    .slice(0, goldRaidLimit())
     .sort((a, b) => a.release - b.release)
     .map((r) => ({ raidId: r.id, mode: bestMode(r.id, ilvl) }));
 }
@@ -117,7 +114,7 @@ const FLEX = new Set(["Paladin", "Valkyrie", "Bard", "Artist"]);
 /** True for classes that can be played as support or DPS. */
 export const canSwitchRole = (className?: string) => !!className && FLEX.has(className);
 
-/** The role a character plays: what you picked, else what lostark.bible last saw, else support for support classes. */
+/** The role a character plays: what the lookup last saw, else the kind of its combat power, else support for support classes. */
 export function roleOf(c: Pick<Character, "className" | "role" | "combatPower">): Role {
   if (!canSwitchRole(c.className)) return "dps";
   return c.role ?? (c.combatPower ? (c.combatPower.support ? "support" : "dps") : "support");
@@ -127,16 +124,12 @@ export function roleOf(c: Pick<Character, "className" | "role" | "combatPower">)
 export function combatPowerFor(c: Pick<Character, "className" | "role" | "combatPower" | "cpByRole">): CombatPower | null {
   const role = roleOf(c);
   const byRole = c.cpByRole?.[role];
-  // lostark.bible only estimates support combat power, so supports always show "≈". Role-switching classes
+  // lostark.bible only estimates support combat power, so supports always count as estimated. Role-switching classes
   // (Valkyrie and co.) take their score from cpByRole but keep the roster's "estimated" flag.
   const estimate = role === "support" || !!c.combatPower?.estimate;
   if (byRole) return { score: byRole, ...(role === "support" ? { support: true } : {}), ...(estimate ? { estimate: true } : {}) };
   if (c.combatPower && !!c.combatPower.support === (role === "support")) return role === "support" ? { ...c.combatPower, estimate: true } : c.combatPower;
   return null;
-}
-
-export function setRole(state: PlannerState, charId: string, role: Role): PlannerState {
-  return mapChar(state, charId, (c) => ({ ...c, role }));
 }
 
 export function newCharacter(id: string, name: string, info: CharacterInfo = {}): Character {
@@ -161,11 +154,11 @@ export const goldRaidCount = (char: Character) => char.raids.filter((r) => r.gol
 /** A new slot earns gold unless the character already has its 3 gold raids. */
 function withGoldDefault(char: Character, slot: RaidSlot): RaidSlot {
   const { gold: _, ...plain } = slot;
-  return raidById(slot.raidId)?.extreme || goldRaidCount(char) < GOLD_RAIDS ? plain : { ...plain, gold: false };
+  return raidById(slot.raidId)?.extreme || goldRaidCount(char) < goldRaidLimit() ? plain : { ...plain, gold: false };
 }
 
 export function defaultState(periods: PlannerState["periods"]): PlannerState {
-  return { version: 2, characters: [], done: {}, periods };
+  return { version: 2, characters: [], done: {}, periods, ...(part2Live() ? { part2: true as const } : {}) };
 }
 
 function itemReset(char: Character | undefined, itemId: string): ResetKind | null {
@@ -227,26 +220,13 @@ const releaseOf = (r: RaidSlot) => raidById(r.raidId)?.release ?? 0;
 const inOrder = (raids: RaidSlot[]): RaidSlot[] =>
   raids.every((r, i) => i === 0 || releaseOf(raids[i - 1]) <= releaseOf(r)) ? raids : [...raids].sort((a, b) => releaseOf(a) - releaseOf(b));
 
-/** The character with this raid list, noting whether it is in an order of its own. */
-function withRaids(c: Character, raids: RaidSlot[]): Character {
-  const { customOrder: _, ...rest } = c;
-  return { ...rest, raids, ...(inOrder(raids) === raids ? {} : { customOrder: true as const }) };
-}
-
-/** Raids that were on the list `before` keep their order; the ones added since go below them, oldest first. */
-function addedLast(c: Character, before: RaidSlot[]): Character {
-  const had = new Set(before.map((r) => r.raidId));
-  const added = c.raids.filter((r) => !had.has(r.raidId));
-  return added.length ? withRaids(c, [...c.raids.filter((r) => had.has(r.raidId)), ...inOrder(added)]) : c;
-}
-
 /** Edits to a character's raid list: raid id -> the difficulty to run it at, or null to take it off the list. */
 export type RaidEdits = Record<string, number | null>;
 
 /**
  * Change several raids of a character at once. A raid that stays keeps its ticks and gold setting, even at another
  * difficulty. Raids are removed before others are added, so a swapped-in raid can take over the freed gold spot;
- * when there are more new raids than spots, the newest ones get them. New raids go to the bottom of the list, oldest first.
+ * when there are more new raids than spots, the newest ones get them.
  */
 export function editRaids(state: PlannerState, charId: string, edits: RaidEdits): PlannerState {
   let next = state;
@@ -255,42 +235,14 @@ export function editRaids(state: PlannerState, charId: string, edits: RaidEdits)
   const slots = Object.entries(edits).flatMap(([raidId, mode]) => (mode === null ? [] : [{ raidId, mode }]));
   // addRaid skips raids already on the list.
   for (const slot of slots.sort((a, b) => releaseOf(b) - releaseOf(a))) next = addRaid(next, charId, slot);
-  const before = state.characters.find((c) => c.id === charId)?.raids ?? [];
-  return mapChar(next, charId, (c) => addedLast(c, before));
-}
-
-/** Add a raid at the bottom of a character's list. */
-export function addRaid(state: PlannerState, charId: string, slot: RaidSlot): PlannerState {
-  if (!raidById(slot.raidId)) return state;
-  return mapChar(state, charId, (c) => {
-    if (c.raids.some((r) => r.raidId === slot.raidId)) return c;
-    return withRaids(c, [...c.raids, withGoldDefault(c, slot)]);
-  });
-}
-
-/** The list with the item at `from` moved to the place of the one at `to`, or the same list when nothing moves. */
-function moved<T>(list: T[], from: number, to: number): T[] {
-  if (from < 0 || to < 0 || from === to) return list;
-  const next = [...list];
-  next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }
 
-/** Move a raid to the place of another one on the character's list. */
-export function moveRaid(state: PlannerState, charId: string, raidId: string, toRaidId: string): PlannerState {
+export function addRaid(state: PlannerState, charId: string, slot: RaidSlot): PlannerState {
+  if (!plannerRaids().some((r) => r.id === slot.raidId)) return state;
   return mapChar(state, charId, (c) => {
-    const at = (id: string) => c.raids.findIndex((r) => r.raidId === id);
-    const raids = moved(c.raids, at(raidId), at(toRaidId));
-    return raids === c.raids ? c : withRaids(c, raids);
-  });
-}
-
-/** Move a custom activity to the place of another one on the character's list. */
-export function moveActivity(state: PlannerState, charId: string, actId: string, toActId: string): PlannerState {
-  return mapChar(state, charId, (c) => {
-    const at = (id: string) => c.extras.findIndex((a) => a.id === id);
-    const extras = moved(c.extras, at(actId), at(toActId));
-    return extras === c.extras ? c : { ...c, extras };
+    if (c.raids.some((r) => r.raidId === slot.raidId)) return c;
+    return { ...c, raids: inOrder([...c.raids, withGoldDefault(c, slot)]) };
   });
 }
 
@@ -299,7 +251,7 @@ export function setRaidGold(state: PlannerState, charId: string, raidId: string,
   return mapChar(state, charId, (c) => {
     const slot = c.raids.find((r) => r.raidId === raidId);
     if (!slot || (slot.gold !== false) === on) return c;
-    if (on && !raidById(raidId)?.extreme && goldRaidCount(c) >= GOLD_RAIDS) return c;
+    if (on && !raidById(raidId)?.extreme && goldRaidCount(c) >= goldRaidLimit()) return c;
     return {
       ...c,
       raids: c.raids.map((r) => {
@@ -365,6 +317,18 @@ export function removeActivity(state: PlannerState, charId: string, actId: strin
   return { ...next, done: dropDone(next.done, (cid, iid) => cid === charId && iid === actId) };
 }
 
+/** Move a custom activity to the place of another one on the character's list. */
+export function moveActivity(state: PlannerState, charId: string, actId: string, toActId: string): PlannerState {
+  return mapChar(state, charId, (c) => {
+    const from = c.extras.findIndex((a) => a.id === actId);
+    const to = c.extras.findIndex((a) => a.id === toActId);
+    if (from < 0 || to < 0 || from === to) return c;
+    const extras = [...c.extras];
+    extras.splice(to, 0, ...extras.splice(from, 1));
+    return { ...c, extras };
+  });
+}
+
 export function addCharacter(state: PlannerState, char: Character): PlannerState {
   return { ...state, characters: [...state.characters, char] };
 }
@@ -389,8 +353,7 @@ export function importCharacters(
         ...(m.className ? { className: m.className } : {}),
         ...(m.combatPower ? { combatPower: m.combatPower } : {}),
         ...(m.cpByRole ? { cpByRole: m.cpByRole } : {}),
-        // Keep a role you picked by hand; otherwise take the one lostark.bible saw last.
-        ...(!characters[i].role && m.role && canSwitchRole(m.className || characters[i].className) ? { role: m.role } : {}),
+        ...(m.role && canSwitchRole(m.className || characters[i].className) ? { role: m.role } : {}),
         ilvl: Math.floor(m.ilvl),
       };
     else characters = [...characters, newCharacter(makeId(), m.name, { ...m, ...(region ? { region } : {}) })];
@@ -399,13 +362,13 @@ export function importCharacters(
 }
 
 /**
- * Refresh class, item level and combat power of characters already in the planner on `region` from a fresh
+ * Refresh class, item level, combat power and role of characters already in the planner on `region` from a fresh
  * lostark.bible roster (matched by name, any case). Never adds characters, never touches raids or progress.
  * Returns the same state object when nothing changed.
  */
 export function refreshCharacters(
   state: PlannerState,
-  members: { name: string; className: string; ilvl: number; combatPower?: CombatPower; cpByRole?: { dps?: number; support?: number } }[],
+  members: { name: string; className: string; ilvl: number; combatPower?: CombatPower; cpByRole?: { dps?: number; support?: number }; role?: Role }[],
   region: Region,
 ): PlannerState {
   const byName = new Map(members.map((m) => [m.name.toLowerCase(), m]));
@@ -419,6 +382,7 @@ export function refreshCharacters(
       ...(m.ilvl > 0 ? { ilvl: Math.floor(m.ilvl) } : {}),
       ...(m.combatPower ? { combatPower: m.combatPower } : {}),
       ...(m.cpByRole ? { cpByRole: m.cpByRole } : {}),
+      ...(m.role && canSwitchRole(m.className || c.className) ? { role: m.role } : {}),
     };
     if (JSON.stringify(next) === JSON.stringify(c)) return c;
     changed = true;
@@ -455,14 +419,14 @@ export function applyClears(
     if (!byRaid) return char;
     let c = char;
     for (const raidId of Object.keys(byRaid)) {
-      const raid = raidById(raidId);
+      const raid = plannerRaids().find((r) => r.id === raidId);
       if (!raid || c.raids.some((r) => r.raidId === raidId) || !byRaid[raidId]?.length) continue;
       const fromLog = modeIndex(raidId, modes[char.id]?.[raidId]);
       const mode = fromLog >= 0 ? fromLog : c.ilvl ? Math.max(0, bestMode(raidId, c.ilvl)) : 0;
       c = addRaid({ ...state, characters: [c] }, c.id, { raidId, mode }).characters[0];
       raidsAdded++;
     }
-    return addedLast(c, char.raids);
+    return c;
   });
   // A raid already on the list but logged at another difficulty switches to the logged one (progress is kept).
   let modesFixed = 0;
@@ -555,16 +519,42 @@ function migrateV1(v: PlannerV1): PlannerState {
   return { version: 2, characters, done: v.done ?? {}, periods: v.periods };
 }
 
-/** Validate data loaded from storage, upgrading older versions and putting raids in release order unless they have an order of their own. Returns null when unusable. */
+/**
+ * Move a Part 1 planner to Part 2. Difficulties have new item levels and there are fewer raids, so characters with an
+ * item level get their raids picked again. The others keep the raids that still exist. Custom activities stay.
+ */
+function toPart2(s: PlannerState): PlannerState {
+  const still = new Set(plannerRaids().map((r) => r.id));
+  const characters = s.characters.map((c): Character => {
+    if (c.ilvl) return { ...c, raids: pickRaids(c.ilvl) };
+    const kept = c.raids.filter((r) => still.has(r.raidId));
+    return {
+      ...c,
+      raids: kept.map(({ raidId, mode }, i) => ({
+        raidId,
+        mode: raidById(raidId)?.modes[mode]?.retired ? 0 : mode,
+        // The newest ones pay gold.
+        ...(i < kept.length - goldRaidLimit() ? { gold: false as const } : {}),
+      })),
+    };
+  });
+  return { ...s, characters, part2: true };
+}
+
+/** Validate data loaded from storage, upgrading older versions and putting raids in release order. Part 1 data moves to Part 2 once that is live. Returns null when unusable. */
 export function loadPlanner(v: unknown): PlannerState | null {
+  const s = readPlanner(v);
+  return s && part2Live() && !s.part2 ? toPart2(s) : s;
+}
+
+function readPlanner(v: unknown): PlannerState | null {
   const s = v as PlannerState | PlannerV1 | null;
   if (!s || typeof s !== "object" || !Array.isArray(s.characters) || typeof s.done !== "object") return null;
   if (typeof s.periods?.daily !== "number" || typeof s.periods?.weekly !== "number") return null;
   if (s.version === 1) return Array.isArray(s.activities) ? migrateV1(s) : null;
   if (s.version !== 2) return null;
   if (!s.characters.every((c) => Array.isArray(c.raids) && Array.isArray(c.extras))) return null;
-  // Swapping a raid used to leave it in the old one's place, so saved lists can be out of order.
-  const raidsOf = (c: Character) => (c.customOrder ? c.raids : inOrder(c.raids));
-  if (s.characters.every((c) => raidsOf(c) === c.raids)) return s;
-  return { ...s, characters: s.characters.map((c) => ({ ...c, raids: raidsOf(c) })) };
+  // Raids could be out of order for a while (swapped in place, or arranged by hand), so saved lists can be too.
+  if (s.characters.every((c) => inOrder(c.raids) === c.raids)) return s;
+  return { ...s, characters: s.characters.map((c) => ({ ...c, raids: inOrder(c.raids) })) };
 }

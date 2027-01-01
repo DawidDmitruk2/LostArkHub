@@ -4,7 +4,7 @@ import { Modal } from "../components/Modal";
 import { RosterShare } from "../components/RosterShare";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
 import { CLASSES, classIcon } from "../data/classes";
-import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
+import { goldRaidLimit, modesInOrder, part2Preview, plannerRaids, raidById } from "../data/plannerRaids";
 import { RESET_SCHEDULE } from "../data/resets";
 import {
   activityGates,
@@ -13,19 +13,15 @@ import {
   addRaid,
   applyClears,
   bestMode,
-  canSwitchRole,
-  characterGold,
   combatPowerFor,
   defaultState,
   editRaids,
   goldRaidCount,
-  GOLD_RAIDS,
   importCharacters,
   regionOf,
   setDefaultRegion,
   loadPlanner,
   moveActivity,
-  moveRaid,
   newCharacter,
   progressKey,
   removeActivity,
@@ -33,9 +29,7 @@ import {
   removeRaid,
   renameCharacter,
   rollover,
-  roleOf,
   rosterGold,
-  setRole,
   setRaidGold,
   slotGold,
   toggleAll,
@@ -47,10 +41,9 @@ import {
   type RaidSlot,
   type ResetKind,
 } from "../lib/planner";
-import { CoinIcon, CombatPowerValue, GoldRatio, fmtG, goldTotal } from "../components/Gold";
-import { RoleToggle } from "../components/RoleToggle";
+import { CoinIcon, CombatPowerValue, GoldBar, GoldRatio, goldTotal } from "../components/Gold";
 import { LOG_SYNC_KEY, fetchCharacterLogs, rosterClears } from "../lib/logs";
-import { formatDuration, lastDailyReset, lastWeeklyReset, nextWeeklyReset } from "../lib/resets";
+import { lastDailyReset, lastWeeklyReset } from "../lib/resets";
 import { ROSTER_REGIONS, characterPageUrl, parsePastedRoster, rosterPageUrl, type RosterMember, type RosterPayload, type RosterRegion } from "../lib/roster";
 import { useRosterRefresh } from "../lib/rosterRefresh";
 import { useStored } from "../lib/store";
@@ -69,7 +62,7 @@ function currentPeriods(now: Date) {
 
 function CheckIcon() {
   return (
-    <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+    <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
       <path d="M4.5 9.75 8 13.25 15.5 5.75" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -204,10 +197,8 @@ function Row(props: {
   label: string;
   title: ReactNode;
   meta: string;
-  /** Extra content after the meta text (gold amount). */
-  metaExtra?: ReactNode;
-  /** Buttons shown before the remove button (gold toggle). */
-  aside?: ReactNode;
+  /** Gold toggle and amount, across from the name. */
+  gold?: ReactNode;
   gates: number;
   done: number[];
   onGate: (g: number) => void;
@@ -221,7 +212,7 @@ function Row(props: {
   return (
     <li
       data-move={move?.id}
-      className={`activity ${complete ? "is-complete" : ""} ${move ? "is-movable" : ""} ${move?.dragging ? "is-moving" : ""}`}
+      className={`activity ${complete ? "is-complete" : ""} ${move?.dragging ? "is-moving" : ""}`}
       style={{ "--progress": `${pct}%`, transform: move?.transform } as CSSProperties}
     >
       {move && (
@@ -246,24 +237,27 @@ function Row(props: {
           <CheckIcon />
         </button>
         <div className="activity__main">
-          {props.title}
-          <span className="activity__meta">{props.meta}</span>
-          {props.metaExtra && <span className="activity__gold">{props.metaExtra}</span>}
+          <div className="activity__line">
+            {props.title}
+            {props.gold && <div className="activity__gold">{props.gold}</div>}
+          </div>
+          <div className="activity__line">
+            <span className="activity__meta">{props.meta}</span>
+            {props.gates > 1 && (
+              <div className="gatepills" role="group" aria-label={`${props.label} gates`}>
+                {Array.from({ length: props.gates }, (_, i) => (
+                  <button key={i} className="gatepill" aria-pressed={props.done.includes(i)} onClick={() => props.onGate(i)}>
+                    G{i + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <button className="iconbtn activity__remove" onClick={props.onRemove} aria-label={`Remove ${props.label}`} title="Remove">
           <CloseIcon />
         </button>
-        {props.aside}
       </div>
-      {props.gates > 1 && (
-        <div className="gatepills" role="group" aria-label={`${props.label} gates`}>
-          {Array.from({ length: props.gates }, (_, i) => (
-            <button key={i} className="gatepill" aria-pressed={props.done.includes(i)} onClick={() => props.onGate(i)}>
-              G{i + 1}
-            </button>
-          ))}
-        </div>
-      )}
     </li>
   );
 }
@@ -273,7 +267,7 @@ function RaidList(props: { char: Character; picked?: (raidId: string) => number 
   const { char } = props;
   return (
     <ul className="raidlist">
-      {PLANNER_RAIDS.map((r) => {
+      {plannerRaids().map((r) => {
         const locked = !!props.locked?.has(r.id);
         return (
           <li key={r.id} className={locked ? "is-taken" : ""}>
@@ -312,6 +306,7 @@ const MODE_SHORT: Record<string, string> = {
   Matching: "Match",
   Normal: "NM",
   Hard: "HM",
+  Master: "Master",
   Nightmare: "Night",
   "Level 1": "L1",
   "Level 2": "L2",
@@ -324,7 +319,7 @@ function RaidEditor({ char, setState, onClose }: { char: Character; setState: Se
   const [edits, setEdits] = useState<RaidEdits>({});
   const saved = (raidId: string) => char.raids.find((r) => r.raidId === raidId)?.mode ?? null;
   const picked = (raidId: string) => (raidId in edits ? edits[raidId] : saved(raidId));
-  const count = PLANNER_RAIDS.filter((r) => picked(r.id) !== null).length;
+  const count = plannerRaids().filter((r) => picked(r.id) !== null).length;
   const changed = Object.keys(edits).some((id) => edits[id] !== saved(id));
 
   return (
@@ -358,13 +353,16 @@ function RaidEditor({ char, setState, onClose }: { char: Character; setState: Se
   );
 }
 
+/** One-click weekly activities, each once per character. Saved as custom activities. */
+const WEEKLY_ACTIVITIES = ["Guardian Frontier", "Paradise", "Golden Compass"];
+
 const BLANK_ACTIVITY = { name: "", gates: 0, reset: "weekly" as ResetKind };
 
-/** The "+" button on a character card and its dialog: pick a raid, or type in a custom activity. */
+/** The "+" button on a character card and its dialog: pick a raid or a common weekly activity, or type in a custom one. */
 function AddActivity({ char, setState }: { char: Character; setState: SetState }) {
-  const [open, setOpen] = useState<"raid" | "custom" | null>(null);
+  const [open, setOpen] = useState<"raid" | "weekly" | "custom" | null>(null);
   const [form, setForm] = useState(BLANK_ACTIVITY);
-  /** The custom form is shorter than the raid list: it keeps the list's top edge, so only the bottom moves. */
+  /** The other tabs are shorter than the raid list: they keep its top edge, so only the bottom moves. */
   const [top, setTop] = useState<number>();
 
   const close = useCallback(() => {
@@ -398,16 +396,19 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
             >
               Raid
             </button>
-            <button
-              role="tab"
-              aria-selected={open === "custom"}
-              onClick={(e) => {
-                setTop(e.currentTarget.closest("[role=dialog]")?.getBoundingClientRect().top);
-                setOpen("custom");
-              }}
-            >
-              Custom
-            </button>
+            {([["weekly", "Weekly"], ["custom", "Custom"]] as const).map(([tab, label]) => (
+              <button
+                key={tab}
+                role="tab"
+                aria-selected={open === tab}
+                onClick={(e) => {
+                  setTop(e.currentTarget.closest("[role=dialog]")?.getBoundingClientRect().top);
+                  setOpen(tab);
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           {open === "raid" ? (
             <RaidList
@@ -418,6 +419,26 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
                 close();
               }}
             />
+          ) : open === "weekly" ? (
+            <ul className="raidlist raidlist--weekly">
+              {WEEKLY_ACTIVITIES.map((name) => {
+                const added = char.extras.some((a) => a.name.toLowerCase() === name.toLowerCase());
+                return (
+                  <li key={name} className={added ? "is-taken" : ""}>
+                    <span className="raidlist__name">{name}</span>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={added}
+                      aria-label={added ? `${name} is added` : `Add ${name}`}
+                      onClick={() => setState((s) => addActivity(s, char.id, { name, reset: "weekly" }, uid()))}
+                    >
+                      {added ? "Added" : "Add"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
             <form className="addform__custom" onSubmit={submit}>
               <label className="field">
@@ -459,26 +480,25 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
   const [editing, setEditing] = useState(false);
   const [editingRaids, setEditingRaids] = useState(false);
   const closeRaids = useCallback(() => setEditingRaids(false), []);
+  const [removing, setRemoving] = useState(false);
+  const keep = useCallback(() => setRemoving(false), []);
   const gatesOf = (id: string) => state.done[progressKey(char.id, id)] ?? [];
   const items = [
     ...char.raids.map((r) => ({ id: r.raidId, gates: raidById(r.raidId)?.gates ?? 1 })),
     ...char.extras.map((a) => ({ id: a.id, gates: activityGates(a) })),
   ];
   const finished = items.filter((i) => gatesOf(i.id).length >= i.gates).length;
-  const gold = characterGold(state, char);
-  const goldFull = goldRaidCount(char) >= GOLD_RAIDS;
+  const cleared = items.length > 0 && finished === items.length;
+  const cp = combatPowerFor(char);
+  const goldFull = goldRaidCount(char) >= goldRaidLimit();
   const raids = char.raids.filter((r) => raidById(r.raidId));
-  const raidOrder = useReorder(
-    raids.map((r) => r.raidId),
-    (id, to) => setState((s) => moveRaid(s, char.id, id, to)),
-  );
   const extraOrder = useReorder(
     char.extras.map((a) => a.id),
     (id, to) => setState((s) => moveActivity(s, char.id, id, to)),
   );
 
   return (
-    <article className="charcard">
+    <article className={`charcard ${cleared ? "is-cleared" : ""}`}>
       <header className="charcard__head">
         <div className="charcard__title">
           {editing ? (
@@ -502,16 +522,19 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               {classIcon(char.className) && (
                 <img className="charcard__class" src={classIcon(char.className)!} alt={char.className} title={char.className} width={20} height={20} />
               )}
-              <a
-                className="charname"
-                href={characterPageUrl(regionOf(state, char), char.name)}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`Open ${char.name} on lostark.bible`}
-              >
-                {char.name}
-              </a>
-              {!!char.ilvl && <span className="charcard__ilvl muted small" title="Item level">{char.ilvl}</span>}
+              <span className="charcard__who">
+                <a
+                  className="charname"
+                  href={characterPageUrl(regionOf(state, char), char.name)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Open ${char.name} on lostark.bible`}
+                >
+                  {char.name}
+                </a>
+                {!!char.ilvl && <span className="charcard__ilvl muted small" title="Item level">{char.ilvl}</span>}
+                {cp && <CombatPowerValue cp={cp} />}
+              </span>
               <button className="friendcard__edit" onClick={() => setEditing(true)} aria-label={`Rename ${char.name}`} title="Rename">
                 <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
                   <path d="M13.5 3.5l3 3L7 16H4v-3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
@@ -519,37 +542,19 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
               </button>
             </h2>
           )}
-          {canSwitchRole(char.className) && (
-            <p className="muted small charcard__info">
-              <RoleToggle role={roleOf(char)} name={char.name} onChange={(r) => setState((s) => setRole(s, char.id, r))} />
-            </p>
-          )}
-          {goldTotal(gold.available) > 0 && (
-            <p className="charcard__gold small" title={`Unbound ${fmtG(gold.gained.unbound)} / ${fmtG(gold.available.unbound)} · Bound ${fmtG(gold.gained.bound)} / ${fmtG(gold.available.bound)}`}>
-              <CoinIcon />
-              <GoldRatio gained={goldTotal(gold.gained)} available={goldTotal(gold.available)} />
-              {gold.available.bound > 0 && (
-                <span className="charcard__split muted">
-                  Bound {fmtG(gold.gained.bound)} / {fmtG(gold.available.bound)}
-                </span>
-              )}
-            </p>
-          )}
         </div>
-        <span className={`charcard__count ${items.length && finished === items.length ? "is-done" : ""}`}>
-          {finished}/{items.length}
-        </span>
         <button
           className="iconbtn"
           aria-label={`Remove ${char.name}`}
           title="Remove character"
-          onClick={() => setState((s) => removeCharacter(s, char.id))}
+          aria-haspopup="dialog"
+          onClick={() => setRemoving(true)}
         >
           <CloseIcon />
         </button>
       </header>
 
-      <ul className={`activities ${raidOrder.sorting ? "is-sorting" : ""}`} ref={raidOrder.list}>
+      <ul className="activities">
         {raids.map((slot) => {
           const raid = raidById(slot.raidId);
           if (!raid) return null;
@@ -560,7 +565,6 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
           return (
             <Row
               key={slot.raidId}
-              move={raidOrder.moveOf(slot.raidId)}
               label={raid.name}
               title={
                 <div className="raidpick">
@@ -572,25 +576,25 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
                   </button>
                 </div>
               }
-              meta={`${mode.ilvl} · ${mode.label} · ${gatesOf(raid.id).length}/${raid.gates} ${raid.gates === 1 ? "gate" : "gates"}`}
-              metaExtra={
-                earns ? (
-                  <GoldRatio gained={goldTotal(g.gained)} available={goldTotal(g.available)} className="goldval--sm" />
-                ) : (
-                  <span className="goldval goldval--off">no gold</span>
-                )
-              }
-              aside={
-                <button
-                  className={`goldbtn ${earns ? "is-on" : ""}`}
-                  aria-pressed={earns}
-                  disabled={blocked}
-                  onClick={() => setState((s) => setRaidGold(s, char.id, raid.id, !earns))}
-                  aria-label={earns ? `Stop taking gold from ${raid.name}` : `Take gold from ${raid.name}`}
-                  data-tip="Switch gold"
-                >
-                  <CoinIcon size={15} />
-                </button>
+              meta={mode.label}
+              gold={
+                <>
+                  <button
+                    className={`goldbtn ${earns ? "is-on" : ""}`}
+                    aria-pressed={earns}
+                    disabled={blocked}
+                    onClick={() => setState((s) => setRaidGold(s, char.id, raid.id, !earns))}
+                    aria-label={earns ? `Stop taking gold from ${raid.name}` : `Take gold from ${raid.name}`}
+                    data-tip="Switch gold"
+                  >
+                    <CoinIcon size={15} />
+                  </button>
+                  {earns ? (
+                    <GoldRatio gained={goldTotal(g.gained)} available={goldTotal(g.available)} className="goldval--sm" />
+                  ) : (
+                    <span className="goldval goldval--off">no gold</span>
+                  )}
+                </>
               }
               gates={raid.gates}
               done={gatesOf(raid.id)}
@@ -609,7 +613,7 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
             move={extraOrder.moveOf(a.id)}
             label={a.name}
             title={<span className="activity__name">{a.name}</span>}
-            meta={`${a.reset === "daily" ? "Daily" : "Weekly"}${a.gates ? ` · ${gatesOf(a.id).length}/${a.gates} gates` : ""}`}
+            meta={a.reset === "daily" ? "Daily" : "Weekly"}
             gates={activityGates(a)}
             done={gatesOf(a.id)}
             onGate={(g) => setState((s) => toggleGate(s, char.id, a.id, g))}
@@ -621,6 +625,22 @@ function CharacterCard({ char, state, setState }: { char: Character; state: Plan
       {items.length === 0 && <p className="empty">No raids yet. Add one below.</p>}
 
       <AddActivity char={char} setState={setState} />
+
+      {removing && (
+        <Modal label={`Remove ${char.name}`} eyebrow="Planner" title={`Remove ${char.name}?`} onClose={keep} danger>
+          <div className="delacct">
+            <p>This removes the character from your planner, with its raids, custom activities and this week's progress.</p>
+            <div className="delacct__actions">
+              <button className="btn btn--ghost" onClick={keep}>
+                Cancel
+              </button>
+              <button className="btn btn--delete" onClick={() => setState((s) => removeCharacter(s, char.id))}>
+                Remove
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {editingRaids && <RaidEditor char={char} setState={setState} onClose={closeRaids} />}
     </article>
   );
@@ -639,7 +659,7 @@ function NewCharacterForm(props: { region?: RosterRegion; onAdd: (info: NewChara
   const [ilvl, setIlvl] = useState("");
   const [lookup, setLookup] = useState<{ state: "idle" | "loading" | "found" | "missing" | "error"; for?: string; message?: string; member?: RosterMember }>({ state: "idle" });
   const n = Number(ilvl);
-  const preview = Number.isFinite(n) && n > 0 ? PLANNER_RAIDS.filter((r) => !r.extreme && bestMode(r.id, n) >= 0).length : 0;
+  const preview = Number.isFinite(n) && n > 0 ? plannerRaids().filter((r) => !r.extreme && bestMode(r.id, n) >= 0).length : 0;
   const typed = name.trim();
   // The lookup result only applies to the name it was made for.
   const found = lookup.state === "found" && lookup.for === `${region}:${typed.toLowerCase()}` ? lookup.member : undefined;
@@ -757,7 +777,7 @@ function NewCharacterForm(props: { region?: RosterRegion; onAdd: (info: NewChara
       )}
 
       <p className="muted small addform__hint">
-        {preview ? "The top 3 raids for this item level are added automatically. You can change them later." : "Enter an item level to get raids picked automatically."}
+        {preview ? `The top ${goldRaidLimit()} raids for this item level are added automatically. You can change them later.` : "Enter an item level to get raids picked automatically."}
       </p>
     </form>
   );
@@ -1045,38 +1065,42 @@ function LogSync({ state, setState }: { state: PlannerState; setState: SetState 
   );
 }
 
-/** Roster-wide gold this week: total, plus unbound (tradable) and bound gold as their own stats. */
-export function GoldSummary({ state, compact }: { state: PlannerState; compact?: boolean }) {
-  const g = rosterGold(state);
-  const stats = [
-    { key: "total", label: "Gold gained", gained: goldTotal(g.gained), available: goldTotal(g.available) },
-    { key: "unbound", label: "Unbound gold", gained: g.gained.unbound, available: g.available.unbound },
-    { key: "bound", label: "Bound gold", gained: g.gained.bound, available: g.available.bound },
-  ];
-  return (
-    <div className={`goldstats ${compact ? "goldstats--compact" : ""}`}>
-      {stats.map((s) => (
-        <div key={s.key} className={`goldstat goldstat--${s.key}`}>
-          <p className="goldstat__label">
-            <CoinIcon /> {s.label}
-          </p>
-          <p className="goldstat__value">
-            <GoldRatio gained={s.gained} available={s.available} />
-          </p>
-          <div className="goldstat__bar" aria-hidden="true">
-            <span style={{ width: `${s.available ? Math.min(100, (s.gained / s.available) * 100) : 0}%` }} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+/** Smallest height of 2 raids, the divider and a custom activity. */
+const PART2_WEEK_PX = 3 * 56 + 27;
+
+/**
+ * Sizes for `.charcards`, which lets its rows grow to fill a tall window: how many lines of tiles there are (3 per
+ * line), and how many activities the tallest tile of each line has, with the height those take at their smallest.
+ * Every tile has room for at least a Part 2 week: 2 raids and a custom activity.
+ */
+function gridSize(characters: Character[]): CSSProperties {
+  let lines = 0;
+  let rows = 0;
+  let px = 0;
+  for (let i = 0; i < characters.length; i += 3) {
+    const tiles = characters.slice(i, i + 3).map(({ raids, extras }) => ({
+      rows: raids.length + extras.length,
+      px: (raids.length + extras.length) * 56 + (raids.length && extras.length ? 27 : 0),
+    }));
+    const tallest = tiles.reduce((a, b) => (b.px > a.px ? b : a), { rows: 3, px: PART2_WEEK_PX });
+    lines += 1;
+    rows += tallest.rows;
+    px += tallest.px;
+  }
+  return { "--lines": lines, "--rows": Math.max(1, rows), "--rows-px": `${px}px` } as CSSProperties;
+}
+
+/** Roster-wide gold this week as one big bar. */
+function GoldSummary({ state }: { state: PlannerState }) {
+  const { gained, available } = rosterGold(state);
+  return <GoldBar gained={gained} available={available} />;
 }
 
 export function Planner() {
   const now = useNow();
   const periods = currentPeriods(now);
 
-  const [state, setState] = useStored<PlannerState>(
+  const [stored, setStored] = useStored<PlannerState>(
     "planner",
     () => defaultState(currentPeriods(new Date())),
     (v) => {
@@ -1084,6 +1108,13 @@ export function Planner() {
       return s ? rollover(s, currentPeriods(new Date())) : null;
     },
   );
+  // The dev server's Part 2 preview works on a copy, so trying it never changes the saved planner.
+  const preview = part2Preview();
+  const [copy, setCopy] = useState<PlannerState | null>(null);
+  const latest = useRef(stored);
+  latest.current = stored;
+  const state = (preview && copy) || stored;
+  const setState = useCallback<SetState>((fn) => (preview ? setCopy((c) => fn(c ?? latest.current)) : setStored(fn)), [preview, setStored]);
   const [panel, setPanel] = useState<"none" | "add" | "import">("none");
   const [sharing, setSharing] = useState(false);
   useRosterRefresh(state, setState);
@@ -1096,14 +1127,7 @@ export function Planner() {
   const toggle = (p: "add" | "import") => setPanel((cur) => (cur === p ? "none" : p));
 
   return (
-    <section className="page">
-      <header className="page__head">
-        <h1>Planner</h1>
-        <p className="muted">
-          Weekly checklist for every character. Raids clear in {formatDuration(nextWeeklyReset(now, RESET_SCHEDULE).getTime() - now.getTime())}.
-        </p>
-      </header>
-
+    <section className="page page--planner" aria-label="Planner">
       <div className="planner__toolbar">
         <button className="btn" onClick={() => toggle("add")} aria-expanded={panel === "add"}>
           + Character
@@ -1116,7 +1140,7 @@ export function Planner() {
             Share roster
           </button>
         )}
-        <LogSync state={state} setState={setState} />
+        {preview ? <p className="muted small">Part 2 preview: nothing here is saved.</p> : <LogSync state={state} setState={setState} />}
       </div>
 
       {panel === "add" && (
@@ -1152,7 +1176,7 @@ export function Planner() {
           <p className="muted small">Add a character with its item level, or import your whole roster from lostark.bible.</p>
         </div>
       ) : (
-        <div className="charcards">
+        <div className={`charcards ${state.characters.length > 3 ? "charcards--fill" : ""}`} style={gridSize(state.characters)}>
           {state.characters.map((c) => (
             <CharacterCard key={c.id} char={c} state={state} setState={setState} />
           ))}

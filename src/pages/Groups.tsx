@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type SubmitEvent, type PointerEvent as Rea
 import { ClassIcon } from "../components/ClassIcon";
 import { Modal } from "../components/Modal";
 import { CLASSES } from "../data/classes";
-import { PLANNER_RAIDS, modesInOrder, raidById } from "../data/plannerRaids";
+import { modesInOrder, plannerRaids, raidById } from "../data/plannerRaids";
 import { useAuth } from "../lib/auth";
 import { periodsNow, useFriends } from "../lib/friends";
 import { blockReason, duplicateGroup, loadGroups, memberIsSupport, moveMember, newGroup, parties, requiredIlvl, setSlot, type GroupMember, type RaidGroup, type SlotRef } from "../lib/groups";
@@ -21,7 +21,7 @@ function NewGroupDialog({ onCreate, onClose }: { onCreate: (raidId: string, mode
   return (
     <Modal label="New raid group" eyebrow="New raid group" title="Pick a raid and difficulty" onClose={onClose}>
       <ul className="raidlist">
-        {PLANNER_RAIDS.map((r) => (
+        {plannerRaids().map((r) => (
           <li key={r.id}>
             <span className="raidlist__name">
               {r.name} <small>· {r.players} players</small>

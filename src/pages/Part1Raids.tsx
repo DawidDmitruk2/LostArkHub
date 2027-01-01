@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CoinIcon, fmtG } from "../components/Gold";
-import { modeGold, raidById } from "../data/plannerRaids";
+import { modeGold, part1RaidById } from "../data/plannerRaids";
 import { MIN_DPS_SHEET, RAID_GUIDES, fmtDps, type Gate, type RaidGuide } from "../data/raids";
 import { GuideEditor } from "../components/GuideEditor";
 import { api, useAuth } from "../lib/auth";
@@ -74,7 +74,7 @@ function Guide({ raid, edit }: { raid: RaidGuide; edit: GuideEdit }) {
       setSaving(false);
     }
   };
-  const planned = raidById(raid.slug);
+  const planned = part1RaidById(raid.slug);
   const regular = (planned?.modes ?? []).filter((m) => !m.solo);
   const solo = planned?.modes.find((m) => m.solo);
   const tiers = [

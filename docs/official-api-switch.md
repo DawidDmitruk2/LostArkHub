@@ -35,8 +35,9 @@ Decided 2026-12-29: don't save what the API returns. Save what people enter or c
 | Save | Load live, never save |
 |---|---|
 | Character name and region | Class |
-| Chosen raids, progress, role | Item level |
-| Raid groups: titles, times, who's in them | Combat power |
+| Chosen raids, progress | Item level |
+| Raid groups: titles, times, who's in them, role picked there | Combat power |
+| | Role (support or DPS) |
 
 An item level typed in by hand is the user's own input and can be saved. Mark it as typed (a separate field), so it can't be mixed up with one from the API.
 
@@ -46,6 +47,16 @@ An item level typed in by hand is the user's own input and can be saved. Mark it
 4. **Live links:** they show the owner's saved groups (`server/share.ts`), so once groups save only names, the shared page looks up class and item level itself.
 5. **Clear old data:** remove the class, item level and combat power already saved from lostark.bible, when loading from the browser and when reading or saving an account (`server/api.ts`), so an old tab can't put them back. Imported and typed item levels look the same today, so both go. Old shared links expire by themselves after 180 days, or can be deleted.
 6. **Cache:** 10 minutes on the server (`TTL` in `server/officialRoster.ts`), nothing longer.
+
+### Support or DPS
+
+Decided 2027-01-01: the planner shows no DPS/Support tag and the role isn't picked by hand there. It is detected. Until the switch it is what lostark.bible last saw.
+
+The API's `CombatPower` is one number and doesn't say which kind it is. So for Paladin, Valkyrie, Bard and Artist, read the role from the build: the class engraving, or the Combat Style that replaced it in Part 2 (`Styles` in `/armories/characters/{name}/arkpassive`). Everyone else is DPS.
+
+- Not checked yet: what the support styles are called in the answer, and in which language. Look at a real answer for each of the four classes first.
+- It costs one more request per character of those classes, or none extra if `/armories/characters/{name}` with filters returns profile and Ark Passive together.
+- If the style is unknown, show the combat power without a role instead of guessing.
 
 ## 4. Remove what the official API can't do
 
@@ -119,4 +130,4 @@ Before using it on the live site:
 ## Also affected by the move to Smilegate
 
 - News and server status are read from playlostark.com, and the website changes hands. Check `src/lib/news.ts` and `src/lib/serverStatus.ts` on the day.
-- Part 2 pays gold for 2 raids a week per character; `GOLD_RAIDS` in `src/lib/planner.ts` is 3.
+- The planner and raid groups move to Part 2 raids (Master, new item levels, 2 gold raids) by themselves when the transition maintenance starts: `part2Live` in `src/data/plannerRaids.ts`, dated by `TRANSITION_MAINTENANCE`. If the maintenance moves, change that date. See it early on the dev server with `/planner?part2`. Recheck the numbers in `src/data/part2Raids.ts` against the global notes.

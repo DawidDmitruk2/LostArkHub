@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addActivity,
   addCharacter,
@@ -10,9 +10,7 @@ import {
   setDefaultRegion,
   editRaids,
   loadPlanner,
-  applyClears,
   moveActivity,
-  moveRaid,
   newCharacter,
   pickRaids,
   progressKey,
@@ -28,6 +26,7 @@ import {
   toggleGate,
   type PlannerState,
 } from "./planner";
+import { modeGold, modesInOrder, raidById } from "../data/plannerRaids";
 
 const P = { daily: 1, weekly: 1 };
 const withChar = (ilvl = 1730): PlannerState => addCharacter(defaultState(P), newCharacter("c1", "Main", { ilvl }));
@@ -108,15 +107,15 @@ describe("planner", () => {
     expect(after.done).toEqual({});
   });
 
-  it("edits several raids at once, new ones at the bottom, keeping progress of raids that stay", () => {
+  it("edits several raids at once, in release order, keeping progress of raids that stay", () => {
     let s = toggleGate(withChar(), "c1", "serca", 0);
     s = toggleGate(s, "c1", "kazeros", 0);
     s = editRaids(s, "c1", { serca: 0, kazeros: null, belgardin: 1, mordum: 0 });
     // Kazeros' gold spot goes to the newest raid added; Mordum is a fourth raid, so it pays none.
     expect(s.characters[0].raids).toEqual([
+      { raidId: "mordum", mode: 0, gold: false },
       expect.objectContaining({ raidId: "cathedral" }),
       { raidId: "serca", mode: 0 },
-      { raidId: "mordum", mode: 0, gold: false },
       { raidId: "belgardin", mode: 1 },
     ]);
     expect(s.done[progressKey("c1", "serca")]).toEqual([0]);
@@ -134,11 +133,10 @@ describe("planner", () => {
     expect(loadPlanner(mixed)).toEqual(s);
   });
 
-  it("adds raids at the bottom", () => {
+  it("adds and removes raids in release order", () => {
     let s = removeRaid(withChar(), "c1", "kazeros");
     s = addRaid(s, "c1", { raidId: "mordum", mode: 1 });
-    expect(s.characters[0].raids.map((r) => r.raidId)).toEqual(["cathedral", "serca", "mordum"]);
-    expect(loadPlanner(s)).toBe(s);
+    expect(s.characters[0].raids.map((r) => r.raidId)).toEqual(["mordum", "cathedral", "serca"]);
   });
 
   it("removes characters with their progress", () => {
@@ -149,37 +147,7 @@ describe("planner", () => {
   });
 });
 
-describe("rearranging", () => {
-  const ids = (s: PlannerState) => s.characters[0].raids.map((r) => r.raidId);
-  const arranged = () => moveRaid(withChar(), "c1", "serca", "kazeros");
-
-  it("moves raids up and down and keeps the order when loaded again", () => {
-    const s = arranged();
-    expect(ids(s)).toEqual(["serca", "kazeros", "cathedral"]);
-    expect(loadPlanner(JSON.parse(JSON.stringify(s)))).toEqual(s);
-    expect(ids(moveRaid(s, "c1", "serca", "kazeros"))).toEqual(["kazeros", "serca", "cathedral"]);
-  });
-
-  it("forgets the custom order once the raids are back in release order", () => {
-    expect(moveRaid(arranged(), "c1", "serca", "cathedral")).toEqual(withChar());
-  });
-
-  it("puts swapped-in and added raids at the bottom, oldest first, and keeps the rest as arranged", () => {
-    const swapped = editRaids(arranged(), "c1", { kazeros: null, belgardin: 0, mordum: 0 });
-    expect(ids(swapped)).toEqual(["serca", "cathedral", "mordum", "belgardin"]);
-    expect(loadPlanner(swapped)).toBe(swapped);
-    expect(ids(addRaid(arranged(), "c1", { raidId: "mordum", mode: 0 }))).toEqual(["serca", "kazeros", "cathedral", "mordum"]);
-  });
-
-  it("keeps the custom order when only a difficulty changes or a raid is removed", () => {
-    expect(ids(editRaids(arranged(), "c1", { serca: 0 }))).toEqual(["serca", "kazeros", "cathedral"]);
-    expect(ids(removeRaid(arranged(), "c1", "kazeros"))).toEqual(["serca", "cathedral"]);
-  });
-
-  it("keeps the custom order when a log sync adds a raid", () => {
-    expect(ids(applyClears(arranged(), { c1: { belgardin: [0], mordum: [0] } }).state)).toEqual(["serca", "kazeros", "cathedral", "mordum", "belgardin"]);
-  });
-
+describe("moveActivity", () => {
   it("moves custom activities and ignores unknown ids", () => {
     let s = withChar();
     for (const id of ["a", "b", "c"]) s = addActivity(s, "c1", { name: id, reset: "daily" }, id);
@@ -293,8 +261,8 @@ describe("gold", () => {
 
 describe("solo / matching modes", () => {
   it("are never picked automatically and sit after the regular modes", async () => {
-    const { PLANNER_RAIDS, modesInOrder } = await import("../data/plannerRaids");
-    for (const r of PLANNER_RAIDS) {
+    const { PART1_PLANNER_RAIDS, modesInOrder } = await import("../data/plannerRaids");
+    for (const r of PART1_PLANNER_RAIDS) {
       const firstSolo = r.modes.findIndex((m) => m.solo);
       if (firstSolo >= 0) expect(r.modes.slice(firstSolo).every((m) => m.solo)).toBe(true);
       if (firstSolo >= 0) expect(modesInOrder(r)[0].mode.solo).toBe(true);
@@ -318,7 +286,7 @@ describe("solo / matching modes", () => {
 
 describe("support / DPS role", () => {
   it("only support-capable classes can switch; combat power follows the role", async () => {
-    const { canSwitchRole, roleOf, combatPowerFor, setRole } = await import("./planner");
+    const { canSwitchRole, roleOf, combatPowerFor } = await import("./planner");
     expect(canSwitchRole("Bard")).toBe(true);
     expect(canSwitchRole("Deadeye")).toBe(false);
     const bard = { className: "Bard", combatPower: { score: 3758.78 }, cpByRole: { dps: 3758.78, support: 1812.72 } };
@@ -333,7 +301,8 @@ describe("support / DPS role", () => {
     expect(combatPowerFor({ className: "Deadeye", combatPower: { score: 4575 } })).toEqual({ score: 4575 });
     let s = addCharacter(defaultState(P), newCharacter("b1", "Bardy", { className: "Bard", ilvl: 1745 }));
     expect(roleOf(s.characters[0])).toBe("support");
-    s = setRole(s, "b1", "dps");
+    // The role follows what the lookup saw last.
+    s = refreshCharacters(s, [{ name: s.characters[0].name, className: "Bard", ilvl: 1700, role: "dps" }], "NA");
     expect(roleOf(s.characters[0])).toBe("dps");
   });
 });
@@ -372,5 +341,53 @@ describe("raidCleared", () => {
     expect(raidCleared(s, "c1", "kazeros")).toBe(false);
     s = { ...s, done: { [progressKey("c1", "kazeros")]: [0, 1] } };
     expect(raidCleared(s, "c1", "kazeros")).toBe(true);
+  });
+});
+
+describe("Part 2", () => {
+  const before = Date.UTC(2027, 0, 17, 23, 59);
+  const live = Date.UTC(2027, 0, 18);
+  const names = (s: PlannerState, i = 0) => s.characters[i].raids.map((r) => `${r.raidId} ${raidById(r.raidId)!.modes[r.mode].label}`);
+  beforeEach(() => void vi.setSystemTime(live));
+  afterEach(() => void vi.setSystemTime(Date.UTC(2027, 0, 2)));
+
+  it("picks raids by Part 1 item levels until the maintenance, then 2 raids by the new ones", () => {
+    vi.setSystemTime(before);
+    expect(names(withChar(1765))).toEqual(["cathedral Level 3", "serca Nightmare", "belgardin Normal"]);
+    vi.setSystemTime(live);
+    expect(names(withChar(1700))).toEqual(["cathedral Normal", "serca Normal"]);
+    expect(names(withChar(1740))).toEqual(["serca Master", "belgardin Hard"]);
+    expect(names(withChar(1765))).toEqual(["serca Nightmare", "belgardin Master"]);
+    expect(names(withChar(1790))).toEqual(["serca Nightmare", "belgardin Nightmare"]);
+    expect(pickRaids(1699)).toEqual([]);
+  });
+
+  it("offers each difficulty once, easiest first, with the official gold", () => {
+    const serca = raidById("serca")!;
+    expect(modesInOrder(serca).map(({ mode }) => `${mode.label} ${mode.ilvl}`)).toEqual(["Normal 1700", "Hard 1715", "Master 1740", "Nightmare 1765"]);
+    expect(modeGold(serca.modes[4])).toEqual({ bound: 25000, unbound: 25000 });
+    expect(modeGold(raidById("belgardin")!.modes[4])).toEqual({ bound: 15500, unbound: 46500 });
+    expect(modeGold(raidById("cathedral")!.modes[2])).toEqual({ bound: 50000, unbound: 0 });
+  });
+
+  it("moves a saved Part 1 planner over once, keeping custom activities", () => {
+    vi.setSystemTime(before);
+    let old = addActivity(withChar(1765), "c1", { name: "Una", reset: "daily" }, "x");
+    old = addCharacter(old, { ...newCharacter("c2", "NoLevel"), raids: [{ raidId: "kazeros", mode: 1 }, { raidId: "cathedral", mode: 0 }, { raidId: "serca", mode: 3 }, { raidId: "belgardin", mode: 1 }] });
+    expect(loadPlanner(old)).toBe(old);
+    vi.setSystemTime(live);
+    const s = loadPlanner(old)!;
+    expect(names(s)).toEqual(["serca Nightmare", "belgardin Master"]);
+    expect(s.characters[0].extras).toEqual(old.characters[0].extras);
+    expect(s.characters[1].raids).toEqual([{ raidId: "cathedral", mode: 0, gold: false }, { raidId: "serca", mode: 0 }, { raidId: "belgardin", mode: 1 }]);
+    // Later hand-picked raids are left alone.
+    const edited = editRaids(s, "c1", { serca: 1 });
+    expect(loadPlanner(edited)).toBe(edited);
+  });
+
+  it("pays gold for 2 raids and doesn't add raids that are gone", () => {
+    const s = addRaid(withChar(1765), "c1", { raidId: "cathedral", mode: 2 });
+    expect(s.characters[0].raids[0]).toEqual({ raidId: "cathedral", mode: 2, gold: false });
+    expect(addRaid(s, "c1", { raidId: "mordum", mode: 1 })).toBe(s);
   });
 });

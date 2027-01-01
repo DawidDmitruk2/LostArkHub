@@ -53,6 +53,16 @@ const TOP = GRADES.length - 1;
 
 const img = (path: string) => `https://cdn-lostark.game.onstove.com/${path}`;
 const num = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** A number with two small decimals, like combat power on the rest of the site. */
+const Decimals = ({ value }: { value: number }) => {
+  const [whole, decimals] = num(value, 2).split(".");
+  return (
+    <span>
+      {whole}
+      <small className="arm-decimals">.{decimals}</small>
+    </span>
+  );
+};
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** What an Ark Grid total does, where its short name doesn't say it. */
 const GRID_TEXT: Record<string, string> = { "Attack Power": "Atk. Power", "Boss Damage": "Damage to Boss or above monsters", "Ally Damage": "Ally Damage Enhancement Effect" };
@@ -264,13 +274,13 @@ export default function Armory() {
             <dl className="arm-hero__nums">
               <div>
                 <dt>Item level</dt>
-                <dd>{num(c.ilvl, 2)}</dd>
+                <dd><Decimals value={c.ilvl} /></dd>
               </div>
               <div className="arm-cp">
                 <dt>Combat power</dt>
                 <dd>
                   <CombatPowerIcon size={16} />
-                  {num(c.combatPower, 2)}
+                  <Decimals value={c.combatPower} />
                 </dd>
               </div>
             </dl>

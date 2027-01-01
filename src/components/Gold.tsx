@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { CombatPower, GoldSplit } from "../lib/planner";
 
 const num = new Intl.NumberFormat("en-US");
@@ -28,6 +29,31 @@ export function GoldRatio({ gained, available, className = "" }: { gained: numbe
   );
 }
 
+/** "gained / available" of one kind of gold, e.g. "50,000 / 100,000g". */
+const goldRatioText = (gained: GoldSplit, available: GoldSplit, kind: keyof GoldSplit) => `${fmtGold(gained[kind])} / ${fmtG(available[kind])}`;
+
+/** The roster's gold as a bar that fills up as it is earned: tradable gold first, then bound gold in its own colour. */
+export function GoldBar({ gained, available }: { gained: GoldSplit; available: GoldSplit }) {
+  const all = goldTotal(available);
+  const pct = (n: number) => `${all > 0 ? Math.min(100, (n / all) * 100) : 0}%`;
+  return (
+    <div className="goldsum" role="group" aria-label="Gold gained this week">
+      <div className="goldsum__split">
+        <span className="goldunbound">
+          <small>Unbound</small> {goldRatioText(gained, available, "unbound")}
+        </span>
+        <span className="goldbound">
+          <small>Bound</small> {goldRatioText(gained, available, "bound")}
+        </span>
+      </div>
+      <div className="goldbar" style={{ "--unbound": pct(gained.unbound), "--all": pct(goldTotal(gained)) } as CSSProperties}>
+        <CoinIcon size={18} />
+        <GoldRatio gained={goldTotal(gained)} available={all} />
+      </div>
+    </div>
+  );
+}
+
 export function CombatPowerIcon({ size = 12, support }: { size?: number; support?: boolean }) {
   return support ? (
     <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden="true">
@@ -40,13 +66,16 @@ export function CombatPowerIcon({ size = 12, support }: { size?: number; support
   );
 }
 
-/** Combat power coloured like lostark.bible: red for DPS, green for supports. */
+/** Combat power coloured like lostark.bible: red for DPS, green for supports. The decimals are small. */
 export function CombatPowerValue({ cp }: { cp: CombatPower }) {
+  const [whole, decimals] = cpFmt.format(cp.score).split(".");
   return (
     <span className={`cp ${cp.support ? "cp--support" : "cp--dps"}`} title={`Combat power${cp.support ? " (support)" : ""}${cp.estimate ? ", estimated by lostark.bible" : ""}`}>
       <CombatPowerIcon support={cp.support} />
-      {cp.estimate ? "≈" : ""}
-      {cpFmt.format(cp.score)}
+      <span>
+        {whole}
+        <small>.{decimals}</small>
+      </span>
     </span>
   );
 }
