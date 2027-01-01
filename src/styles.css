@@ -423,7 +423,7 @@ html:has(.page--planner) { overflow-anchor: none; }
     --squeeze: clamp(0px, -1 * var(--spare), 6px);
   }
   .charcards .activities { gap: calc(4px + var(--grow) * 0.15); }
-  .charcards .activity__main { gap: calc(2px + var(--grow) * 0.08); }
+  .charcards .activity__side { gap: calc(2px + var(--grow) * 0.08); }
   .charcards .activity {
     min-height: calc(52px + var(--grow) * 0.85 - var(--squeeze)); padding-block: calc(4px - var(--squeeze) * 0.5);
     display: flex; flex-direction: column; justify-content: center;
@@ -501,10 +501,10 @@ html:has(.page--planner) { overflow-anchor: none; }
 .activity__check::after { content: ""; position: absolute; inset: -9px -8px -9px -2px; }
 .activity__check:hover { border-color: var(--green); color: rgb(95 208 138 / 0.5); }
 .activity__check[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #07140c; }
-.activity__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; line-height: 1.35; }
+.activity__main { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
 .activity__name { font-weight: 600; font-size: 0.92rem; overflow-wrap: anywhere; }
-/* Two lines: the name with the gold on the right, then the difficulty with the gates on the right. */
-.activity__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+/* Right side of a raid: the gold, with the gates under it. */
+.activity__side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .activity__gold { display: flex; align-items: center; gap: 2px; font-size: 0.72rem; line-height: 1.3; white-space: nowrap; }
 .activity__gold .goldbtn { margin: -4px 0 -4px -6px; }
 .activity__meta { font-size: 0.72rem; color: var(--muted); opacity: 0.75; font-variant-numeric: tabular-nums; }

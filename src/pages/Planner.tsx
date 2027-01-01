@@ -237,12 +237,12 @@ function Row(props: {
           <CheckIcon />
         </button>
         <div className="activity__main">
-          <div className="activity__line">
-            {props.title}
+          {props.title}
+          <span className="activity__meta">{props.meta}</span>
+        </div>
+        {(props.gold || props.gates > 1) && (
+          <div className="activity__side">
             {props.gold && <div className="activity__gold">{props.gold}</div>}
-          </div>
-          <div className="activity__line">
-            <span className="activity__meta">{props.meta}</span>
             {props.gates > 1 && (
               <div className="gatepills" role="group" aria-label={`${props.label} gates`}>
                 {Array.from({ length: props.gates }, (_, i) => (
@@ -253,7 +253,7 @@ function Row(props: {
               </div>
             )}
           </div>
-        </div>
+        )}
         <button className="iconbtn activity__remove" onClick={props.onRemove} aria-label={`Remove ${props.label}`} title="Remove">
           <CloseIcon />
         </button>
