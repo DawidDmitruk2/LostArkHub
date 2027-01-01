@@ -60,7 +60,7 @@ export function Privacy() {
       <ul>
         <li>Cloudflare hosts the site and stores the data. It processes your IP address to serve pages and block abuse, and gives us visit statistics.</li>
         <li>Google or Discord, if you sign in with them.</li>
-        <li>lostark.bible gets the character names and region you look up.</li>
+        <li>lostark.bible gets the character names and region you look up, and those of the characters in your planner when you open the Armory.</li>
         <li>Some pictures load from other sites (such as playlostark.com, Maxroll and YouTube), which then see your IP address.</li>
       </ul>
       <p>

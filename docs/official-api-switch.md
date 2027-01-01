@@ -103,13 +103,15 @@ Combat power is only the total from the API. Decided 2026-12-31: no calculated d
 
 The design was approved on 2026-12-31 and is saved in [`character-profile/`](character-profile/): `Armory.tsx`, `armory.css`, `armorySample.json` and the screenshots `desktop.png` and `phone.png`. To see it again, put the first two in `src/pages`, the sample in `src/data`, and add a route in `App.tsx`.
 
-Since 2027-01-01 a preview of it is on the live site as the Armory tab (`src/pages/Armory.tsx`), which is newer than the copy in `character-profile/`. It shows saved data of a few characters (`src/data/armorySample.json`), with the gear covered as "Preview".
+Since 2027-01-01 a preview of it is on the live site as the Armory tab (`src/pages/Armory.tsx`), which is newer than the copy in `character-profile/`. It shows the planner's characters with their real systems from lostark.bible; only the gear is an example (`src/data/armoryGear.json`), covered as "Preview".
 
 Before connecting the real data:
 
-- Remove `src/data/armorySample.json` and the cover over the gear.
-- The engraving and tripod descriptions in the sample are worded as on Lost Ark Codex, which doesn't allow bots. Use the API's own text, or check them against the game.
-- Ark Passive: a Combat Style is a fixed chain of six nodes (the style itself, then five) at combat levels 50, 52, 54, 56, 58 and 60. Unselected nodes are greyed out (`off` in `Armory.tsx`). Not checked yet: whether the API returns unselected nodes. If it only returns selected ones, we need our own list of every style's nodes.
+- Make `/api/profile` answer with the same `Profile` (`src/lib/profile.ts`) from the official API, and the page stays as it is. Then remove `server/profile.ts` with its tests, `/api/portrait` and `server/armoryTables.json` (names, icons and texts by game ID, taken from lostark.bible).
+- Replace `src/data/armoryGear.json` with the real gear and remove the cover over it.
+- Portraits are framed by camera distance (`NEAR`, `FAR` and `measure` in `Armory.tsx`), which fits lostark.bible's pictures. Check it with the API's.
+- Only the common engravings have a description (`ENGRAVING_TEXT` in `server/profile.ts`), and tripods have none. Use the API's own text.
+- Ark Passive: a Combat Style is a fixed chain of six nodes (the style itself, then five) at combat levels 50, 52, 54, 56, 58 and 60. The list of every style's nodes is in `server/armoryTables.json`; keep that part if the API only returns selected ones.
 - The number on an Order core (1 to 3) is `floor(id % 10000 / 1000) % 3 + 1` of the core's item ID. Not checked yet: whether the API gives that ID. Otherwise keep a list of core names.
 - Title colours and icons are looked up by English title in `src/data/titles.ts`; the icons are in `public/titles`.
 - The Ark Grid core names, the core, passive and stat descriptions, and the passive "Martial Arts Enhancement" are our translations. Use the official English ones.

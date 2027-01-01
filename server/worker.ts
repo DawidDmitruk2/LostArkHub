@@ -8,6 +8,7 @@ import { onRequestGet as character } from "../functions/api/character.ts";
 import { onRequestGet as logs } from "../functions/api/logs.ts";
 import { onRequestGet as news } from "../functions/api/news.ts";
 import { onRequestGet as roster } from "../functions/api/roster.ts";
+import { handlePortrait, handleProfile } from "./profile.ts";
 import { onRequestGet as serverStatus } from "../functions/api/status.ts";
 import { NEWS_SOURCE, parseNews } from "../src/lib/news.ts";
 import { fetchPage, updateAutoTldrs, type Ai } from "./autoTldr.ts";
@@ -43,7 +44,7 @@ export interface WorkerEnv extends BotEnv {
   LOOKUP_LIMITER?: RateLimiter;
 }
 
-const LOOKUP_PATHS = new Set(["/api/roster", "/api/logs", "/api/character", "/api/auth/google/start", "/api/auth/discord/start", "/api/auth/discord/callback"]);
+const LOOKUP_PATHS = new Set(["/api/roster", "/api/logs", "/api/character", "/api/profile", "/api/auth/google/start", "/api/auth/discord/start", "/api/auth/discord/callback"]);
 
 /** Which limiter (and key) a request counts against, or null when it isn't limited. */
 export function limitFor(req: Request, path: string, env: WorkerEnv): { limiter: RateLimiter; key: string } | null {
@@ -54,7 +55,8 @@ export function limitFor(req: Request, path: string, env: WorkerEnv): { limiter:
   if (req.method !== "GET" && req.method !== "HEAD") {
     return env.WRITE_LIMITER ? { limiter: env.WRITE_LIMITER, key: `ip:${ip}` } : null;
   }
-  if (LOOKUP_PATHS.has(path) && env.LOOKUP_LIMITER) return { limiter: env.LOOKUP_LIMITER, key: `ip:${ip}` };
+  // The Armory looks up a whole roster at once, so it counts separately and can't use up the others' share.
+  if (LOOKUP_PATHS.has(path) && env.LOOKUP_LIMITER) return { limiter: env.LOOKUP_LIMITER, key: path === "/api/profile" ? `armory:${ip}` : `ip:${ip}` };
   return null;
 }
 
@@ -72,6 +74,8 @@ const ROUTES: Record<string, Record<string, Handler>> = {
   "/api/roster": { GET: (request) => roster({ request }) },
   "/api/logs": { GET: (request) => logs({ request }) },
   "/api/character": { GET: (request) => character({ request }) },
+  "/api/profile": { GET: (request, _env, ctx) => handleProfile(request, ctx) },
+  "/api/portrait": { GET: (request, _env, ctx) => handlePortrait(request, ctx) },
   "/api/friends": { "*": (req, env) => handleFriends(req, env) },
   "/api/tldr": { "*": (req, env) => handleTldr(req, env) },
   "/api/guides": { "*": (req, env) => handleGuides(req, env) },

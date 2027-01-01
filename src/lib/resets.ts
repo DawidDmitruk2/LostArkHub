@@ -1,3 +1,5 @@
+import { RESET_SCHEDULE } from "../data/resets";
+
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
 export const WEEK = 7 * DAY;
@@ -52,4 +54,12 @@ export function formatDuration(ms: number): string {
   const { days: d, hours: h, minutes: m, seconds: sec } = splitDuration(ms);
   const pad = (n: number) => String(n).padStart(2, "0");
   return d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m ${pad(sec)}s` : `${pad(h)}h ${pad(m)}m ${pad(sec)}s`;
+}
+
+/** The daily and weekly reset the planner is in now. */
+export function currentPeriods(now: Date) {
+  return {
+    daily: lastDailyReset(now, RESET_SCHEDULE).getTime(),
+    weekly: lastWeeklyReset(now, RESET_SCHEDULE).getTime(),
+  };
 }

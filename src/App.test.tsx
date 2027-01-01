@@ -149,7 +149,7 @@ describe("routing", () => {
   it("the armory is in the menu, between Home and Planner", () => {
     const html = render("/armory");
     expect(html).toMatch(/>Home<\/a><a href="\/armory"[^>]*aria-current="page"[^>]*>Armory<\/a><a href="\/planner"/);
-    expect(html).toContain("arm-pick");
+    expect(html).toContain("Import roster");
   });
 
   it("the codex lists every item with its sources", () => {
