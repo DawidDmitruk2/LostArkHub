@@ -146,7 +146,7 @@ export const TASK_GROUPS: TaskGroup[] = [
       {
         id: "store",
         title: "Do any shopping before the store closes on January 13",
-        text: "The store, currency exchange and Mari's Secret Shop close on January 13 at 12:00 am PT. Mari's shop and many skins, pets and mounts won't come back in Part 2. Royal Crystals are only sold until the December 30 maintenance. Crystals you don't spend carry over.",
+        text: "The store, currency exchange and Mari's Secret Shop close on January 13 at 12:00 am PT. Mari's shop and many skins, pets and mounts won't come back in Part 2. Royal Crystal sales ended with the December 30 maintenance. Crystals you don't spend carry over.",
         glyph: "cart",
         link: { label: "Products leaving the shop", url: SERVICES_POST },
       },
