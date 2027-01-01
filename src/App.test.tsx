@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { OLD_RAIDS } from "./data/oldRaids";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -93,8 +95,9 @@ describe("routing", () => {
     for (const r of PART2_RAIDS) {
       expect(html).toContain(`src="/raids/${r.slug}.webp"`);
       for (const d of guaranteedDrops(r)) expect(html).toContain(d.name);
-      for (const t of tiersFor(r, "party")) for (const v of [t.ilvl, t.combatPower.toLocaleString("en-US"), (t.gold[0] + t.gold[1]).toLocaleString("en-US")]) expect(html).toContain(String(v));
+      for (const t of tiersFor(r, "party")) for (const v of [t.combatPower.toLocaleString("en-US"), (t.gold[0] + t.gold[1]).toLocaleString("en-US")]) expect(html).toContain(String(v));
     }
+    expect(html).not.toContain("Item level");
     expect(html.match(/>Maxroll</g)).toHaveLength(6);
     // Party first; Normal keeps its row, dimmed. The whole pill is one switch.
     expect(html.match(/<tr class="p2off">/g)).toHaveLength(PART2_RAIDS.length);
@@ -105,8 +108,13 @@ describe("routing", () => {
     for (const n of [3, 6, 10]) expect(html).toContain(`/items/special-${n}.svg`);
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*><img[^>]*t4-gear/);
     expect(html.match(/>Min DPS sheet</g)).toHaveLength(3);
-    expect(html).toContain("Top 3 Raids</h1>");
-    expect(html).toMatch(/Charnier<\/h2>.*1765.*1790.*1815.*Coming February 2027/s);
+    expect(html).not.toContain("Top 3 Raids");
+    // Older raids: folded away, newest first down to Valtan.
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>Older raids/);
+    expect(html).toMatch(/<h3>Kazeros<\/h3>.*<h3>Thaemine<\/h3>.*<h3>Valtan<\/h3>.*Valtan card/s);
+    expect(html.match(/>Legendary Card</g)).toHaveLength(OLD_RAIDS.length);
+    for (const r of OLD_RAIDS) for (const i of [r.slug, ...r.drops.flatMap((d) => d.icons)]) expect(existsSync(`public/raids/old/${i}.webp`), i).toBe(true);
+    expect(html).toMatch(/Charnier<\/h2>.*Hard.*Master.*Nightmare.*Coming February 2027/s);
     expect(html.match(/>Memorizer/g)).toHaveLength(5);
   });
 

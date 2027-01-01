@@ -1,0 +1,138 @@
+/* Raid card styles from src/styles.css, saved 2027-01-01. */
+.p2raid { overflow: hidden; border-radius: var(--radius); background: var(--surface-card); border: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr); }
+.p2raid--soon { position: relative; }
+.p2raid__soon { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.78); color: var(--gold-2); font-size: clamp(1.25rem, 3vw, 1.9rem); font-weight: 700; text-align: center; text-shadow: 0 2px 12px #000; }
+.p2raid__art { position: relative; min-height: 320px; }
+.p2raid__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+/* The art keeps its background, so it fades into the card instead of ending in a hard edge. */
+.p2raid__art img { mask-image: linear-gradient(90deg, #000 72%, transparent); }
+.p2raid__body { padding: 20px 28px 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: center; min-width: 0; }
+.p2raid__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.p2raid__head h2 { font-size: 1.5rem; }
+/* Solo / Party: a gold pill slides under the picked half. */
+.p2tabs { position: relative; cursor: pointer; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.p2tabs::before { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 999px; background: var(--gold); transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1); }
+.p2tabs[data-mode="party"]::before { transform: translateX(100%); }
+.p2tabs { font: inherit; font-size: 0.86rem; font-weight: 600; text-align: center; }
+.p2tabs span { position: relative; padding: 6px 16px; color: var(--muted); transition: color 0.2s ease; }
+.p2tabs:hover span { color: var(--text); }
+.p2tabs span[data-on], .p2tabs:hover span[data-on] { color: #14100a; }
+/* Difficulties and drops the chosen mode doesn't have: same place, dimmed. */
+.p2raid tr > *, .p2drops__chance li { transition: opacity 0.2s ease; }
+.p2raid tr.p2off > *, .p2raid tr > .p2off, .p2drops__chance .p2off, .p2drops__peek .p2off { opacity: 0.14; }
+.p2drops__peek span { display: flex; transition: opacity 0.2s ease; }
+.p2table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.p2table th, .p2table td { padding: 8px; text-align: right; white-space: nowrap; border-top: 1px solid var(--border); }
+/* Fixed widths: "all bound" / "25,000g bound" must not push the other columns when the mode changes. */
+.p2raid__body .p2table { table-layout: fixed; }
+.p2raid__body .p2table th:nth-child(1) { width: 31%; }
+.p2raid__body .p2table th:nth-child(2) { width: 19%; }
+.p2raid__body .p2table th:nth-child(3) { width: 25%; }
+.p2table thead th { border-top: 0; color: var(--muted); font-size: 0.76rem; font-weight: 600; }
+.p2table th:first-child { text-align: left; padding-left: 0; }
+.p2table td:last-child, .p2table th:last-child { padding-right: 0; }
+.p2table small { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 400; }
+.p2table tbody tr { animation: p2row 0.3s ease backwards; }
+.p2table tbody tr:nth-child(2) { animation-delay: 0.04s; }
+.p2table tbody tr:nth-child(3) { animation-delay: 0.08s; }
+@keyframes p2row { from { opacity: 0; transform: translateY(6px); } }
+.p2table__gold { color: var(--gold-2); font-weight: 700; }
+.p2table .cp { font-size: inherit; vertical-align: middle; }
+.p2diff { display: inline-flex; vertical-align: middle; align-items: center; gap: 8px; font-weight: 700; }
+.p2diff--normal { color: #a9cf5a; }
+.p2diff--hard { color: #7db4ee; }
+.p2diff--master { color: #f0a95a; }
+.p2diff--nightmare { color: var(--nm); }
+.p2links { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 0.8rem; }
+.p2links span { display: inline-flex; gap: 10px; color: var(--muted); }
+.p2links a { color: var(--text); }
+.p2links .p2links__dps { margin-left: auto; color: var(--muted); }
+.p2note { margin: 0; padding: 10px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-card); font-size: 0.88rem; color: var(--muted); }
+.p2note strong { color: var(--gold-2); }
+.p2grade--rare { color: #5bb8f5; }
+.p2grade--epic { color: #c67bf0; }
+.p2grade--legendary { color: #f5a623; }
+.p2grade--relic { color: #f0703c; }
+.p2grade--ancient { color: #e3c7a1; }
+.p2links a:hover { color: var(--gold-2); }
+/* Drops: opens and closes by animating a grid row between 0 and its full height. */
+.p2drops { grid-column: 1 / -1; border-top: 1px solid var(--border); }
+.p2drops__toggle { width: 100%; display: flex; align-items: center; gap: 14px; padding: 11px 24px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; transition: background-color 0.2s ease; }
+.p2drops__toggle:hover { background: var(--surface-2); }
+.p2drops__toggle::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.3s ease; }
+.p2drops[data-open] .p2drops__toggle::after { transform: translateY(3px) rotate(225deg); }
+.p2drops__peek { display: flex; min-width: 0; overflow: hidden; gap: 6px; transition: opacity 0.2s ease; }
+.p2drops[data-open] .p2drops__peek { opacity: 0; }
+.p2drops img { border-radius: 6px; background: var(--surface-2); flex: none; }
+.p2drops__clip { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease; }
+.p2drops[data-open] .p2drops__clip { grid-template-rows: 1fr; opacity: 1; }
+.p2drops__body { min-height: 0; overflow: hidden; padding-inline: 24px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 56px; }
+.p2table--drops { --tier: 96px; table-layout: fixed; width: calc(290px + 4 * var(--tier)); max-width: 100%; margin-bottom: 16px; }
+.p2table--drops tr > :not(:first-child) { width: var(--tier); }
+.p2table--drops th, .p2table--drops td { padding: 5px 14px; }
+.p2table--drops tbody th { font-size: 0.9rem; font-weight: 600; }
+.p2item { display: flex; align-items: center; gap: 10px; }
+.p2gear { text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.p2gear:hover { color: var(--gold-2); }
+.p2table .p2gear small { display: inline; }
+.p2foot { margin: 72px 0 0; padding: 14px 0 0; border-top: 1px solid var(--border); list-style: none; color: var(--muted); font-size: 0.75rem; line-height: 1.6; opacity: 0.75; }
+.p2foot li { padding-left: 14px; position: relative; }
+.p2foot li::before { content: "•"; position: absolute; left: 2px; }
+.p2foot a { color: inherit; text-decoration: underline; }
+.xfer__conv dd small { display: block; margin-top: 2px; }
+.p2gear::after { content: ""; width: 6px; height: 6px; border: solid var(--gold); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.3s ease; }
+.p2gear[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+/* Grades under Gear: one block that opens like Drops itself. Its inner table has the same fixed columns, so they line up. */
+.p2table .p2fold > td { padding: 0; border-top: 0; }
+.p2fold__clip { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease; }
+.p2fold[data-open] .p2fold__clip { grid-template-rows: 1fr; opacity: 1; }
+.p2fold__clip > .p2table { display: block; min-height: 0; overflow: hidden; margin: 0; }
+.p2fold__clip tbody { display: table; table-layout: fixed; width: 100%; }
+.p2fold__clip tbody tr { animation: none; }
+.p2fold__clip th, .p2fold__clip td { font-size: 0.88rem; }
+.p2grade { display: flex; align-items: center; gap: 8px; padding-left: 38px; white-space: nowrap; }
+.p2drops .p2grade img { background: none; width: 20px; height: 20px; margin: 0 4px 0 -32px; }
+.p2table--drops .p2fold__source td { width: auto; padding-block: 3px; text-align: right; font-size: 0.75rem; }
+.p2fold__source a { color: var(--muted); }
+.p2fold__source a:hover { color: var(--gold-2); }
+.p2drops__chance { margin-bottom: 16px; }
+.p2drops__chance h3 { padding: 5px 0; color: var(--muted); font-size: 0.76rem; font-weight: 600; }
+.p2drops__chance ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.p2drops__chance li { font-size: 0.9rem; font-weight: 600; }
+@media (max-width: 860px) { .p2raid { grid-template-columns: minmax(0, 1fr); } .p2raid__art { min-height: 0; aspect-ratio: 4 / 3; max-height: 340px; width: 100%; } .p2raid__art img { mask-image: linear-gradient(#000 72%, transparent); } .p2raid__body { padding: 8px 20px 14px; } }
+@media (max-width: 640px) {
+  .p2raid__body, .p2drops__body, .p2drops__toggle { padding-inline: 14px; }
+  .p2drops__peek { gap: 4px; }
+  .p2drops__peek img { width: 20px; height: 20px; }
+  .p2table th, .p2table td { padding: 8px 4px; font-size: 0.82rem; }
+  .p2table thead th { font-size: 0.68rem; }
+  .p2diff { gap: 5px; }
+  .p2diff img { width: 18px; height: 18px; }
+  .p2table--drops { --tier: 56px; width: 100%; }
+  /* Always two lines high: "0.07% Ancient" wraps, "1% Ancient" doesn't. */
+  .p2table--drops td small { white-space: normal; min-height: 2lh; }
+  .p2table small { font-size: 0.7rem; }
+  .p2table--drops thead th { font-size: 0.62rem; letter-spacing: -0.02em; }
+  .p2table--drops tbody th { white-space: normal; font-size: 0.8rem; }
+  .p2table--drops img { width: 24px; height: 24px; }
+  .p2item { gap: 7px; }
+  .p2table .p2gear small { display: none; }
+  .p2grade { gap: 6px; padding-left: 31px; }
+  .p2drops .p2grade img { width: 18px; height: 18px; margin: 0 3px 0 -27px; }
+}
+@media (max-width: 385px) {
+  .p2raid__body, .p2drops__body, .p2drops__toggle { padding-inline: 10px; }
+  .p2table th, .p2table td { padding-inline: 2px; font-size: 0.76rem; }
+  .p2table thead th, .p2table small { font-size: 0.62rem; }
+  .p2table--drops thead th { font-size: 0.56rem; }
+  .p2table--drops { --tier: 50px; }
+  .p2table--drops tbody th, .p2fold__clip td { font-size: 0.75rem; }
+  .p2diff img { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .p2table tbody tr { animation: none; } .p2tabs::before, .p2drops__clip, .p2drops__toggle::after, .p2gear::after, .p2fold__clip { transition: none; } }
+
+/* Raids: on wide screens the title stands left of the cards, so they start at the top. */
+@media (min-width: 1640px) {
+  .raidspage { position: relative; }
+  .raidspage__head { position: absolute; top: 0; right: calc(100% + 32px); white-space: nowrap; }
+}

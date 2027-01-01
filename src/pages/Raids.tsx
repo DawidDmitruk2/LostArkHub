@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { CoinIcon, CombatPowerIcon, fmtG } from "../components/Gold";
-import { PART2_RAIDS, PART2_RAIDS_SOURCE, GRADE_ODDS_URL, chanceDrops, gradeOdds, guaranteedDrops, tiersFor, type Part2Mode, type Part2Raid, type Part2Tier } from "../data/part2Raids";
+import { PART2_RAIDS, GRADE_ODDS_URL, chanceDrops, gradeOdds, guaranteedDrops, tiersFor, type Part2Mode, type Part2Raid, type Part2Tier } from "../data/part2Raids";
+import { OLD_RAIDS } from "../data/oldRaids";
 import { MIN_DPS_SHEET, RAID_GUIDES } from "../data/raids";
 import { translateUrl } from "../lib/feeds";
 
@@ -80,7 +81,6 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
           <thead>
             <tr>
               <th scope="col">Difficulty</th>
-              <th scope="col">Item level</th>
               <th scope="col">Combat Power</th>
               <th scope="col">Gold</th>
             </tr>
@@ -93,7 +93,6 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
                   <th scope="row">
                     <Difficulty name={t.name} />
                   </th>
-                  <td>{t.ilvl}</td>
                   <td>
                     <span className="cp cp--dps">
                       <CombatPowerIcon /> {t.combatPower.toLocaleString("en-US")}
@@ -242,12 +241,7 @@ function RaidCard({ raid }: { raid: Part2Raid }) {
   );
 }
 
-/** Charnier's item levels as announced for Korea at LOA ON (Normal, solo only, is 1740); the West has posted none yet. */
-const UPCOMING_LEVELS = [
-  ["Hard", 1765],
-  ["Master", 1790],
-  ["Nightmare", 1815],
-] as const;
+const UPCOMING_DIFFICULTIES = ["Hard", "Master", "Nightmare"] as const;
 
 /** The next raid, under a "Coming" overlay. The picture is its Gate 1 boss, from the LOA ON Winter 2026 stream. */
 function UpcomingRaid() {
@@ -267,18 +261,16 @@ function UpcomingRaid() {
           <thead>
             <tr>
               <th scope="col">Difficulty</th>
-              <th scope="col">Item level</th>
               <th scope="col">Combat Power</th>
               <th scope="col">Gold</th>
             </tr>
           </thead>
           <tbody>
-            {UPCOMING_LEVELS.map(([name, ilvl]) => (
+            {UPCOMING_DIFFICULTIES.map((name) => (
               <tr key={name}>
                 <th scope="row">
                   <Difficulty name={name} />
                 </th>
-                <td>{ilvl}</td>
                 <td>-</td>
                 <td>-</td>
               </tr>
@@ -291,20 +283,57 @@ function UpcomingRaid() {
   );
 }
 
+/** Everything from Kazeros back to Valtan, folded away until asked for. */
+function OldRaids() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="oldraids" data-open={open || undefined}>
+      <button type="button" className="oldraids__toggle" aria-expanded={open} aria-controls="older-raids" onClick={() => setOpen((o) => !o)}>
+        Older raids
+        <small>Kazeros to Valtan</small>
+      </button>
+      <div className="oldraids__clip" id="older-raids" inert={!open}>
+        <div className="oldraids__body">
+          <p className="oldraids__note">No gold or materials anymore, only cards and sometimes a collectible.</p>
+          <ul className="oldraids__grid">
+            {OLD_RAIDS.map((r) => (
+              <li key={r.slug} className="oldraid">
+                <img className="oldraid__art" src={`/raids/old/${r.slug}.webp`} alt="" width={320} height={320} loading="lazy" />
+                <div className="oldraid__body">
+                  <h3>{r.name}</h3>
+                  <span className="muted">{r.kind}</span>
+                  <ul>
+                    <li>
+                      <img src="/items/card.webp" alt="" width={22} height={22} loading="lazy" />
+                      <span>Legendary Card</span>
+                    </li>
+                    {r.drops.map((d) => (
+                      <li key={d.name}>
+                        {d.icons.map((i) => (
+                          <img key={i} className={i.startsWith("card-") && i !== "card-pack" ? "oldraid__card" : undefined} src={`/raids/old/${i}.webp`} alt="" width={22} height={22} loading="lazy" />
+                        ))}
+                        <span>
+                          {d.name}
+                          {d.hard && <small className="p2diff--hard"> Hard</small>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Part 2 raids: entry requirements, gold and drops per difficulty. */
 export function Raids() {
   return (
     <section className="page">
-      <header className="page__head">
-        <h1>Top 3 Raids</h1>
-        <p className="muted">
-          Numbers from the{" "}
-          <a href={translateUrl(PART2_RAIDS_SOURCE)} target="_blank" rel="noopener noreferrer">
-            official Korean table
-          </a>
-          . They apply once Part 2 arrives, and may change for our version.
-        </p>
-      </header>
+      <h1 className="sr-only">Raids</h1>
       <p className="p2note">
         <strong>In development: flex raids.</strong> Two or three players team up and Companions fill the empty spots. Announced for Korea, no date yet.{" "}
         <a href="https://www.invenglobal.com/articles/30471/lost-ark-part-2-removes-endgame-item-level-gates-next-week" target="_blank" rel="noopener noreferrer">
@@ -315,6 +344,7 @@ export function Raids() {
         <RaidCard key={r.slug} raid={r} />
       ))}
       <UpcomingRaid />
+      <OldRaids />
       <ul className="p2foot">
         <li>Since December 30, Korea checks only Combat Power, not item level.</li>
         <li>Each character earns gold from 2 raids a week. Solo is with 3 Companions (NPCs), and all its gold is character-bound.</li>

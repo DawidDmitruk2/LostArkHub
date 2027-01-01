@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Category } from "../components/Category";
 import type { CategoryIconName } from "../components/CategoryIcon";
 import { EntryEditor, EntryTools, toLines, type EntryField, type EntryValues } from "../components/EntryEditor";
-import { CODEX, CODEX_CATEGORIES, ITEM_ICONS, ITEM_TRANSFER, type CodexCategory, type CodexItem } from "../data/codex";
+import { CODEX, CODEX_CATEGORIES, ITEM_ICONS, type CodexCategory, type CodexItem } from "../data/codex";
 import { moved, usePageContent } from "../lib/pageContent";
 
 /** Accent colour and icon per category. */
@@ -111,23 +111,12 @@ export function Codex() {
 
   return (
     <section className="page">
-      <header className="page__head guides__head">
-        <div>
-          <h1>Item codex</h1>
-          <p className="muted">
-            Part 2 items: what they're for and where to get them. For your old items, see{" "}
-            <a href={ITEM_TRANSFER} target="_blank" rel="noopener noreferrer">
-              what each one becomes
-            </a>
-            .
-          </p>
-        </div>
-        {canEdit && (
-          <button className={`btn ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-            {editing ? "Done" : "Edit codex"}
-          </button>
-        )}
-      </header>
+      <h1 className="sr-only">Item codex</h1>
+      {canEdit && (
+        <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+          {editing ? "Done" : "Edit codex"}
+        </button>
+      )}
       <div className="toolbar">
         <input className="search" type="search" placeholder="Search an item, use or source…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="chips chips--plain" role="group" aria-label="Filter by category">

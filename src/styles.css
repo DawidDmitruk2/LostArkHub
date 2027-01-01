@@ -139,6 +139,7 @@ button { font: inherit; color: inherit; }
 .sync--error .sync__dot { background: var(--red); }
 
 /* ---------- Pages ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 main { flex: 1 0 auto; display: flex; flex-direction: column; padding: 40px 0 56px; }
 main > .page { flex: 0 0 auto; }
 /* Page content keeps its original 1120px width; only the top bar and the home page use the full screen. */
@@ -237,7 +238,10 @@ main > .page--home { flex: 1 0 auto; gap: 0; }
   border: 1px solid var(--border-strong); background: var(--surface); font-size: 0.8rem; color: var(--muted);
 }
 .raidsleft__num { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
-.raidsleft--done { color: var(--green); border-color: rgb(95 208 138 / 0.35); font-weight: 600; }
+/* All done: it steps back like a finished character's card in the planner. */
+.raidsleft--done { border-color: var(--border); background: color-mix(in srgb, var(--surface-card) 15%, transparent); color: color-mix(in srgb, var(--muted) 45%, transparent); transition: color 0.2s; }
+.raidsleft--done .raidsleft__num { color: inherit; }
+.raidsleft--done:hover { color: color-mix(in srgb, var(--muted) 75%, transparent); }
 
 /* Server status, top right of the home page. */
 .serverstatus {
@@ -432,6 +436,7 @@ html:has(.page--planner) { overflow-anchor: none; }
   .page--planner .charcards .gatepill { padding-block: calc(2px + var(--grow) * 0.08 - var(--squeeze) * 0.25); }
 }
 .planner__toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+.planner__toolbar .btn { height: 36px; padding-block: 0; }
 .planner__empty { padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
 /* Fixed columns so a typical 6-character roster lays out evenly: 3 + 3 on desktop, 2 + 2 + 2 on tablets, 1 per row on phones. */
 .charcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
@@ -1557,6 +1562,8 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 /* ---------- Guides: owner editing ---------- */
 .guides__head { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .guides__head > .btn { flex: none; }
+/* Pages without a visible title: the edit button gets its own row. */
+.page__edit { align-self: flex-end; }
 /* Phones: the edit button sits beside the title, so the text below keeps the full width. */
 @media (max-width: 560px) { .guides__head > .btn { position: absolute; top: 0; right: 0; } }
 .guidetile { position: relative; display: flex; }
@@ -1815,9 +1822,8 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
 .p2table th, .p2table td { padding: 8px; text-align: right; white-space: nowrap; border-top: 1px solid var(--border); }
 /* Fixed widths: "all bound" / "25,000g bound" must not push the other columns when the mode changes. */
 .p2raid__body .p2table { table-layout: fixed; }
-.p2raid__body .p2table th:nth-child(1) { width: 31%; }
-.p2raid__body .p2table th:nth-child(2) { width: 19%; }
-.p2raid__body .p2table th:nth-child(3) { width: 25%; }
+.p2raid__body .p2table th:nth-child(1) { width: 38%; }
+.p2raid__body .p2table th:nth-child(2) { width: 31%; }
 .p2table thead th { border-top: 0; color: var(--muted); font-size: 0.76rem; font-weight: 600; }
 .p2table th:first-child { text-align: left; padding-left: 0; }
 .p2table td:last-child, .p2table th:last-child { padding-right: 0; }
@@ -1920,6 +1926,29 @@ button.noteswitch__pill:not(.noteswitch__pill--current) { cursor: pointer; }
   .p2diff img { width: 15px; height: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .p2table tbody tr { animation: none; } .p2tabs::before, .p2drops__clip, .p2drops__toggle::after, .p2gear::after, .p2fold__clip { transition: none; } }
+
+.oldraids__toggle { width: 100%; display: flex; align-items: baseline; gap: 10px; padding: 12px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-card); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; transition: background-color 0.2s ease; }
+.oldraids__toggle:hover { background: var(--surface-2); }
+.oldraids__toggle small { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+.oldraids__toggle::after { content: ""; flex: none; align-self: center; width: 8px; height: 8px; margin-left: auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.3s ease; }
+.oldraids[data-open] .oldraids__toggle::after { transform: translateY(3px) rotate(225deg); }
+.oldraids__clip { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease; }
+.oldraids[data-open] .oldraids__clip { grid-template-rows: 1fr; opacity: 1; }
+.oldraids__body { min-height: 0; overflow: hidden; }
+.oldraids__note { margin: 0; padding: 14px 0 12px; color: var(--muted); font-size: 0.84rem; }
+.oldraids ul { list-style: none; margin: 0; padding: 0; }
+.oldraids__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.oldraid { display: grid; grid-template-columns: 96px minmax(0, 1fr); min-height: 112px; overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-card); }
+.oldraid__art { width: 100%; height: 112px; object-fit: cover; object-position: top; mask: linear-gradient(90deg, #000 70%, transparent) intersect, linear-gradient(#000 75%, transparent); }
+.oldraid__body { padding: 10px 12px 10px 10px; min-width: 0; font-size: 0.76rem; }
+.oldraid__body h3 { font-size: 0.98rem; line-height: 1.25; }
+.oldraid__body ul { display: grid; gap: 5px; margin-top: 7px; }
+.oldraid__body li { display: flex; align-items: center; gap: 7px; line-height: 1.3; }
+.oldraid__body li img { flex: none; width: 22px; height: 22px; border-radius: 4px; }
+.oldraid__body li .oldraid__card { width: 18px; height: 26px; margin-inline: 2px; border-radius: 2px; }
+.oldraid__body li img + img { margin-left: -14px; }
+.oldraid__body li .oldraid__card + .oldraid__card { margin-left: -13px; }
+@media (prefers-reduced-motion: reduce) { .oldraids__clip, .oldraids__toggle::after { transition: none; } }
 
 /* ---------- Item codex ---------- */
 .codex { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 8px; }

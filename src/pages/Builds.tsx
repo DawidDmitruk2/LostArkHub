@@ -245,17 +245,28 @@ export function Builds({ part1 = false }: { part1?: boolean }) {
 
   return (
     <section className="page">
-      <header className="page__head guides__head">
-        <div>
-          <h1>{part1 ? "Builds" : "Guides"}</h1>
-          <p className="muted">Community class guides from Lost Ark Nexus. Pick a class to open its guide.</p>
-        </div>
-        {canEdit && (
-          <button className={`btn ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-            {editing ? "Done" : "Edit classes"}
-          </button>
-        )}
-      </header>
+      {part1 ? (
+        <header className="page__head guides__head">
+          <div>
+            <h1>Builds</h1>
+            <p className="muted">Community class guides from Lost Ark Nexus. Pick a class to open its guide.</p>
+          </div>
+          {canEdit && (
+            <button className={`btn ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+              {editing ? "Done" : "Edit classes"}
+            </button>
+          )}
+        </header>
+      ) : (
+        <>
+          <h1 className="sr-only">Guides</h1>
+          {canEdit && (
+            <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+              {editing ? "Done" : "Edit classes"}
+            </button>
+          )}
+        </>
+      )}
       {!part1 && <GuideTabs path="/builds" />}
 
       <div className="toolbar">

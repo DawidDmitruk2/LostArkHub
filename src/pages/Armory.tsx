@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CombatPowerIcon } from "../components/Gold";
 import sample from "../data/armorySample.json";
+import { titleStyle } from "../data/titles";
 import { GRADES } from "../lib/infusion";
 import "./armory.css";
 
@@ -38,6 +39,8 @@ interface Core {
   type: string;
   planet: string;
   name: string;
+  /** Order cores only: which of the class's cores for that slot it is, 1 to 3. */
+  number?: number;
   points: number;
   icon: string;
   grade: string;
@@ -46,10 +49,14 @@ interface Core {
 }
 
 const c = sample;
+const TITLE = titleStyle(c.title);
 const GEAR = sample.gear as unknown as Gear[];
 const SKILLS = sample.skills as Skill[];
 const CORES = sample.cores as unknown as Core[];
 const TOP = GRADES.length - 1;
+/** A Combat Style is a fixed chain: the style itself, then five nodes. Each opens at the next of these combat levels. `off` is a node the player hasn't selected. */
+const STYLE_NODES: { name: string; icon: string; text: string; off?: boolean }[] = sample.style.nodes;
+const NODE_LEVELS = [50, 52, 54, 56, 58, 60];
 
 const img = (path: string) => `https://cdn-lostark.game.onstove.com/${path}`;
 const num = (n: number, digits = 0) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -65,7 +72,10 @@ const Decimals = ({ value }: { value: number }) => {
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** What an Ark Grid total does, where its short name doesn't say it. */
-const GRID_TEXT: Record<string, string> = { "Attack Power": "Atk. Power", "Boss Damage": "Damage to Boss or above monsters", "Ally Damage": "Ally Damage Enhancement Effect" };
+const GRID_TEXT: Record<string, string> = { "Attack Power": "Atk. Power", "Boss Damage": "Damage to Boss or above monsters", "Ally Damage": "Ally Damage Enhancement Effect", "Ally Attack": "Ally Atk. Power Enhancement Effect" };
+/** Damage effects first, then support. */
+const GRID_ORDER = ["Attack Power", "Boss Damage", "Additional Damage", "Brand Power", "Ally Damage", "Ally Attack"];
+const GRID_FX = [...(sample.gridFx as [name: string, level: number, value: string][])].sort((a, b) => GRID_ORDER.indexOf(a[0]) - GRID_ORDER.indexOf(b[0]));
 const grouped = (value: string) => value.replace(/\d+/, (d) => Number(d).toLocaleString("en-US"));
 
 const Star = ({ label }: { label: string }) => (
@@ -256,21 +266,23 @@ function SkillCode({ code }: { code: string }) {
 }
 
 export default function Armory() {
-  const gems = SKILLS.flatMap((s) => [s.damage, s.cooldown]).filter((g): g is Gem => !!g);
   return (
     <section className="page armory">
-      <p className="arm-note muted small">Design preview with sample data. Hover or tap anything for details.</p>
+      <p className="arm-note muted small">Design preview with a Part 1 character. Part 2 parts are examples: infusion, refining, the new gear slots and the Ark Passive points. Hover or tap anything for details.</p>
 
       <div className="arm-top">
-        <div className="arm-side">
-          <aside className="card arm-hero">
-          <img className="arm-hero__img" src={c.image} alt={`${c.name}, ${c.className}`} width={612} height={708} />
+        <div className="card arm-side">
+          <div className="arm-hero">
+          <img className="arm-hero__img arm-hero__img--wide" src={c.image} alt={`${c.name}, ${c.className}`} width={612} height={708} />
+          <p className="arm-hero__where">
+            {c.className} · {c.server} ({c.region})
+          </p>
           <div className="arm-hero__info">
-            <span className="arm-hero__title">{c.title}</span>
+            <span className="arm-hero__title" data-grade={TITLE.grade}>
+              {TITLE.icon && <img src={TITLE.icon} alt="" height={20} />}
+              {c.title}
+            </span>
             <h1>{c.name}</h1>
-            <p className="muted small">
-              {c.className} · {c.server} ({c.region})
-            </p>
             <dl className="arm-hero__nums">
               <div>
                 <dt>Item level</dt>
@@ -285,8 +297,8 @@ export default function Armory() {
               </div>
             </dl>
           </div>
-        </aside>
-        <section className="card arm-box">
+        </div>
+        <section className="arm-box">
           <h2>Stats</h2>
           <ul className="arm-list arm-list--tight">
             {c.stats.map((s) => (
@@ -345,40 +357,44 @@ export default function Armory() {
         </section>
 
         <section className="card arm-box arm-ark">
+          {/* The style's own icon, enlarged and blurred, colours the card behind the style. */}
+          <img className="arm-ark__glow" src={img(c.style.icon)} alt="" aria-hidden="true" />
           <h2>Ark Passive</h2>
-          <div className="arm-style">
-            {/* The first node is the style itself. */}
-            <Tip className="arm-style__main" icon={c.style.icon} title={c.style.name} sub="Combat Style" body={<p>{c.style.nodes[0].text}</p>}>
-              <img src={img(c.style.icon)} alt="" width={68} height={68} />
-              <span>
-                <span className="muted small">Combat Style</span>
-                <b>{c.style.name}</b>
-              </span>
-            </Tip>
+          <div className="arm-ark__body">
+            <div className="arm-ark__main">
+              <Tip className="arm-style" icon={c.style.icon} title={c.style.name} sub={`Combat Style · Combat Level ${NODE_LEVELS[0]}`} body={STYLE_NODES[0].text && <p>{STYLE_NODES[0].text}</p>}>
+                <img src={img(c.style.icon)} alt="" width={76} height={76} />
+                <span>
+                  <span className="muted small">Combat Style</span>
+                  <b>{c.style.name}</b>
+                </span>
+              </Tip>
+              <ul className="arm-nodes">
+                {STYLE_NODES.slice(1).map((n, i) => {
+                  const level = NODE_LEVELS[i + 1];
+                  return (
+                    <li key={n.name} data-off={n.off || undefined}>
+                      <Tip className="arm-node" icon={n.icon} title={n.name} sub={n.off ? `Not selected · Combat Level ${level}` : `Combat Level ${level}`} body={n.text && <p>{n.text}</p>}>
+                        <img src={img(n.icon)} alt={n.off ? `${n.name}, not selected` : n.name} width={42} height={42} />
+                        <span>Lv. {level}</span>
+                      </Tip>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             <ul className="arm-points">
               {c.style.points.map((p) => (
                 <li key={p.name}>
                   <Tip className="arm-point" icon={p.icon} title={p.name} sub={`${p.points} ${p.points === 1 ? "point" : "points"}`} body={<><b className="arm-tip__amount">{p.name} {p.amount}</b><p>{p.text}</p></>}>
-                    <span className="arm-point__ring">
-                        <img src={img(p.icon)} alt="" width={40} height={40} />
-                      </span>
-                      <b>{p.points}</b>
-                      <span className="arm-point__name">{p.name === "Specialization" ? "Spec" : p.name}</span>
-                    </Tip>
+                    <img src={img(p.icon)} alt="" width={26} height={26} />
+                    <span>{p.name === "Specialization" ? "Spec" : p.name}</span>
+                    <b>{p.points}</b>
+                  </Tip>
                 </li>
               ))}
             </ul>
           </div>
-          <ul className="arm-nodes">
-            {c.style.nodes.slice(1).map((n) => (
-              <li key={n.name}>
-                <Tip className="arm-node" icon={n.icon} title={n.name} sub={`${c.style.name} passive`} body={<p>{n.text}</p>}>
-                  <img src={img(n.icon)} alt="" width={50} height={50} />
-                  <span>{n.name}</span>
-                </Tip>
-              </li>
-            ))}
-          </ul>
         </section>
       </div>
 
@@ -386,7 +402,7 @@ export default function Armory() {
         <header className="arm-box__head">
           <h2>Ark Grid</h2>
           <ul className="arm-totals">
-            {c.gridFx.map(([name, level, value]) => (
+            {GRID_FX.map(([name, level, value]) => (
               <li key={name}>
                 <Tip title={String(name)} sub={`Level ${level}, from all Astrogems`} body={<p>{GRID_TEXT[name] ?? name} {value}</p>}>
                   {name} <i>{level}</i>
@@ -416,6 +432,7 @@ export default function Armory() {
               >
                 <span className={`arm-icon arm-icon--${core.grade}`}>
                   <img src={img(core.icon)} alt="" width={44} height={44} />
+                  {core.number && <b className="arm-cores__num" data-n={core.number}>{core.number}</b>}
                 </span>
                 <span className="arm-cores__main">
                   <span className="muted">
@@ -454,12 +471,7 @@ export default function Armory() {
       </section>
 
       <section className="card arm-box">
-        <header className="arm-box__head">
-          <h2>Skills and gems</h2>
-          <span className="muted small">
-            {gems.length} gems, average level {num(gems.reduce((a, g) => a + g.level, 0) / gems.length, 1)}
-          </span>
-        </header>
+        <h2>Skills and gems</h2>
         <ul className="arm-skills">
           {SKILLS.map((s) => (
             <li key={s.name}>
@@ -470,7 +482,7 @@ export default function Armory() {
               <span className="arm-skills__name">{s.name}</span>
               <span className="arm-tripods">
                 {s.tripods.map((t, i) => (
-                  <Tip key={i} className="arm-tripod" icon={t.icon} title={t.name} sub={`Tier ${i + 1}, option ${t.slot}`} body={<p>{t.text}</p>}>
+                  <Tip key={i} className="arm-tripod" icon={t.icon} title={t.name} sub={`Tier ${i + 1}, option ${t.slot}`} body={t.text && <p>{t.text}</p>}>
                     <img src={img(t.icon)} alt={t.name} width={32} height={32} />
                     <b>{t.slot}</b>
                   </Tip>

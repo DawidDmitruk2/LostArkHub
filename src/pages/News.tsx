@@ -523,9 +523,7 @@ export function News({ path = "/news", dots }: { path?: string; dots?: NewsDots 
   const tab = NEWS_TABS.find((t) => t.path === path) ?? NEWS_TABS[0];
   return (
     <section className={`page ${tab.path === "/news/tldr" ? "page--tldrtab" : ""}`}>
-      <header className="page__head">
-        <h1>News</h1>
-      </header>
+      <h1 className="sr-only">News</h1>
       <nav className="subtabs" aria-label="News sections">
         {NEWS_TABS.map((t) => (
           <a key={t.path} href={t.path} onClick={linkHandler(t.path)} className="subtab" aria-current={t === tab ? "page" : undefined}>

@@ -153,7 +153,7 @@ const searchText = (l: PageGuideLink) => [l.title, l.blurb, ...(isNewPlayerLink(
 const fetched = new Map<string, PageGuideSection[]>();
 
 /** An owner-editable list of guide links, stored at `endpoint`; `defaults` shows until the owner saves their own. */
-function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: string; defaults: PageGuideSection[]; intro: ReactNode; tabs?: ReactNode; children?: ReactNode }) {
+function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: string; defaults: PageGuideSection[]; intro?: ReactNode; tabs?: ReactNode; children?: ReactNode }) {
   const { status } = useAuth();
   const [sections, setSections] = useState<PageGuideSection[]>(() => fetched.get(endpoint) ?? defaults);
   const [canEdit, setCanEdit] = useState(false);
@@ -234,19 +234,30 @@ function GuideList({ endpoint, defaults, intro, tabs, children }: { endpoint: st
 
   return (
     <section className="page">
-      <header className="page__head guides__head">
-        <div>
-          <h1>Guides</h1>
-          <p className="muted">
-            {intro}
-          </p>
-        </div>
-        {canEdit && (
-          <button className={`btn ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-            {editing ? "Done" : "Edit guides"}
-          </button>
-        )}
-      </header>
+      {intro ? (
+        <header className="page__head guides__head">
+          <div>
+            <h1>Guides</h1>
+            <p className="muted">
+              {intro}
+            </p>
+          </div>
+          {canEdit && (
+            <button className={`btn ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+              {editing ? "Done" : "Edit guides"}
+            </button>
+          )}
+        </header>
+      ) : (
+        <>
+          <h1 className="sr-only">Guides</h1>
+          {canEdit && (
+            <button className={`btn page__edit ${editing ? "" : "btn--ghost"}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+              {editing ? "Done" : "Edit guides"}
+            </button>
+          )}
+        </>
+      )}
       {tabs}
 
       {!loaded ? (
@@ -410,7 +421,6 @@ export function Guides() {
       endpoint="/api/guides?set=part2"
       defaults={PART2_GUIDES}
       tabs={<GuideTabs path="/guides" />}
-      intro="Guides and tools for the Part 2 systems. Korea has had Part 2 since December 23, so some links are Korean pages opened through Google Translate."
     >
       <Category title="Simulators" color="purple" icon="dice" size="half">
         <div className="cat__grid">

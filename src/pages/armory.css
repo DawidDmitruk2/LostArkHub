@@ -6,7 +6,9 @@
 /* 632px: the gear list with its infusion values. The character card shrinks before that does. */
 .arm-top { display: grid; grid-template-columns: minmax(260px, 430px) minmax(632px, 1fr); gap: 14px; }
 .arm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.arm-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Character and stats in one card. The line between them stops short of the edges, and the portrait fades into the card's colour. */
+.arm-side { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; --side: #12151e; background: var(--side); }
+.arm-side .arm-box { margin: 0 20px; padding: 16px 0; border-top: 1px solid var(--border-strong); }
 .arm-side .arm-hero { flex: 1; }
 .arm-box { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .arm-box h2 { font-size: 1rem; }
@@ -22,8 +24,16 @@
 /* Portrait: the picture's own background is #15181d, so the card uses it and the edges disappear. */
 .arm-hero { position: relative; overflow: hidden; padding: 0; background: #15181d; display: flex; flex-direction: column; justify-content: flex-end; min-height: 400px; }
 .arm-hero__img { position: absolute; inset: 0 0 auto; width: 100%; height: calc(100% - 90px); object-fit: cover; object-position: 50% 18%; }
-.arm-hero__info { position: relative; padding: 90px 20px 18px; background: linear-gradient(transparent, rgb(13 15 20 / 0.88) 45%, #0d0f14); }
-.arm-hero__title { color: var(--gold); font-size: 0.8rem; }
+/* The sample's portrait has wide empty borders. Smilegate's own pictures don't: drop this class with them. */
+.arm-hero__img--wide { scale: 2.9; transform-origin: 51% 54%; }
+.arm-hero__info { position: relative; padding: 90px 20px 18px; background: linear-gradient(transparent, rgb(18 21 30 / 0.88) 50%, var(--side) 85%); }
+.arm-hero__where { position: absolute; top: 14px; left: 20px; margin: 0; color: var(--muted); font-size: 0.75rem; opacity: 0.75; }
+.arm-hero__title { display: flex; align-items: center; gap: 6px; color: #8df901; font-size: 0.8rem; }
+.arm-hero__title[data-grade="2"] { color: #00b5ff; }
+.arm-hero__title[data-grade="3"] { color: #f99200; }
+.arm-hero__title[data-grade="4"] { color: #fa5d00; }
+.arm-hero__title[data-grade="5"] { color: #e3c7a1; }
+.arm-hero__title img { height: 20px; width: auto; }
 .arm-hero h1 { font-size: 1.7rem; }
 .arm-hero__nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 0; }
 .arm-hero__nums dt { color: var(--muted); font-size: 0.75rem; }
@@ -97,25 +107,37 @@
 .arm-list__end { display: flex; gap: 12px; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .arm-list__end .arm-slotlv { min-width: 62px; text-align: right; }
 
-.arm-ark { container-type: inline-size; }
-/* Five columns like the passives below, so the stat icons sit right above the last two. */
-.arm-style { display: grid; grid-template-columns: 3fr 2fr; align-items: center; }
-.arm-style__main { display: flex; align-items: center; gap: 14px; text-align: left; }
-.arm-style__main img { flex: none; border-radius: 50%; border: 2px solid rgb(224 183 90 / 0.65); box-shadow: 0 0 16px rgb(224 183 90 / 0.22); }
-.arm-style__main > span { display: flex; flex-direction: column; line-height: 1.3; }
-.arm-style__main b { color: var(--gold-2); font-size: 1.35rem; }
-.arm-points { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 0; }
-.arm-point { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.2; }
-.arm-point__ring { display: block; width: 32px; height: 32px; flex: none; padding: 2px; border-radius: 50%; background: linear-gradient(145deg, var(--gold-2), #7a5a1f 55%, var(--gold)); transition: box-shadow 0.15s; }
-.arm-point__ring img { display: block; width: 100%; height: 100%; border-radius: 50%; border: 2px solid #12141c; object-fit: cover; }
-.arm-point:hover .arm-point__ring { box-shadow: 0 0 14px rgb(224 183 90 / 0.4); }
-.arm-point b { position: absolute; left: calc(50% + 21px); top: 16px; translate: 0 -50%; font-size: 1rem; font-variant-numeric: tabular-nums; }
-.arm-point__name { color: var(--muted); font-size: 0.72rem; }
-.arm-nodes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: -4px !important; padding-top: 10px !important; border-top: 1px solid var(--border) !important; }
-.arm-node { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-.arm-node > span { color: var(--muted); font-size: 0.74rem; line-height: 1.15; }
-.arm-node img { display: block; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgb(224 183 90 / 0.45); transition: border-color 0.15s, box-shadow 0.15s; }
-.arm-node:hover img { border-color: var(--gold-2); box-shadow: 0 0 10px rgb(224 183 90 / 0.45); }
+/* Ark Passive, like the in-game window: the style and its chain of nodes, with the stats beside them. */
+.arm-ark { container-type: inline-size; position: relative; overflow: hidden; }
+.arm-ark > * { position: relative; }
+.arm-ark > .arm-ark__glow { position: absolute; top: -60px; left: -60px; width: 75%; height: 280px; object-fit: cover; filter: blur(44px); opacity: 0.16; mask-image: radial-gradient(closest-side, #000 30%, transparent); pointer-events: none; }
+.arm-ark__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px; }
+.arm-ark__main { display: grid; gap: 26px; min-width: 0; }
+.arm-style { display: flex; align-items: center; gap: 16px; }
+.arm-style img { flex: none; border-radius: 50%; border: 2px solid var(--gold); box-shadow: 0 0 0 4px rgb(10 12 18 / 0.6), 0 0 0 5px rgb(224 183 90 / 0.35), 0 6px 22px rgb(0 0 0 / 0.5); }
+.arm-style > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.arm-style b { color: var(--gold-2); font-size: 1.6rem; line-height: 1.12; text-shadow: 0 2px 10px rgb(0 0 0 / 0.6); }
+
+.arm-nodes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.arm-nodes > li { position: relative; }
+/* The line into a node is grey when that node isn't selected. */
+.arm-nodes > li + li::before { content: ""; position: absolute; top: 20px; left: calc(-50% + 25px); width: calc(100% - 50px); height: 2px; background: rgb(224 183 90 / 0.55); }
+.arm-node { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.arm-node > span { color: #c3c8d6; font-size: 0.72rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.arm-node img { display: block; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #b08d45; background: #12141c; transition: border-color 0.15s, box-shadow 0.15s; }
+.arm-node:hover img { border-color: var(--gold-2); box-shadow: 0 0 12px 2px rgb(224 183 90 / 0.4); }
+.arm-nodes > li[data-off]::before { background: var(--border-strong); }
+.arm-nodes > [data-off] img { border-color: #6b7080; filter: grayscale(1) brightness(0.5); box-shadow: none; }
+.arm-nodes > [data-off] .arm-node > span { color: var(--muted); opacity: 0.7; }
+
+.arm-points { display: grid; min-width: 148px; }
+.armory .arm-points { padding-left: 16px; border-left: 1px solid var(--border); }
+.arm-points > li + li { border-top: 1px solid var(--border); }
+.arm-point { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 0; font-size: 0.84rem; }
+.arm-point img { flex: none; display: block; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.arm-point > span { flex: 1; color: var(--muted); transition: color 0.15s; }
+.arm-point:hover > span { color: var(--text); }
+.arm-point b { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 
 .arm-totals { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); font-size: 0.82rem; }
 .arm-totals i { color: var(--gold-2); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -124,6 +146,11 @@
 .arm-core { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
 .arm-cores__main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; font-size: 0.74rem; }
 .arm-cores__name { font-size: 0.88rem; font-weight: 600; }
+/* Inside the core's square, in its corner. */
+.arm-icon > .arm-cores__num { right: 0; bottom: 0; min-width: 17px; border-width: 1px 0 0 1px; border-radius: 6px 0 7px; background: rgb(11 13 18 / 0.88); }
+.arm-cores__num[data-n="1"] { color: #7cc4ff; }
+.arm-cores__num[data-n="2"] { color: #7ddc9a; }
+.arm-cores__num[data-n="3"] { color: #ffb95e; }
 .arm-cores__pts { color: var(--ancient); font-variant-numeric: tabular-nums; }
 .arm-cores__gems { display: grid; grid-template-columns: repeat(4, 28px); gap: 4px; }
 .arm-astro { border-radius: 7px; border: 1px solid var(--border-strong); transition: box-shadow 0.15s; }
@@ -155,11 +182,17 @@
 .arm-code__copy:hover { border-color: var(--gold); }
 .arm-code__copy[data-done] { border-color: rgb(95 208 138 / 0.5); background: var(--green-soft); color: var(--green); }
 
+@container (max-width: 460px) {
+  .arm-style b { font-size: 1.3rem; }
+}
+/* Narrow with the stats still beside the nodes: smaller icons leave room for the line. */
+@container (min-width: 401px) and (max-width: 460px) {
+  .arm-node img { width: 34px; height: 34px; }
+  .arm-nodes > li + li::before { top: 16px; left: calc(-50% + 20px); width: calc(100% - 40px); }
+}
 @container (max-width: 400px) {
-  .arm-style { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .arm-points { grid-template-columns: repeat(4, 1fr); }
-  /* Too narrow for the names; tapping an icon shows them. */
-  .arm-node > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .arm-ark__body { grid-template-columns: minmax(0, 1fr); }
+  .armory .arm-points { padding: 4px 0 0; border: 0; border-top: 1px solid var(--border); }
 }
 @media (max-width: 1100px) {
   .arm-cores { grid-template-columns: 1fr 1fr; }
@@ -168,6 +201,7 @@
   .arm-top { grid-template-columns: minmax(0, 1fr); }
   .arm-hero { min-height: 460px; }
   .arm-hero__img { object-fit: contain; }
+  .arm-hero__img--wide { transform-origin: 51% 46%; }
 }
 @media (max-width: 720px) {
   .arm-two, .arm-cores, .arm-skills { grid-template-columns: minmax(0, 1fr); }

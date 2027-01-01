@@ -107,6 +107,9 @@ Before using it on the live site:
 
 - The sample is a real Korean character with the name removed. Replace its data, and don't ship the sample.
 - The engraving and tripod descriptions in the sample are worded as on Lost Ark Codex, which doesn't allow bots. Use the API's own text, or check them against the game.
+- Ark Passive: a Combat Style is a fixed chain of six nodes (the style itself, then five) at combat levels 50, 52, 54, 56, 58 and 60. Unselected nodes are greyed out (`off` in `Armory.tsx`). Not checked yet: whether the API returns unselected nodes. If it only returns selected ones, we need our own list of every style's nodes.
+- The number on an Order core (1 to 3) is `floor(id % 10000 / 1000) % 3 + 1` of the core's item ID. Not checked yet: whether the API gives that ID. Otherwise keep a list of core names.
+- Title colours and icons are looked up by English title in `src/data/titles.ts`; the icons are in `public/titles`.
 - The Ark Grid core names, the core, passive and stat descriptions, and the passive "Martial Arts Enhancement" are our translations. Use the official English ones.
 
 ### Getting the data
