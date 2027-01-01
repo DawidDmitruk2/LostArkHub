@@ -428,7 +428,7 @@ function AddActivity({ char, setState }: { char: Character; setState: SetState }
                     <span className="raidlist__name">{name}</span>
                     <button
                       type="button"
-                      className="btn"
+                      className="modechip"
                       disabled={added}
                       aria-label={added ? `${name} is added` : `Add ${name}`}
                       onClick={() => setState((s) => addActivity(s, char.id, { name, reset: "weekly" }, uid()))}
@@ -1071,7 +1071,7 @@ const PART2_WEEK_PX = 3 * 56 + 27;
 /**
  * Sizes for `.charcards`, which lets its rows grow to fill a tall window: how many lines of tiles there are (3 per
  * line), and how many activities the tallest tile of each line has, with the height those take at their smallest.
- * Every tile has room for at least a Part 2 week: 2 raids and a custom activity.
+ * Counts at least a Part 2 week, 2 raids and a custom activity, so rows don't get huge on short lists.
  */
 function gridSize(characters: Character[]): CSSProperties {
   let lines = 0;
@@ -1176,7 +1176,7 @@ export function Planner() {
           <p className="muted small">Add a character with its item level, or import your whole roster from lostark.bible.</p>
         </div>
       ) : (
-        <div className={`charcards ${state.characters.length > 3 ? "charcards--fill" : ""}`} style={gridSize(state.characters)}>
+        <div className="charcards" style={gridSize(state.characters)}>
           {state.characters.map((c) => (
             <CharacterCard key={c.id} char={c} state={state} setState={setState} />
           ))}

@@ -410,34 +410,32 @@ main:has(> .page--planner) { padding-top: 14px; }
 main:has(> .page--planner) { min-height: calc(100vh - 65px); }
 /* Without this, browsers reload the planner scrolled down a little: they hold on to a spot that moves while it loads. */
 html:has(.page--planner) { overflow-anchor: none; }
-/* The tiles reach the bottom of the window: the rows share the height left over, or tighten up when there is too little.
+/* A full roster fills the window, and each tile is as tall as its content: the rows share the height left over, or tighten up when there is too little.
    220px is everything around the tiles; 106px is a tile without its rows, gap included. --grow is what each row gains,
    --squeeze what it gives up. */
 @media (min-width: 1101px) {
   main:has(> .page--planner) { padding-bottom: 16px; }
   main > .page.page--planner { flex: 1; }
-  .charcards--fill { flex: 1; }
-  .charcards {
+  .page--planner .charcards {
     --spare: calc((100vh - 220px - var(--lines) * 106px - var(--rows-px)) / var(--rows));
     --grow: clamp(0px, var(--spare), 46px);
     --squeeze: clamp(0px, -1 * var(--spare), 6px);
   }
-  .charcards .activities { gap: calc(4px + var(--grow) * 0.15); }
-  .charcards .activity__side { gap: calc(2px + var(--grow) * 0.08); }
-  .charcards .activity {
+  .page--planner .charcards .activities { gap: calc(4px + var(--grow) * 0.15); }
+  .page--planner .charcards .activity__side { gap: calc(2px + var(--grow) * 0.08); }
+  .page--planner .charcards .activity {
     min-height: calc(52px + var(--grow) * 0.85 - var(--squeeze)); padding-block: calc(4px - var(--squeeze) * 0.5);
     display: flex; flex-direction: column; justify-content: center;
   }
-  .charcards :is(.raidpick__btn, .activity__name) { font-size: calc(0.92rem + var(--grow) * 0.03); }
-  .charcards :is(.activity__meta, .activity__gold) { font-size: calc(0.72rem + var(--grow) * 0.01); }
-  .charcards .gatepill { padding-block: calc(2px + var(--grow) * 0.08 - var(--squeeze) * 0.25); }
-  /* 2 raids and a custom activity, the usual week in Part 2. */
-  .charcard { min-height: calc(94px + 195px + var(--grow) * 3 - var(--squeeze) * 3); }
+  .page--planner .charcards :is(.raidpick__btn, .activity__name) { font-size: calc(0.92rem + var(--grow) * 0.03); }
+  .page--planner .charcards :is(.activity__meta, .activity__gold) { font-size: calc(0.72rem + var(--grow) * 0.01); }
+  .page--planner .charcards .gatepill { padding-block: calc(2px + var(--grow) * 0.08 - var(--squeeze) * 0.25); }
 }
 .planner__toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
 .planner__empty { padding: 28px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
 /* Fixed columns so a typical 6-character roster lays out evenly: 3 + 3 on desktop, 2 + 2 + 2 on tablets, 1 per row on phones. */
 .charcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.page--planner .charcards { align-items: start; }
 @media (max-width: 900px) { .charcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .charcards { grid-template-columns: minmax(0, 1fr); } }
 .charcard {
@@ -554,7 +552,7 @@ html:has(.page--planner) { overflow-anchor: none; }
 .raidlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px; border-radius: 8px; }
 .raidlist li:hover { background: var(--surface-2); }
 .raidlist li.is-taken { opacity: 0.45; }
-.raidlist--weekly .btn { min-width: 92px; padding: 9px 22px; }
+.raidlist--weekly .modechip { min-width: 84px; min-height: 35px; justify-content: center; }
 .raidlist__name { font-size: 0.88rem; font-weight: 600; min-width: 0; }
 .raidlist__name small { font-weight: 400; color: var(--muted); }
 .raidlist__modes { display: flex; gap: 4px; flex: none; }
