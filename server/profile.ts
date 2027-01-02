@@ -5,7 +5,7 @@
  * The character page only has ids. armoryTables.json has the English names, icons and texts that go with them, for every class. Anything
  * with an id it doesn't know (new in a patch) is left out.
  */
-import { PORTRAIT_ID, type GridFx, type Profile, type ProfileCore, type ProfileGem, type ProfileSkill, type ProfileStat } from "../src/lib/profile.ts";
+import { PORTRAIT_ID, PROFILE_VERSION, type GridFx, type Profile, type ProfileCore, type ProfileGem, type ProfileSkill, type ProfileStat } from "../src/lib/profile.ts";
 import { ROSTER_ORIGIN, className, hydrate, isRegion, type RosterRegion } from "../src/lib/roster.ts";
 import tablesJson from "./armoryTables.json" with { type: "json" };
 
@@ -346,7 +346,7 @@ export async function handleProfile(request: Request, ctx: Wait): Promise<Respon
   const region = url.searchParams.get("region")?.toUpperCase();
   const name = url.searchParams.get("name")?.trim() ?? "";
   if (!isRegion(region) || !name || name.length > 32) return json({ error: "Pick a region and enter a character name" }, 400, 0);
-  const key = `${url.origin}/api/profile?region=${region}&name=${encodeURIComponent(name.toLowerCase())}`;
+  const key = `${url.origin}/api/profile?region=${region}&name=${encodeURIComponent(name.toLowerCase())}&v=${PROFILE_VERSION}`;
   return cached(key, ctx, async () => {
     try {
       const profile = await fetchProfile(region, name);

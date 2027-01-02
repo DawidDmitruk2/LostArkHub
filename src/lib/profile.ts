@@ -60,6 +60,9 @@ export interface ProfileSkill {
   cooldown?: ProfileGem;
 }
 
+/** Raise this when Profile or its numbers change, so answers kept from before (30 minutes, by Cloudflare and browsers) aren't used. */
+export const PROFILE_VERSION = 2;
+
 /** What portrait ids look like, so /api/portrait can't be used to load anything else. */
 export const PORTRAIT_ID = /^v\d+_[0-9a-f]{8,40}_\d{1,6}$/;
 

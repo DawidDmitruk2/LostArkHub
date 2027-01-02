@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Profile } from "./profile";
+import { PROFILE_VERSION, type Profile } from "./profile";
 import type { RosterRegion } from "./roster";
 
 /** A character's systems, or why there are none: not on lostark.bible, or the lookup failed. */
@@ -22,7 +22,7 @@ async function lookUp(c: { name: string; region: RosterRegion }): Promise<Profil
   try {
     let res: Response;
     for (let tries = 0; ; tries++) {
-      res = await fetch(`/api/profile?region=${c.region}&name=${encodeURIComponent(c.name)}`);
+      res = await fetch(`/api/profile?region=${c.region}&name=${encodeURIComponent(c.name)}&v=${PROFILE_VERSION}`);
       if (res.status !== 429 || tries === WAITS.length) break;
       await sleep(WAITS[tries]);
     }
