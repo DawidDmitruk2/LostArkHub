@@ -7,6 +7,7 @@ import { createPortal, flushSync } from "react-dom";
 import { CombatPowerIcon } from "../components/Gold";
 import { RosterImport } from "../components/RosterImport";
 import { ToolIcon } from "../components/ToolIcon";
+import { AWAKENING_PREVIEW } from "../data/awakenings";
 import gearExample from "../data/armoryGear.json";
 import { classIcon } from "../data/classes";
 import { titleStyle } from "../data/titles";
@@ -16,7 +17,7 @@ import { currentPeriods } from "../lib/resets";
 import type { RosterMember, RosterRegion } from "../lib/roster";
 import { useStored } from "../lib/store";
 import { uid } from "../lib/uid";
-import { STAT_PER_POINT, type Profile, type ProfileGem } from "../lib/profile";
+import { STAT_PER_POINT, type Profile, type ProfileGem, type ProfileStat } from "../lib/profile";
 import { useProfiles, type ProfileState } from "../lib/profiles";
 import "./armory.css";
 
@@ -532,6 +533,85 @@ export function Armory() {
   );
 }
 
+const statValue = (s: ProfileStat) => (s.sources ? `${s.value.toFixed(2)}%` : num(s.value));
+
+/** A stat's hover box: what it does, and for a total what it's made of. */
+function StatSources({ stat }: { stat: ProfileStat }) {
+  return (
+    <>
+      {stat.sources && (
+        <div className="arm-tip__part">
+          {stat.sources.map(([from, percent]) => (
+            <span key={from} className="arm-tip__line">
+              {from}
+              <i>{percent.toFixed(2)}%</i>
+            </span>
+          ))}
+        </div>
+      )}
+      <p>{stat.text}</p>
+    </>
+  );
+}
+
+/** In the narrow columns. */
+const SHORT: Record<string, string> = { Specialization: "Spec", Swiftness: "Swift", "Crit Damage": "Crit Dmg", "Additional Damage": "Add. Dmg" };
+
+/** The main stat and Atk. Power, then the combat stats next to the totals in percent. */
+function Stats({ stats }: { stats: ProfileStat[] }) {
+  const rows = (list: ProfileStat[], names: Record<string, string> = {}) => (
+    <ul>
+      {list.map((s) => (
+        <li key={s.name}>
+          <Tip className="arm-row" title={s.name} sub={statValue(s)} body={<StatSources stat={s} />}>
+            <span className="muted">{names[s.name] ?? s.name}</span>
+            <span className="arm-num">{statValue(s)}</span>
+          </Tip>
+        </li>
+      ))}
+    </ul>
+  );
+  const combat = stats.findIndex((s) => s.name === "Crit");
+  if (combat < 0) return null;
+  return (
+    <div className="arm-stats">
+      {rows(stats.slice(0, combat))}
+      <div className="arm-stats__two">
+        {rows(stats.slice(combat).filter((s) => !s.sources), SHORT)}
+        {rows(stats.filter((s) => s.sources), SHORT)}
+      </div>
+    </div>
+  );
+}
+
+/** A T skill and an Awakening of the class, greyed: which ones the character chose isn't known yet. */
+function Awakenings({ className = "" }: { className?: string }) {
+  const preview = AWAKENING_PREVIEW[className];
+  if (!preview) return null;
+  return (
+    <div className="arm-awake">
+      <b>Preview</b>
+      <span className="arm-awake__skill">
+        <Icon path={preview.t.icon} alt="" width={28} height={28} />
+        <span>
+          <span className="muted">T skill</span>
+          {preview.t.name}
+        </span>
+        <span className="arm-awake__tripods" aria-hidden>
+          <i />
+        </span>
+      </span>
+      <span className="arm-awake__skill">
+        <Icon path={preview.awakening.icon} alt="" width={28} height={28} />
+        <span>
+          <span className="muted">Awakening</span>
+          {preview.awakening.name}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 /** A character whose systems aren't there (yet). */
 const NOTHING: Omit<Profile, "name" | "className" | "ilvl"> = { server: "", stats: [], engravings: [], cores: [], gridFx: [], skills: [] };
 
@@ -591,16 +671,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
               )}
               <h1 aria-live="polite">{who.name}</h1>
               <Levels who={who} />
-              <ul className="arm-stats">
-                {c.stats.map((s) => (
-                  <li key={s.name}>
-                    <Tip className="arm-row" title={s.name} sub={num(s.value)} body={<p>{s.text}</p>}>
-                      <span className="muted">{s.name}</span>
-                      <span className="arm-num">{num(s.value)}</span>
-                    </Tip>
-                  </li>
-                ))}
-              </ul>
+              <Stats stats={c.stats} />
             </div>
           </div>
 
@@ -762,6 +833,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
       <section className="arm-box">
         <header className="arm-box__head">
           <h2>Skills and gems</h2>
+          <Awakenings className={who.className} />
         </header>
         {who.data && !c.skills.length && <p className="muted small">No skills</p>}
         <ul className="arm-skills">
@@ -791,7 +863,7 @@ function CharacterView({ profiles, at, onBack, onSwitch }: { profiles: Who[]; at
       </div>
 
       <p className="arm-note muted small">
-        From lostark.bible, as last seen there. The gear is an example.
+        From lostark.bible, as last seen there. The gear, T skill and Awakening are examples.
       </p>
     </section>
   );

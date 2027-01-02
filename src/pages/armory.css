@@ -52,10 +52,10 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
   .arm-sheet { --scale: 0.87; }
   main > .page.page.armory { --half: 626px; max-width: 1252px; }
 }
-/* One sheet. The lines between its sections join each other and stop 8px short of the edges. */
+/* One sheet. Its lines are borders, not backgrounds: a browser always draws a border, but a 1px background can vanish when zoomed out. They join each other and stop 8px short of the edges. */
 .arm-sheet { padding: 0; overflow: hidden; background: #12151e; }
 .arm-sheet > .arm-box { position: relative; }
-.arm-sheet > .arm-box::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; height: 1px; background: var(--line); }
+.arm-sheet > .arm-box::before { content: ""; position: absolute; top: 0; left: 8px; right: 8px; border-top: 1px solid var(--line); }
 .arm-sheet h2 { font-size: 1rem; }
 .arm-top { position: relative; isolation: isolate; display: grid; grid-template-columns: 268px minmax(0, 1fr) 278px; gap: 36px; padding: 14px 20px; }
 .arm-box { padding: 11px 20px 13px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -85,6 +85,9 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
 .arm-hero__where { margin: -4px 0 0; color: var(--muted); font-size: 0.75rem; opacity: 0.85; }
 .arm-stats { display: grid; margin-top: 6px; font-size: 0.85rem; }
 .arm-stats .arm-row { padding-block: 1px; }
+.arm-stats ul { display: grid; align-content: start; }
+.arm-stats__two { display: grid; grid-template-columns: 2fr 3fr; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgb(255 255 255 / 0.1); }
+.armory .arm-stats__two > ul + ul { margin-left: 12px; padding-left: 12px; border-left: 1px solid rgb(255 255 255 / 0.1); }
 /* A dark pill, so the title stays readable on a bright portrait. */
 .arm-hero__title { width: fit-content; display: flex; align-items: center; gap: 7px; margin: 0 0 3px -4px; padding: 2px 12px 2px 8px; border: 1px solid color-mix(in srgb, currentcolor 35%, transparent); border-radius: 999px; background: rgb(10 12 18 / 0.78); color: #8df901; font-size: 0.84rem; font-weight: 600; text-shadow: none; }
 .arm-hero__title[data-grade="2"] { color: #00b5ff; }
@@ -173,12 +176,12 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
 .arm-build { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 /* --gap: from the line to the content. --end: extra space on the right, so both sides are equal. */
 .arm-build { --gap: 38px; --end: 18px; padding-right: var(--end); }
-.arm-build::before { content: ""; position: absolute; top: -6px; bottom: -14px; left: calc(-1 * var(--gap)); width: 1px; background: var(--line); }
+.arm-build::before { content: ""; position: absolute; top: -6px; bottom: -14px; left: calc(-1 * var(--gap)); border: 0 solid var(--line); border-left-width: 1px; }
 .arm-build > section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* The Ark Passive parts spread out over the height the gear list gives them. */
 .arm-build > section:first-child { flex: 1; justify-content: space-between; }
 .arm-build > section:last-child { position: relative; gap: 4px; padding-top: 11px; }
-.arm-build > section:last-child::before { content: ""; position: absolute; inset: 0 calc(-12px - var(--end)) auto calc(1px - var(--gap)); height: 1px; background: var(--line); }
+.arm-build > section:last-child::before { content: ""; position: absolute; inset: 0 calc(-12px - var(--end)) auto calc(1px - var(--gap)); border: 0 solid var(--line); border-top-width: 1px; }
 .arm-build > section:first-child h2 { text-align: center; }
 .arm-style { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .arm-style img { flex: none; width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--gold); box-shadow: 0 0 0 4px rgb(10 12 18 / 0.6), 0 0 0 5px rgb(224 183 90 / 0.35), 0 6px 22px rgb(0 0 0 / 0.5); }
@@ -188,7 +191,7 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
 .arm-nodes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .arm-nodes > li { position: relative; }
 /* The line into a node is grey when that node isn't selected. */
-.arm-nodes > li + li::before { content: ""; position: absolute; top: 18px; left: calc(-50% + 21px); width: calc(100% - 42px); height: 2px; background: rgb(224 183 90 / 0.55); }
+.arm-nodes > li + li::before { content: ""; position: absolute; top: 18px; left: calc(-50% + 21px); width: calc(100% - 42px); border-top: 2px solid rgb(224 183 90 / 0.55); }
 .arm-node { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .arm-node > span { color: #c3c8d6; font-size: 0.72rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .arm-node img { display: block; width: 38px; height: 38px; border-radius: 50%; border: 2px solid #b08d45; background: #12141c; transition: border-color 0.15s, box-shadow 0.15s; }
@@ -223,6 +226,13 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
 .arm-astro--relic { border-color: var(--relic); }
 .arm-astro--legendary { border-color: var(--legendary); }
 
+.arm-awake { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-block: -6px; font-size: 0.8rem; line-height: 1.25; }
+.arm-awake > b { color: var(--gold-2); font-size: 0.76rem; font-weight: 600; }
+.arm-awake__skill { display: flex; align-items: center; gap: 8px; opacity: 0.5; }
+.arm-awake__skill img { border-radius: 7px; border: 1px solid var(--border-strong); }
+.arm-awake__skill .muted { display: block; font-size: 0.68rem; }
+.arm-awake__tripods { display: flex; gap: 4px; }
+.arm-awake__tripods i { width: 18px; height: 18px; border-radius: 50%; border: 1px dashed var(--muted); }
 .arm-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 34px; }
 .arm-skills li { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .arm-skills__name { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 600; line-height: 1.3; }
@@ -251,10 +261,10 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
 @media (max-width: 1339px) {
   .arm-top { grid-template-columns: minmax(250px, 1fr) auto; }
   .arm-art { bottom: auto; height: 540px; }
-  .arm-build::before { inset: 0 -12px auto; width: auto; height: 1px; }
+  .arm-build::before { inset: 0 -12px auto; border-width: 1px 0 0; }
   .arm-build { --end: 0px; padding-top: 20px; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
   .arm-build > section:last-child { padding-top: 0; }
-  .arm-build > section:last-child::before { inset: -19px auto -14px -20px; width: 1px; height: auto; }
+  .arm-build > section:last-child::before { inset: -19px auto -14px -20px; border-width: 0 0 0 1px; }
   .arm-cores { grid-template-columns: 1fr 1fr; }
 }
 /* Portrait on top, everything else under it. */
@@ -272,7 +282,7 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
   .arm-build, .arm-cores, .arm-skills { grid-template-columns: minmax(0, 1fr); }
   .arm-build { gap: 22px; }
   .arm-build > section:last-child { padding-top: 18px; }
-  .arm-build > section:last-child::before { inset: 0 -4px auto; width: auto; height: 1px; }
+  .arm-build > section:last-child::before { inset: 0 -4px auto; border-width: 1px 0 0; }
   .arm-build::before { inset-inline: -4px; }
   .arm-top { padding: 14px 12px; }
   .arm-equip h2 { padding-left: 1px; }
@@ -284,6 +294,7 @@ main:has(> .armory) { padding-top: 14px; min-height: calc(100vh - 65px); }
   .arm-infusion { grid-template-columns: 106px 45px 13px; font-size: 0.72rem; }
   .arm-infusion .arm-star { margin-left: 3px; }
   .arm-skills li { gap: 10px; }
+  .arm-awake { margin-block: 0 6px; gap: 8px 20px; }
   .arm-skills__name { font-size: 0.84rem; }
   .arm-tripods { grid-template-columns: repeat(3, 30px); gap: 6px; }
   .arm-skills__gems { gap: 6px; padding-left: 9px; }

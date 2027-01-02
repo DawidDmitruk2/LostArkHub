@@ -5,7 +5,7 @@
  * The character page only has ids. armoryTables.json has the English names, icons and texts that go with them, for every class. Anything
  * with an id it doesn't know (new in a patch) is left out.
  */
-import { PORTRAIT_ID, type GridFx, type Profile, type ProfileCore, type ProfileGem, type ProfileSkill } from "../src/lib/profile.ts";
+import { PORTRAIT_ID, type GridFx, type Profile, type ProfileCore, type ProfileGem, type ProfileSkill, type ProfileStat } from "../src/lib/profile.ts";
 import { ROSTER_ORIGIN, className, hydrate, isRegion, type RosterRegion } from "../src/lib/roster.ts";
 import tablesJson from "./armoryTables.json" with { type: "json" };
 
@@ -30,11 +30,11 @@ const T = tablesJson as unknown as Tables;
 interface Loadout {
   classification?: string;
   stats?: { type: number; value: number }[];
-  battlePoint?: { parts?: { baseAttackPower?: number; maxHp?: number }[] };
+  battlePoint?: { parts?: { baseAttackPower?: number; mainStat?: number }[] };
   skills?: { id: number; level: number; tripods?: number[] }[];
   gems?: { id: number; effects?: { type: number; id: number; value: number }[] }[];
   engravings?: { id: number; grade: string; progress: number }[];
-  items?: { slot: string; data?: { engravings?: { id: number; nodes: number }[] } }[];
+  items?: { slot: string; data?: { engravings?: { id: number; nodes: number }[]; stats?: { type: number; index: number; value: number }[] } }[];
   arkPassive?: { evolution?: { id: number; level: number }[]; enlightenment?: { id: number; level: number }[] } | null;
   arkGridCores?: { id: number; gems?: { id: number; corePoints: number; opts?: { id: number; level: number }[] }[] }[];
 }
@@ -81,19 +81,76 @@ const STAT_NODES = [
 const CORE_STEPS = [10, 14, 17, 18, 19, 20];
 const GRID_NAMES: Record<string, string> = { "Ally Damage Enh.": "Ally Damage", "Ally Attack Enh.": "Ally Attack" };
 
-function stats(l: Loadout): Profile["stats"] {
+/** What their numbers are called in the loadout's stats and on items, in hundredths of a percent. */
+const ADDITIONAL_DAMAGE = 50;
+const CRIT_RATE = 74;
+const CRIT_DAMAGE = 76;
+/** Crit for 1% Crit Rate at level 70. */
+const CRIT_PER_PERCENT = 27.944;
+/** Ark Passive nodes that raise Crit Rate: percent per level. With these, the totals of characters without other sources add up exactly. */
+const CRIT_NODES = [
+  [1020300, 4], // Keen Sense
+  [1030300, 10], // Strike
+  [1030200, 12], // Zealous Smite
+] as const;
+/**
+ * Engravings that change crit, in percent: with all epic books, for each level after that (4 legendary, then 4 relic), and for each level
+ * of the Ability Stone. lostark.bible's totals don't have them.
+ */
+const CRIT_ENGRAVINGS: Record<string, { rate?: [base: number, level: number, stone: number[]]; damage?: [base: number, level: number, stone: number[]] }> = {
+  Adrenaline: { rate: [8, 1.5, []] },
+  "Precise Dagger": { rate: [15, 0.75, [3, 3.75, 5.25, 6]], damage: [-6, 0, []] },
+  "Keen Blunt Weapon": { damage: [36, 2, [7.5, 9.4, 13.2, 15]] },
+};
+function engravingCrit(list: Profile["engravings"], kind: "rate" | "damage"): number {
+  return list.reduce((sum, e) => {
+    const effect = CRIT_ENGRAVINGS[e.name]?.[kind];
+    // No level means the whole grade is done.
+    const level = e.grade === "relic" ? 4 + (e.level ?? 4) : e.grade === "legendary" ? (e.level ?? 4) : e.grade === "epic" && !e.level ? 0 : undefined;
+    if (!effect || level === undefined) return sum;
+    return sum + effect[0] + effect[1] * level + (effect[2][e.slot - 1] ?? 0);
+  }, 0);
+}
+/** The bracelet effect with 3.5% Additional Damage. */
+const BRACELET_ADDITIONAL = 11043;
+const ITEM_NAMES: Record<string, string> = { weapon: "Weapon", neck: "Necklace", ear1: "Earrings", ear2: "Earrings", finger1: "Rings", finger2: "Rings", bracelet: "Bracelet" };
+
+/** A total in percent with its sources. What we can't place is "Other", so the sources always add up to the total. */
+function total(l: Loadout, name: string, type: number, base: number, engraved: number, known: [string, number][], text: string): ProfileStat[] {
+  const raw = l.stats?.find((s) => s.type === type)?.value;
+  if (raw === undefined) return [];
+  // Additional Damage counts from 100%.
+  const value = base + raw / 100 - (type === ADDITIONAL_DAMAGE ? 100 : 0);
+  const from = new Map<string, number>();
+  const add = (source: string, percent: number) => from.set(source, (from.get(source) ?? 0) + percent);
+  for (const [source, percent] of known) add(source, percent);
+  for (const item of l.items ?? []) for (const s of item.data?.stats ?? []) if (ITEM_NAMES[item.slot] && s.type === 2 && s.index === type) add(ITEM_NAMES[item.slot], s.value / 100);
+  if (type === ADDITIONAL_DAMAGE && l.items?.some((i) => i.slot === "bracelet" && i.data?.stats?.some((s) => s.type === 3 && s.index === BRACELET_ADDITIONAL))) add("Bracelet", 3.5);
+  const other = value - [...from.values()].reduce((sum, x) => sum + x, 0);
+  // Less is rounding.
+  if (Math.abs(other) >= 0.05) add("Other", other);
+  const round = (x: number) => Math.round(x * 100) / 100;
+  if (engraved) add("Engravings", engraved);
+  return [{ name, value: round(value + engraved), text, sources: [...from].filter(([, x]) => x).sort((a, b) => Number(a[0] === "Other") - Number(b[0] === "Other") || b[1] - a[1]).map(([source, x]) => [source, round(x)]) }];
+}
+
+function stats(l: Loadout, gridFx: GridFx[], engraved: Profile["engravings"]): ProfileStat[] {
   const of = (type: number) => l.stats?.find((s) => s.type === type)?.value ?? 0;
   const parts = l.battlePoint?.parts ?? [];
   const attack = parts.find((p) => p?.baseAttackPower)?.baseAttackPower;
-  // Some characters have their HP only in the combat power part.
-  const hp = of(1) || parts.find((p) => p?.maxHp)?.maxHp;
+  const [main, mainName] = ([[of(3), "Strength"], [of(4), "Dexterity"], [of(5), "Intelligence"]] as [number, string][]).reduce((a, b) => (b[0] > a[0] ? b : a));
+  const passive = CRIT_NODES.reduce((sum, [id, each]) => sum + (l.arkPassive?.evolution?.find((e) => e.id === id)?.level ?? 0) * each, 0);
+  const grid = parseFloat(gridFx.find(([name]) => name === "Additional Damage")?.[2] ?? "0");
   return [
+    ...(main ? [{ name: mainName, value: main, text: "The class's main stat. Raises Atk. Power." }] : []),
     ...(attack ? [{ name: "Attack Power", value: Math.round(attack), text: "The base value for calculating Damage to foes." }] : []),
-    ...(hp ? [{ name: "Max HP", value: hp, text: "The character's maximum HP." }] : []),
     { name: "Crit", value: of(15), text: STAT_TEXT.Crit },
     { name: "Specialization", value: of(16), text: STAT_TEXT.Specialization },
     { name: "Swiftness", value: of(18), text: STAT_TEXT.Swiftness },
     { name: "Prowess", value: 0, text: STAT_TEXT.Prowess },
+    ...total(l, "Crit Rate", CRIT_RATE, 0, engravingCrit(engraved, "rate"), [["Crit stat", of(15) / CRIT_PER_PERCENT], ["Ark Passive", passive]], `${engraved.some((e) => e.name === "Adrenaline") ? "Adrenaline at max stacks. " : ""}Without party buffs and bonuses on single skills.`),
+    ...total(l, "Crit Damage", CRIT_DAMAGE, 200, engravingCrit(engraved, "damage"), [["Base", 200]], "Without party buffs and bonuses on single skills."),
+    ...total(l, "Additional Damage", ADDITIONAL_DAMAGE, 0, 0, [["Ark Grid", grid]], "Without party buffs and bonuses on single skills."),
   ];
 }
 
@@ -223,6 +280,8 @@ export function parseProfile(body: unknown, name: string): Profile | { redirect:
   if (!header) return null;
   // What they last raided with, rather than what they wear in Chaos Dungeons.
   const l = loadouts.find((x) => x?.classification === "most_recent_raid") ?? loadouts[0] ?? {};
+  const grid = arkGrid(l);
+  const engraved = engravings(l);
   const title = T.titles[header.title?.prefix ?? -1];
   const portrait = header.portrait?.url?.match(/^https:\/\/character-cdn\.ags\.lol\/([^/?#]+)\.webp$/)?.[1];
   const score = Number(header.combatPower?.score);
@@ -234,10 +293,10 @@ export function parseProfile(body: unknown, name: string): Profile | { redirect:
     ilvl: Math.round((Number(header.ilvl) || 0) * 100) / 100,
     ...(score > 0 && { combatPower: score }),
     ...(portrait && PORTRAIT_ID.test(portrait) && { portrait }),
-    stats: l.stats?.length ? stats(l) : [],
-    engravings: engravings(l),
+    stats: l.stats?.length ? stats(l, grid.gridFx, engraved) : [],
+    engravings: engraved,
     style: style(l),
-    ...arkGrid(l),
+    ...grid,
     skills: skills(l),
   };
 }

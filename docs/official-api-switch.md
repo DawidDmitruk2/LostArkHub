@@ -110,6 +110,9 @@ Before connecting the real data:
 - Make `/api/profile` answer with the same `Profile` (`src/lib/profile.ts`) from the official API, and the page stays as it is. Then remove `server/profile.ts` with its tests, `/api/portrait` and `server/armoryTables.json` (names, icons and texts by game ID, taken from lostark.bible).
 - `public/icons` and `public/ark` have copies of the game's icons, by file name. Ones that aren't there load from `cdn-lostark.game.onstove.com`; add new ones after a patch.
 - Replace `src/data/armoryGear.json` with the real gear and remove the cover over it.
+- Show the chosen T skill with its tripods and the chosen Awakening instead of the class preview (`src/data/awakenings.ts`, `Awakenings` in `Armory.tsx`). Not checked yet: whether the API says which are chosen.
+- Crit Rate, Crit Damage and Additional Damage are totals from lostark.bible, with their sources on hover (`total` in `server/profile.ts`). The official API has no totals: add them up ourselves or remove them.
+- Ark Passive descriptions: every node in `Styles` has a `Tooltip` and `IsLearned`.
 - Portraits are framed by camera distance (`NEAR`, `FAR` and `measure` in `Armory.tsx`), which fits lostark.bible's pictures. Check it with the API's.
 - Only the common engravings have a description (`ENGRAVING_TEXT` in `server/profile.ts`), and tripods have none. Use the API's own text.
 - Ark Passive: a Combat Style is a fixed chain of six nodes (the style itself, then five) at combat levels 50, 52, 54, 56, 58 and 60. The list of every style's nodes is in `server/armoryTables.json`; keep that part if the API only returns selected ones.

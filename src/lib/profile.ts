@@ -8,7 +8,7 @@ export interface Profile {
   combatPower?: number;
   /** Id of the portrait, for /api/portrait. */
   portrait?: string;
-  stats: { name: string; value: number; text: string }[];
+  stats: ProfileStat[];
   engravings: { name: string; icon: string; grade: string; level?: number; slot: number; text?: string }[];
   /** A Combat Style is a fixed chain: the style itself, then five nodes. None before Ark Passive is unlocked. */
   style?: {
@@ -20,6 +20,14 @@ export interface Profile {
   cores: ProfileCore[];
   gridFx: GridFx[];
   skills: ProfileSkill[];
+}
+
+export interface ProfileStat {
+  name: string;
+  value: number;
+  text: string;
+  /** For the totals in percent: what they're made of, in percent too. */
+  sources?: [from: string, percent: number][];
 }
 
 export type GridFx = [name: string, level: number, value: string];

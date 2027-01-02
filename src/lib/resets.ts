@@ -1,4 +1,4 @@
-import { RESET_SCHEDULE } from "../data/resets";
+import { RESET_SCHEDULE } from "../data/resets.ts";
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
